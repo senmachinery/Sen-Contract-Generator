@@ -6,7 +6,8 @@
 <script>(function(){try{if(!/(^|[?&])classic=1(&|$)/.test(location.search))location.replace('generator.html'+location.search+location.hash);}catch(e){}})();</script>
 <!-- CX-REDIRECT-END -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — Contract Generator v13.40</title>
+<title>Sen Labels — Contract Generator v13.41</title>
+<!-- v13.41: (2026-12-12) — default contract wording for NEW contracts: (1) the "right to modify specifications" remark ends "..., provided that such changes do not reduce the function or performance of the machines."; (2) the binding remark says the deposit is non-refundable "except where Sen Labels Machinery fails to supply the machines for reasons within its own control" (the no-deposit twin likewise); (3) new default remark "Governing Law and Disputes" (laws of Malaysia, AIAC arbitration in Kuala Lumpur, English), also a toggle in the remark presets; (4) Warranty: the text printed when the Warranty box is empty, and the period options, now read "<period> from the date of installation of each machine. If installation is delayed for reasons on the Buyer's side, the warranty starts sixty (60) days after the machine is ready for delivery." A saved contract keeps the remarks stored in it. A saved contract whose Warranty box holds the old "... from date of acceptance / delivery." text (or any other text) keeps it: the box gets that text as an extra option on load instead of going blank. The Price Validity box does the same for a saved validity text that is not one of its options (it used to go blank on load). A saved contract whose Warranty box is EMPTY now prints the new warranty sentence. -->
 <!-- v13.40: (2026-12-12) — wording fix in the bank-charges note under BANK DETAILS: the sentence now ends "free of any deductions". Nothing else changed. -->
 <!-- v13.39: (2026-11-23) — two small save fixes: (1) a renumber-save that fails puts the original record id back AND rewrites the local draft, so a reload + restore does not carry the never-saved id; (2) when a NEW contract / new copy fails to save while another contract is open, the message names it as "the new contract (entered as X)" instead of the typed number, which can belong to another contract. Contract paper, Excel and Word output unchanged. -->
 <!-- v13.38: (2026-11-23) — two save fixes. (1) Opening another contract (Library, New, Duplicate, +B, paste / open JSON, restore draft) while a save is still running no longer writes the first contract's content into the newly opened one: the running save finishes the contract it was started for, under that contract's own confirmed number, and the page says which contract was saved (or that it may not be saved). (2) A save under a retyped number that fails (network), then the original number typed back and saved, updates the original contract again instead of creating an extra copy. Contract paper, Excel and Word output unchanged. -->
@@ -575,7 +576,7 @@ function loadExtLib_(name) {
 
 <div id="topbar">
   <div>
-    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span style="font-size:10px;opacity:.6;font-weight:400">v13.40</span></h1>
+    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span style="font-size:10px;opacity:.6;font-weight:400">v13.41</span></h1>
     <div class="logo-sub">Sen Labels Machinery Sdn. Bhd. (809225H)</div>
   </div>
   <div class="topbar-actions">
@@ -1001,11 +1002,11 @@ function loadExtLib_(name) {
       <label>Warranty</label>
       <select id="f-warranty-override" onchange="updatePreview()">
         <option value="">-- Select --</option>
-        <option value="One (1) Month from date of acceptance / delivery.">1 Month</option>
-        <option value="Three (3) Months from date of acceptance / delivery.">3 Months</option>
-        <option value="Six (6) Months from date of acceptance / delivery.">6 Months</option>
-        <option value="One (1) Year from date of acceptance / delivery.">1 Year</option>
-        <option value="Two (2) Years from date of acceptance / delivery.">2 Years</option>
+        <option value="One (1) Month from the date of installation of each machine. If installation is delayed for reasons on the Buyer's side, the warranty starts sixty (60) days after the machine is ready for delivery.">1 Month</option>
+        <option value="Three (3) Months from the date of installation of each machine. If installation is delayed for reasons on the Buyer's side, the warranty starts sixty (60) days after the machine is ready for delivery.">3 Months</option>
+        <option value="Six (6) Months from the date of installation of each machine. If installation is delayed for reasons on the Buyer's side, the warranty starts sixty (60) days after the machine is ready for delivery.">6 Months</option>
+        <option value="One (1) Year from the date of installation of each machine. If installation is delayed for reasons on the Buyer's side, the warranty starts sixty (60) days after the machine is ready for delivery.">1 Year</option>
+        <option value="Two (2) Years from the date of installation of each machine. If installation is delayed for reasons on the Buyer's side, the warranty starts sixty (60) days after the machine is ready for delivery.">2 Years</option>
         <option value="No Warranty.">No Warranty</option>
       </select>
     </div>
@@ -1375,10 +1376,11 @@ let state = {
   remarks:'',
   remarkItems:[
     'Delivery lead time is subject to change and may be affected by circumstances beyond our control, including but not limited to acts of war, typhoons, natural disasters, political instability, public holidays, or other force majeure events. Sen Labels Machinery Sdn. Bhd. shall not be held liable for any delays arising from such circumstances.',
-    'Sen Labels Machinery Sdn. Bhd. reserves the right to modify, alter, or change the specifications, components, accessories, appearance, and/or design of the equipment at any time without prior notice.',
+    'Sen Labels Machinery Sdn. Bhd. reserves the right to modify, alter, or change the specifications, components, accessories, appearance, and/or design of the equipment at any time without prior notice, provided that such changes do not reduce the function or performance of the machines.',
     'Warranty does not cover consumable parts including but not limited to UV/LED lamps or lamp sheets, Printing Rollers, Impression Rollers, and Nip Rollers. Warranty also does not cover any mechanical damage caused by misuse, negligence, or human error.',
     'Any machine that operates on a 3-Phase power supply must be run with a compatible AVR (Automatic Voltage Regulator / voltage stabilizer). If the AVR is not purchased together with the machine from Sen Labels Machinery Sdn. Bhd., the Buyer must source and install a correctly-rated, matching AVR locally and have it in place before powering on the machine. Operating any 3-Phase machine without a proper AVR voids the warranty, and Sen Labels Machinery Sdn. Bhd. shall not be liable for any damage arising therefrom.',
-    'This Sales Contract is not binding until Sen Labels Machinery receives a signed copy and/or the Buyer\'s Purchase Order (quoting our Sales Contract number), along with the required deposit. Once paid, the deposit is non-refundable under all circumstances. Delivery items shall strictly follow the Packing List stated in this Sales Contract. All machines, equipment, and spare parts are sold on a final-sale basis and cannot be returned or refunded.'
+    'This Sales Contract is not binding until Sen Labels Machinery receives a signed copy and/or the Buyer\'s Purchase Order (quoting our Sales Contract number), along with the required deposit. Once paid, the deposit is non-refundable, except where Sen Labels Machinery fails to supply the machines for reasons within its own control. Delivery items shall strictly follow the Packing List stated in this Sales Contract. All machines, equipment, and spare parts are sold on a final-sale basis and cannot be returned or refunded.',
+    'Governing Law and Disputes: This Sales Contract is governed by the laws of Malaysia. Any dispute shall first be settled amicably between the parties; failing that, it shall be finally resolved by arbitration in Kuala Lumpur under the rules of the Asian International Arbitration Centre (AIAC), conducted in English.'
   ],
   activeMachineIdx:0,
   machines:[newMachine()]
@@ -2686,8 +2688,8 @@ function depPct_() { return depZero_() ? 0 : (state.depositPct || 30); }
 function depZeroLbl_() { const l = String(state.balanceLabel || '').trim(); return l ? ' ' + l : ''; }
 function depZeroInst_() { return !!(state.installmentEnabled && state.installmentRows && state.installmentRows.length); }
 // the default binding remark asks for a deposit — its no-deposit twin (the C page uses the same pair for "Full payment")
-const DEP_BIND_   = '(quoting our Sales Contract number), along with the required deposit. Once paid, the deposit is non-refundable under all circumstances.';
-const NODEP_BIND_ = '(quoting our Sales Contract number). Once paid, all payments are non-refundable under all circumstances.';
+const DEP_BIND_   = '(quoting our Sales Contract number), along with the required deposit. Once paid, the deposit is non-refundable';   // v13.41: ends before the tail, so the old ("under all circumstances.") and the new (", except where ...") sentence both swap and keep their tail
+const NODEP_BIND_ = '(quoting our Sales Contract number). Once paid, all payments are non-refundable';
 // swaps that sentence in the remarks (only the untouched default wording matches); true = something changed
 function depZeroRemark_(noDep) {
   const from = noDep ? DEP_BIND_ : NODEP_BIND_, to = noDep ? NODEP_BIND_ : DEP_BIND_;
@@ -3349,7 +3351,7 @@ const REMARK_PRESETS = [
   {
     key: 'spec',
     label: '🔧 Right to Modify Specifications',
-    text: 'Sen Labels Machinery Sdn. Bhd. reserves the right to modify, alter, or change the specifications, components, accessories, appearance, and/or design of the equipment at any time without prior notice.'
+    text: 'Sen Labels Machinery Sdn. Bhd. reserves the right to modify, alter, or change the specifications, components, accessories, appearance, and/or design of the equipment at any time without prior notice, provided that such changes do not reduce the function or performance of the machines.'
   },
   {
     key: 'warranty',
@@ -3364,7 +3366,12 @@ const REMARK_PRESETS = [
   {
     key: 'binding',
     label: '📋 Contract Binding & Non-Refundable Deposit',
-    text: "This Sales Contract is not binding until Sen Labels Machinery receives a signed copy and/or the Buyer's Purchase Order (quoting our Sales Contract number), along with the required deposit. Once paid, the deposit is non-refundable under all circumstances. Delivery items shall strictly follow the Packing List stated in this Sales Contract. All machines, equipment, and spare parts are sold on a final-sale basis and cannot be returned or refunded."
+    text: "This Sales Contract is not binding until Sen Labels Machinery receives a signed copy and/or the Buyer's Purchase Order (quoting our Sales Contract number), along with the required deposit. Once paid, the deposit is non-refundable, except where Sen Labels Machinery fails to supply the machines for reasons within its own control. Delivery items shall strictly follow the Packing List stated in this Sales Contract. All machines, equipment, and spare parts are sold on a final-sale basis and cannot be returned or refunded."
+  },
+  {
+    key: 'governing',
+    label: '⚖️ Governing Law & Disputes',
+    text: 'Governing Law and Disputes: This Sales Contract is governed by the laws of Malaysia. Any dispute shall first be settled amicably between the parties; failing that, it shall be finally resolved by arbitration in Kuala Lumpur under the rules of the Asian International Arbitration Centre (AIAC), conducted in English.'
   },
   {
     key: 'freight-exclude',
@@ -4015,7 +4022,7 @@ function buildContractHTML() {
     <tr><td>Price Validity</td><td>: ${esc(state.validity)}</td></tr>
     <tr><td>Term Of Payment</td><td>: ${esc(state.payTermsText) || (depZero_() ? esc(buildPayCondText()) : buildPayCondText())}</td></tr>
     <tr><td>Date of Delivery</td><td>: ${esc(state.delivery)}</td></tr>
-    <tr><td>Warranty</td><td>: ${esc(state.warrantyOverride) || ('One (1) Year from date of acceptance / delivery.')}</td></tr>
+    <tr><td>Warranty</td><td>: ${esc(state.warrantyOverride) || ('One (1) Year from the date of installation of each machine. If installation is delayed for reasons on the Buyer\'s side, the warranty starts sixty (60) days after the machine is ready for delivery.')}</td></tr>
   </table>
   ${buildBankDetails()}
   <div class="cp-sig">
@@ -4231,7 +4238,7 @@ function buildContractHTML() {
     <tr><td>Price Validity</td><td>: ${esc(state.validity)}</td></tr>
     <tr><td>Term Of Payment</td><td>: ${esc(state.payTermsText) || (depZero_() ? esc(buildPayCondText()) : buildPayCondText())}</td></tr>
     <tr><td>Date of Delivery</td><td>: ${esc(state.delivery)}</td></tr>
-    <tr><td>Warranty</td><td>: ${esc(state.warrantyOverride) || ('One (1) Year from date of acceptance / delivery.')}</td></tr>
+    <tr><td>Warranty</td><td>: ${esc(state.warrantyOverride) || ('One (1) Year from the date of installation of each machine. If installation is delayed for reasons on the Buyer\'s side, the warranty starts sixty (60) days after the machine is ready for delivery.')}</td></tr>
   </table>
 
   ${buildBankDetails()}
@@ -5103,6 +5110,14 @@ function _ensureStatusOption(v) {
   const o = document.createElement('option'); o.value = v; o.textContent = v; el.appendChild(o);
 }
 
+// v13.41: a saved Warranty / Price Validity text the select has no option for (the warranty wording before v13.41 "... from date of acceptance / delivery.", or any text set by JSON, e.g. a validity "Until 15 December 2026 ...") — add it, otherwise the select blanks it and the paper prints the default warranty sentence / an empty Price Validity
+function _ensureSavedOption(id, v) {
+  const el = document.getElementById(id);
+  if (!el || !v || !el.options) return;
+  for (let i = 0; i < el.options.length; i++) if (el.options[i].value === v) return;
+  const o = document.createElement('option'); o.value = v; o.textContent = 'Saved wording: ' + (v.length > 70 ? v.slice(0, 70) + '...' : v); el.appendChild(o);
+}
+
 // v13.37: one save at a time. Two saves running together (Save Record double-clicked, or Save Record then print / export at once) each made a record of their own
 // and the one that finished last left _loadedContractNo on the other one's number. Save Record while a Save Record is pending or running → ignored (the button already
 // shows it). Any other save asked for while one is running (print / export / signed-PDF upload, or Save Record during a print / export save) waits for it to end —
@@ -5485,10 +5500,11 @@ function newContract() {
   document.getElementById('f-remarks').value=''; document.getElementById('f-notes').value='';
   state.remarkItems = [
     'Delivery lead time is subject to change and may be affected by circumstances beyond our control, including but not limited to acts of war, typhoons, natural disasters, political instability, public holidays, or other force majeure events. Sen Labels Machinery Sdn. Bhd. shall not be held liable for any delays arising from such circumstances.',
-    'Sen Labels Machinery Sdn. Bhd. reserves the right to modify, alter, or change the specifications, components, accessories, appearance, and/or design of the equipment at any time without prior notice.',
+    'Sen Labels Machinery Sdn. Bhd. reserves the right to modify, alter, or change the specifications, components, accessories, appearance, and/or design of the equipment at any time without prior notice, provided that such changes do not reduce the function or performance of the machines.',
     'Warranty does not cover consumable parts including but not limited to UV/LED lamps or lamp sheets, Printing Rollers, Impression Rollers, and Nip Rollers. Warranty also does not cover any mechanical damage caused by misuse, negligence, or human error.',
     'Any machine that operates on a 3-Phase power supply must be run with a compatible AVR (Automatic Voltage Regulator / voltage stabilizer). If the AVR is not purchased together with the machine from Sen Labels Machinery Sdn. Bhd., the Buyer must source and install a correctly-rated, matching AVR locally and have it in place before powering on the machine. Operating any 3-Phase machine without a proper AVR voids the warranty, and Sen Labels Machinery Sdn. Bhd. shall not be liable for any damage arising therefrom.',
-    'This Sales Contract is not binding until Sen Labels Machinery receives a signed copy and/or the Buyer\'s Purchase Order (quoting our Sales Contract number), along with the required deposit. Once paid, the deposit is non-refundable under all circumstances. Delivery items shall strictly follow the Packing List stated in this Sales Contract. All machines, equipment, and spare parts are sold on a final-sale basis and cannot be returned or refunded.'
+    'This Sales Contract is not binding until Sen Labels Machinery receives a signed copy and/or the Buyer\'s Purchase Order (quoting our Sales Contract number), along with the required deposit. Once paid, the deposit is non-refundable, except where Sen Labels Machinery fails to supply the machines for reasons within its own control. Delivery items shall strictly follow the Packing List stated in this Sales Contract. All machines, equipment, and spare parts are sold on a final-sale basis and cannot be returned or refunded.',
+    'Governing Law and Disputes: This Sales Contract is governed by the laws of Malaysia. Any dispute shall first be settled amicably between the parties; failing that, it shall be finally resolved by arbitration in Kuala Lumpur under the rules of the Asian International Arbitration Centre (AIAC), conducted in English.'
   ];
   renderRemarkItems();
   document.getElementById('f-rate-usd').value='0.1385'; document.getElementById('f-rate-myr').value='0.618';
@@ -5600,7 +5616,7 @@ function loadStateJSON(input) {
       if (!state.remarkItems || state.remarkItems.length === 0) {
         state.remarkItems = [
           'Delivery lead time is subject to change and may be affected by circumstances beyond our control, including but not limited to acts of war, typhoons, natural disasters, political instability, public holidays, or other force majeure events. Sen Labels Machinery Sdn. Bhd. shall not be held liable for any delays arising from such circumstances.',
-          'Sen Labels Machinery Sdn. Bhd. reserves the right to modify, alter, or change the specifications, components, accessories, appearance, and/or design of the equipment at any time without prior notice.'
+          'Sen Labels Machinery Sdn. Bhd. reserves the right to modify, alter, or change the specifications, components, accessories, appearance, and/or design of the equipment at any time without prior notice, provided that such changes do not reduce the function or performance of the machines.'
         ];
       }
       setTimeout(() => renderRemarkItems(), 50);
@@ -5653,7 +5669,7 @@ function loadFromPastedJSON() {
     if (!state.remarkItems || state.remarkItems.length === 0) {
       state.remarkItems = [
         'Delivery lead time is subject to change and may be affected by circumstances beyond our control, including but not limited to acts of war, typhoons, natural disasters, political instability, public holidays, or other force majeure events. Sen Labels Machinery Sdn. Bhd. shall not be held liable for any delays arising from such circumstances.',
-        'Sen Labels Machinery Sdn. Bhd. reserves the right to modify, alter, or change the specifications, components, accessories, appearance, and/or design of the equipment at any time without prior notice.'
+        'Sen Labels Machinery Sdn. Bhd. reserves the right to modify, alter, or change the specifications, components, accessories, appearance, and/or design of the equipment at any time without prior notice, provided that such changes do not reduce the function or performance of the machines.'
       ];
     }
     setTimeout(() => renderRemarkItems(), 50);
@@ -5816,9 +5832,9 @@ function fillFormFromState_() {
     toggleInstallmentPanel();
     sv('f-inst-count', state.installmentCount||3); sv('f-inst-freq', state.installmentFreqMonths||12); sv('f-inst-rate', state.installmentRate||0); sv('f-inst-start', state.installmentStartDate||'');
     renderInstallmentRows(); }
-  sv('f-validity',state.validity); sv('f-delivery',state.delivery);
+  _ensureSavedOption('f-validity', state.validity); sv('f-validity',state.validity); sv('f-delivery',state.delivery);   // v13.41: keep a saved validity text that is not one of the options
   sv('f-balance-label',state.balanceLabel||''); sv('f-pay-terms-text',state.payTermsText||'');
-  sv('f-warranty-override',state.warrantyOverride||''); sv('f-remarks',state.remarks);
+  _ensureSavedOption('f-warranty-override', state.warrantyOverride); sv('f-warranty-override',state.warrantyOverride||''); sv('f-remarks',state.remarks);   // v13.41: keep a saved warranty text that is not one of the options
     // Bank details
     const bankCb = document.getElementById('f-bank-override');
     if (bankCb) bankCb.checked = state.bankOverride||false;
