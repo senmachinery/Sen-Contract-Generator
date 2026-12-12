@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — Contract Generator C v1.16 (base v13.39)</title>
+<title>Sen Labels — Contract Generator C v1.17 (base v13.40)</title>
+<!-- v13.40: (2026-12-12) — wording fix in the bank-charges note under BANK DETAILS: the sentence now ends "free of any deductions". Nothing else changed. -->
 <!-- v13.39: (2026-11-23) — two small save fixes: (1) a renumber-save that fails puts the original record id back AND rewrites the local draft, so a reload + restore does not carry the never-saved id; (2) when a NEW contract / new copy fails to save while another contract is open, the message names it as "the new contract (entered as X)" instead of the typed number, which can belong to another contract. Contract paper, Excel and Word output unchanged. -->
 <!-- v13.38: (2026-11-23) — two save fixes. (1) Opening another contract (Library, New, Duplicate, +B, paste / open JSON, restore draft) while a save is still running no longer writes the first contract's content into the newly opened one: the running save finishes the contract it was started for, under that contract's own confirmed number, and the page says which contract was saved (or that it may not be saved). (2) A save under a retyped number that fails (network), then the original number typed back and saved, updates the original contract again instead of creating an extra copy. Contract paper, Excel and Word output unchanged. -->
 <!-- v13.37: (2026-11-22) — a restored local draft of an already saved contract now follows the same rules as a contract opened from the Library: a contract number typed over it is saved as a NEW record (the original record is not touched) and the signed-PDF link is not carried over (a PDF uploaded under the new number itself is kept). The draft now records which number its record belongs to; an older draft is checked against the backend on its first save. Contract paper, Excel and Word output unchanged. -->
@@ -804,7 +805,7 @@ body.gx .modal .btn-primary{background:var(--ink)}
 
 <div id="topbar">
   <div>
-    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span class="gx-ver" style="font-size:10px;opacity:.6;font-weight:400">C v1.16 · base v13.39</span></h1>
+    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span class="gx-ver" style="font-size:10px;opacity:.6;font-weight:400">C v1.17 · base v13.40</span></h1>
     <div class="logo-sub">Sen Labels Machinery Sdn. Bhd. (809225H)</div>
   </div>
   <div class="topbar-actions">
@@ -4807,7 +4808,7 @@ function buildBankDetails() {
   const acctLabel = acctColon > 0 ? acct.substring(0,acctColon).trim() : 'Account';
   const acctValue = acctColon > 0 ? acct.substring(acctColon+1).trim() : acct;
   const bankChargeNote = state.buyerBankCharges === true
-    ? `<div style="margin-top:1.6mm;padding-top:1.2mm;border-top:1px dashed #c9d3df;font-size:8.3pt;line-height:1.35;color:#333">All bank charges, including any intermediary / correspondent bank fees, shall be borne by the Buyer, so that Sen Labels Machinery Sdn Bhd receives the full invoiced amount net of any deductions.</div>`
+    ? `<div style="margin-top:1.6mm;padding-top:1.2mm;border-top:1px dashed #c9d3df;font-size:8.3pt;line-height:1.35;color:#333">All bank charges, including any intermediary / correspondent bank fees, shall be borne by the Buyer, so that Sen Labels Machinery Sdn Bhd receives the full invoiced amount free of any deductions.</div>`
     : '';
   return `<div class="cp-bank"><div class="bank-title">BANK DETAILS</div><table>
     ${acctValue ? `<tr><td>${esc(acctLabel)}</td><td>: ${esc(acctValue)}</td></tr>` : ''}
