@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — Contract Generator C v1.18 (base v13.41)</title>
+<title>Sen Labels — Contract Generator C v1.19 (base v13.42)</title>
 <!-- v13.41: (2026-12-12) — default contract wording for NEW contracts: (1) the "right to modify specifications" remark ends "..., provided that such changes do not reduce the function or performance of the machines."; (2) the binding remark says the deposit is non-refundable "except where Sen Labels Machinery fails to supply the machines for reasons within its own control" (the no-deposit twin likewise); (3) new default remark "Governing Law and Disputes" (laws of Malaysia, AIAC arbitration in Kuala Lumpur, English), also a toggle in the remark presets; (4) Warranty: the text printed when the Warranty box is empty, and the period options, now read "<period> from the date of installation of each machine. If installation is delayed for reasons on the Buyer's side, the warranty starts sixty (60) days after the machine is ready for delivery." A saved contract keeps the remarks stored in it. A saved contract whose Warranty box holds the old "... from date of acceptance / delivery." text (or any other text) keeps it: the box gets that text as an extra option on load instead of going blank. The Price Validity box does the same for a saved validity text that is not one of its options (it used to go blank on load). A saved contract whose Warranty box is EMPTY now prints the new warranty sentence. -->
 <!-- v13.40: (2026-12-12) — wording fix in the bank-charges note under BANK DETAILS: the sentence now ends "free of any deductions". Nothing else changed. -->
 <!-- v13.39: (2026-11-23) — two small save fixes: (1) a renumber-save that fails puts the original record id back AND rewrites the local draft, so a reload + restore does not carry the never-saved id; (2) when a NEW contract / new copy fails to save while another contract is open, the message names it as "the new contract (entered as X)" instead of the typed number, which can belong to another contract. Contract paper, Excel and Word output unchanged. -->
@@ -806,7 +806,7 @@ body.gx .modal .btn-primary{background:var(--ink)}
 
 <div id="topbar">
   <div>
-    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span class="gx-ver" style="font-size:10px;opacity:.6;font-weight:400">C v1.18 · base v13.41</span></h1>
+    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span class="gx-ver" style="font-size:10px;opacity:.6;font-weight:400">C v1.19 · base v13.42</span></h1>
     <div class="logo-sub">Sen Labels Machinery Sdn. Bhd. (809225H)</div>
   </div>
   <div class="topbar-actions">
@@ -2920,6 +2920,11 @@ function depZeroInst_() { return !!(state.installmentEnabled && state.installmen
 // the default binding remark asks for a deposit — its no-deposit twin (the C page uses the same pair for "Full payment")
 const DEP_BIND_   = '(quoting our Sales Contract number), along with the required deposit. Once paid, the deposit is non-refundable';   // v13.41: ends before the tail, so the old ("under all circumstances.") and the new (", except where ...") sentence both swap and keep their tail
 const NODEP_BIND_ = '(quoting our Sales Contract number). Once paid, all payments are non-refundable';
+// v13.42: the default Governing Law remark names the document - on a Quotation the paper (and Word) says "This Quotation". Print only: the stored remark text is never changed,
+// so switching the doc type back and forth and saved contracts keep their text. Only the untouched default opening matches; every other doc type prints the remark as stored.
+const GOV_SC_ = 'Governing Law and Disputes: This Sales Contract is governed by';
+const GOV_Q_  = 'Governing Law and Disputes: This Quotation is governed by';
+function govLawDoc_(r) { return (state.docType === 'Quotation' && typeof r === 'string' && r.indexOf(GOV_SC_) !== -1) ? r.split(GOV_SC_).join(GOV_Q_) : r; }
 // swaps that sentence in the remarks (only the untouched default wording matches); true = something changed
 function depZeroRemark_(noDep) {
   const from = noDep ? DEP_BIND_ : NODEP_BIND_, to = noDep ? NODEP_BIND_ : DEP_BIND_;
@@ -4246,7 +4251,7 @@ function buildContractHTML() {
   <table style="width:100%;font-size:10pt;margin-bottom:2mm">${payRows}${buildInstScheduleHTML(fmt)}</table>
   ${(function(){
       let items = (state.remarkItems&&state.remarkItems.length>0)?state.remarkItems.filter(x=>x!==null&&x!==undefined&&x!==''):[];
-      return items.map((item,idx)=>`<div style="font-size:9pt;color:#333;margin:1.5mm 0;line-height:1.5"><span style="font-weight:600">${idx+1}.</span>&nbsp; ${renderRich(item)}</div>`).join('');
+      return items.map((item,idx)=>`<div style="font-size:9pt;color:#333;margin:1.5mm 0;line-height:1.5"><span style="font-weight:600">${idx+1}.</span>&nbsp; ${renderRich(govLawDoc_(item))}</div>`).join('');
     })()}
   <table class="cp-terms-table">
     <tr><td>Price Validity</td><td>: ${esc(state.validity)}</td></tr>
@@ -4461,7 +4466,7 @@ function buildContractHTML() {
   <table style="width:100%;font-size:10pt;margin-bottom:2mm">${payRows}${typeof instRows!=='undefined'?instRows:''}</table>
   ${(function(){
       let items = (state.remarkItems&&state.remarkItems.length>0)?state.remarkItems.filter(x=>x!==null&&x!==undefined&&x!==''):[];
-      return items.map((item,idx)=>`<div style="font-size:9pt;color:#333;margin:1.5mm 0;line-height:1.5"><span style="font-weight:600">${idx+1}.</span>&nbsp; ${renderRich(item)}</div>`).join('');
+      return items.map((item,idx)=>`<div style="font-size:9pt;color:#333;margin:1.5mm 0;line-height:1.5"><span style="font-weight:600">${idx+1}.</span>&nbsp; ${renderRich(govLawDoc_(item))}</div>`).join('');
     })()}
 
   <table class="cp-terms-table">
@@ -7425,7 +7430,7 @@ function exportToWord() {
   if (state.remarkItems && state.remarkItems.length > 0) {
     const filteredRemarks = state.remarkItems.filter(x => x !== null && x !== undefined && x !== '');
     filteredRemarks.forEach((item, idx) => {
-      body += `<p style="${B}font-size:9pt;color:#333;margin:2pt 0;line-height:1.4"><span style="font-weight:bold">${idx+1}.</span> ${stripRich(item)}</p>`;
+      body += `<p style="${B}font-size:9pt;color:#333;margin:2pt 0;line-height:1.4"><span style="font-weight:bold">${idx+1}.</span> ${stripRich(govLawDoc_(item))}</p>`;
     });
   }
 
