@@ -2505,36 +2505,40 @@ const WARM_DAYS_THRESHOLD = 7;
 const TARGET_PER_YEAR = 12;
 let TARGET_YEAR = +localISO().slice(0, 4);   // v2.71: Malaysia's year (was the device year)
 
-// v2.74 (2026-12-20): the boss's units rule. KEEP IDENTICAL to the backend's teamNewUnits_ (sen-backend-clasp/Code.js) and
-// SignalSentinel/unit_rule.py — same regexes, rates and thresholds (SignalSentinel/team_deals/tests/units_regression.js checks the three agree).
+// v2.74 (2026-12-20): the boss's units rule. KEEP IDENTICAL in five places: crm.html (crm-c.html is built from it), today.html,
+// the backend's teamNewUnits_ (sen-backend-clasp/Code.js) and SignalSentinel/unit_rule.py — same regexes, rates and thresholds
+// (SignalSentinel/team_deals/tests/units_regression.js checks that all of them agree on every contract of the CRM cache).
 // Order gates: "For …" items, an unknown currency or under RM 50,000 → 0; under RM 150,000 a part / service word → 0. The title is cut at
-// " — " and at "Trade-in", split into items (commas / semicolons outside brackets, "+ New" / "& New"); an item counts when it names an
-// IF / FX / SMP / SPM / RIF / MAX model, says "New" (or "Latest Model"), has no refurb / used / demo / overhaul / parts word, and is not an
-// upgrade / kit unless it reads "New Sen <model> … Machine". Units of an item: "2 Units …" / "2x …" at the start or "… x2" / "(2 units)" at the end, else 1.
+// " — " and at "Trade-in", split into items (commas / semicolons / line breaks outside brackets, "+ New", "& New", "and New", "/ New",
+// "2) New"); an item counts when it names an IF / FX / SMP / SPM / RIF / MAX model, says "New" (or "Latest Model"), has no refurb / used /
+// demo / overhaul / parts word, and is not an upgrade, a kit or a part "for Sen <model>" unless it reads "New Sen <model> … Machine".
+// Units of an item: "2 Units …" / "2x …" at the start, "… x2" / "… x 2 units" / "(2 units)" at the end, or a following ", 2 Units" (1 to 10), else 1.
 const TGT_FX_TO_RM = { MYR: 1, RM: 1, USD: 4.4, EUR: 4.7, GBP: 5.5, SGD: 3.3, AUD: 2.9, HKD: 0.56, CNY: 0.6, RMB: 0.6, JPY: 0.03,
                        KRW: 0.0032, TWD: 0.14, THB: 0.13, IDR: 0.00028, PHP: 0.078, VND: 0.00018, INR: 0.053, BDT: 0.037 };
 const TGT_NOT_MACHINE_RE = /workmanship|charge|training|service|repair|roller|cylinder|anilox|blade|knife|\bdies?\b|plate|lamp|tray|bearing|belt|sensor|motor|board|\bparts?\b|spare|accessor|upgrade|\bkits?\b/i;
 const TGT_MODEL_RE = /\b(?:IF|FX|SMP|SPM|RIF|MAX)\d?[\s._-]*\d{3}(?!\d)/i;
-const TGT_NOT_NEW_RE = /refurb|recond|overhaul|second[\s-]?hand|2nd[\s-]?hand|pre[\s-]?owned|ex[\s-]?demo|\bdemo\b|\bused\b|\brecon\b|二手|翻新|vorey|voret|auracut|\bVP[\s._-]*320\b|\bparts?\b|spare|配件/i;
+const TGT_NOT_NEW_RE = /refurb|recond|overhaul|demonstration|second[\s-]?hand|2nd[\s-]?hand|pre[\s-]?owned|ex[\s-]?demo|\bdemo\b|\bused\b|\brecon\b|二手|翻新|vorey|voret|auracut|\bVP[\s._-]*320\b|\bparts?\b|spare|配件/i;
 const TGT_NEW_RE = /\bnew\b|latest\s+model/i;
 const TGT_UPGRADE_RE = /upgrade|retrofit|conversion|\bkits?\b|modification/i;
+const TGT_FOR_RE = /\bfor\s+(?:the\s+)?(?:new\s+)?(?:(?:sen|mas)\s+)?(?:IF|FX|SMP|SPM|RIF|MAX)\d?[\s._-]*\d{3}(?!\d)/i;
+const TGT_SPLIT_RE = /\s(?:\+|&|and|\/)\s*(?=new\b)|\s(?=\d{1,2}\)\s*new\b)/i;
 const TGT_WHOLE_RE = /\bnew\s+(?:(?:sen|mas)\s+)?(?:IF|FX|SMP|SPM|RIF|MAX)\d?[\s._-]*\d{3}(?!\d).*\bmachine\b/i;
 function tgtSegments_(t){
   const out = []; let depth = 0, cur = '';
   for (const ch of t) {
     if ('([{'.indexOf(ch) !== -1) depth++;
     else if (')]}'.indexOf(ch) !== -1) depth = Math.max(0, depth - 1);
-    if ((ch === ',' || ch === ';') && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+    if ((ch === ',' || ch === ';' || ch === '\n') && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
   }
   out.push(cur);
   const segs = [];
-  out.forEach(p => p.split(/\s(?:\+|&)\s*(?=new\b)/i).forEach(q => { q = q.trim(); if (q) segs.push(q); }));
+  out.forEach(p => p.split(TGT_SPLIT_RE).forEach(q => { q = String(q || '').replace(/\s+/g, ' ').trim(); if (q) segs.push(q); }));
   return segs;
 }
 function tgtSegUnits_(seg){
   if (!TGT_MODEL_RE.test(seg) || TGT_NOT_NEW_RE.test(seg) || !TGT_NEW_RE.test(seg)) return 0;
-  if (TGT_UPGRADE_RE.test(seg) && !TGT_WHOLE_RE.test(seg)) return 0;
-  const m = seg.match(/^(\d{1,2})\s*(?:units?|sets?|nos?\.?|pcs)\s/i) || seg.match(/^(\d{1,2})\s*x\s/i) || seg.match(/\bx\s*(\d{1,2})$/i) || seg.match(/\(\s*(\d{1,2})\s*units?\s*\)$/i);
+  if ((TGT_UPGRADE_RE.test(seg) || TGT_FOR_RE.test(seg)) && !TGT_WHOLE_RE.test(seg)) return 0;
+  const m = seg.match(/^(\d{1,2})\s*(?:units?|sets?|nos?\.?|pcs)\s/i) || seg.match(/^(\d{1,2})\s*x\s/i) || seg.match(/\bx\s*(\d{1,2})(?:\s*units?)?$/i) || seg.match(/\(\s*(\d{1,2})\s*units?\s*\)$/i);
   const q = m ? Number(m[1]) : 1;
   return (q >= 1 && q <= 10) ? q : 1;
 }
@@ -2542,17 +2546,22 @@ function tgtModelLabel_(seg){   // "Sen fx 450" → "FX-450", "SPM380" → "SPM-
   const m = String(seg.match(TGT_MODEL_RE)[0]).toUpperCase().replace(/[\s._]+/g, '');
   return m.replace(/^([A-Z]+\d?)-?(\d{3})$/, '$1-$2');
 }
-// → {units, model}: new-machine units of one contract (0 = does not count). currencyRaw / amountRaw = the values as stored in the sheet.
+// → {units, model}: new-machine units of one contract (0 = does not count). currencyRaw / amountRaw = the values as stored in the sheet
+// (an empty currency stays empty here: no currency → not counted, as in the backend).
 function targetUnits(c){
-  const t = String(c.machine || c.machineTitle || '').replace(/\(?\s*foam roller release system\s*\)?/ig, ' ').replace(/\s+/g, ' ').trim();
+  const t = String(c.machine || c.machineTitle || '').replace(/\(?\s*foam roller release system\s*\)?/ig, ' ').replace(/[ \t]*[\r\n]+[ \t]*/g, '\n').replace(/[^\S\n]+/g, ' ').trim();
   if (!t || /^for\b/i.test(t)) return { units: 0, model: '' };
   const cur = (c.currencyRaw !== undefined) ? c.currencyRaw : c.currency, amt0 = (c.amountRaw !== undefined) ? c.amountRaw : c.amount;
   const rate = TGT_FX_TO_RM[String(cur || '').trim().toUpperCase()], amt = Number(String(amt0 == null ? '' : amt0).replace(/,/g, ''));
   if (!rate || !(amt > 0) || amt * rate < 50000) return { units: 0, model: '' };
   if (amt * rate < 150000 && TGT_NOT_MACHINE_RE.test(t)) return { units: 0, model: '' };
   const head = t.split(/\s[—–]\s/)[0].split(/\s-?\s*trade[\s-]?in\b/i)[0];
-  let units = 0, model = '';
-  tgtSegments_(head).forEach(s => { const u = tgtSegUnits_(s); if (u) { units += u; if (!model) model = tgtModelLabel_(s); } });
+  let units = 0, model = '', last = 0;
+  tgtSegments_(head).forEach(s => {
+    const qm = s.match(/^(\d{1,2})\s*(?:units?|sets?)$/i);   // "New Sen FX-450 6C, 2 Units": the quantity of the item before it
+    if (qm) { const q = Number(qm[1]); if (last === 1 && q >= 2 && q <= 10) units += q - 1; last = 0; return; }
+    last = tgtSegUnits_(s); if (last) { units += last; if (!model) model = tgtModelLabel_(s); }
+  });
   return { units, model };
 }
 function _isUsedMachine(t){ return /\b(refurb|refurbished|used|second[\s-]?hand|2nd\s*hand|pre[\s-]?owned|recond?)\b/i.test(t); }   // kept: still used by the Funnel's machine grouping
@@ -5784,7 +5793,7 @@ async function markClosed(contractNo, company, stage) {
   const ct = (STATE.contracts || []).find(x => x.contractNo === contractNo)
           || (((STATE.customers || []).find(x => x.company === company) || {}).contracts || []).find(x => x.contractNo === contractNo)
           || {};
-  const cls = classifyTargetMachine(ct);   // 复用现有新机判定(含排除 二手/Vorey/非目标机)
+  const cls = classifyTargetMachine(Object.assign({ currencyRaw: '' }, ct));   // v2.74: same units rule as the Target tab; a contract object without the stored currency counts as no currency (not counted)
   const isNew = !!cls.eligible;
   // v2.70: confirm text in English (was Chinese)
   const label = isPaid ? 'Full payment received (Closed / Paid)' : 'Signed / deposit received (Signed / Won)';
