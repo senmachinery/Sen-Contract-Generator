@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tW69CUJZZx1XKHbH24zzPmLtVhnaU7o+dogP3sx5WBc='; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Sen Deals v1.0</title>
+<!-- Sen Deals v1.0 (2026-12-19): phone page for colleagues to mark deals Signed / Lost / Still talking and log deals without a contract.
+     Talks ONLY to the team_* actions of the backend (v11.15+) with a personal team key. Uses its own localStorage keys
+     (sen_team_key / sen_team_url) and never reads the CRM's keys. All text is rendered with textContent. -->
+<style>
+  :root { --navy:#1a3a5c; --red:#c62828; --green:#2e7d32; --bg:#f4f6f8; --line:#d8dde3; --muted:#5f6b77; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:#1d2731; font:16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  header { background:var(--navy); color:#fff; padding:12px 16px; display:flex; align-items:baseline; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; }
+  header .ver { font-size:12px; opacity:.75; margin-left:6px; }
+  header #hello { font-size:14px; opacity:.9; }
+  main { max-width:560px; margin:0 auto; padding:12px 16px 40px; }
+  h2 { font-size:15px; margin:18px 0 8px; color:var(--navy); }
+  .muted { color:var(--muted); font-size:14px; margin:6px 0; }
+  .notice { padding:10px 12px; border-radius:8px; margin:10px 0; font-size:15px; background:#e8f0fb; }
+  .notice.err { background:#fdecea; color:var(--red); font-weight:600; }
+  .notice.ok { background:#e8f5e9; color:var(--green); font-weight:600; }
+  .deal { display:block; width:100%; text-align:left; background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:6px 0; font:inherit; color:inherit; cursor:pointer; }
+  .deal:active { background:#eef2f6; }
+  .d-top { display:flex; justify-content:space-between; gap:8px; font-weight:600; }
+  .d-co { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .d-amt { white-space:nowrap; }
+  .d-sub { color:var(--muted); font-size:13px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row { display:flex; gap:8px; }
+  input, select, textarea { font:inherit; width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  textarea { min-height:60px; resize:vertical; }
+  label { display:block; font-size:14px; color:var(--muted); margin:10px 0 4px; }
+  button.btn { font:inherit; font-weight:600; border:0; border-radius:8px; padding:12px 14px; background:var(--navy); color:#fff; cursor:pointer; }
+  button.btn.sec { background:#e3e8ee; color:#1d2731; }
+  button.btn:disabled { opacity:.5; }
+  .choices { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin:12px 0; }
+  .choices button { font:inherit; font-weight:700; padding:14px 6px; border-radius:10px; border:2px solid var(--line); background:#fff; cursor:pointer; }
+  .choices button[data-o="signed"] { border-color:var(--green); color:var(--green); }
+  .choices button[data-o="lost"] { border-color:var(--red); color:var(--red); }
+  .choices button.on { color:#fff !important; }
+  .choices button[data-o="signed"].on { background:var(--green); }
+  .choices button[data-o="lost"].on { background:var(--red); }
+  .choices button[data-o="touched"].on { background:var(--navy); border-color:var(--navy); }
+  #panel { position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:10; display:flex; align-items:flex-end; justify-content:center; }
+  #panel[hidden] { display:none; }
+  .sheet { background:#fff; width:100%; max-width:560px; max-height:92vh; overflow:auto; border-radius:14px 14px 0 0; padding:14px 16px 24px; }
+  .sheet-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  #p-title { font-weight:700; font-size:17px; }
+  .radio { display:flex; gap:8px; }
+  .radio label { flex:1; margin:0; border:1px solid var(--line); border-radius:8px; padding:10px; color:#1d2731; text-align:center; }
+  .radio input { width:auto; margin-right:6px; }
+  .actions { display:flex; gap:8px; margin-top:14px; }
+  .actions .btn { flex:1; }
+  .btn.wide { width:100%; margin-top:8px; background:#fff; color:var(--navy); border:2px solid var(--navy); }
+  .act { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin:6px 0; }
+  .act .a-txt { font-size:14px; overflow:hidden; }
+  .act .a-txt b { display:block; }
+  .act .a-err { color:var(--red); font-size:13px; }
+  .card { margin-top:8px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; }
+  #nokey { text-align:center; padding:48px 16px; }
+  #nokey p { font-size:18px; font-weight:600; }
+  footer { text-align:center; margin-top:28px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header><h1>Sen Deals<span class="ver">v1.0</span></h1><span id="hello"></span></header>
+<main>
+  <div id="notice" class="notice" hidden></div>
+
+  <section id="nokey" hidden>
+    <p>Open your personal link again</p>
+    <div class="muted">Use the link Max gave you. It can be opened as many times as you like.</div>
+  </section>
+
+  <section id="app" hidden>
+    <h2>Your deals with no update for 30+ days</h2>
+    <div id="mine"><p class="muted">Loading...</p></div>
+
+    <h2>Find a deal</h2>
+    <form id="f-search" class="row" autocomplete="off">
+      <input id="q" type="search" placeholder="Customer name or contract no." minlength="3" maxlength="60" aria-label="Search">
+      <button class="btn" type="submit">Search</button>
+    </form>
+    <button class="btn wide" type="button" id="lg-open">+ Log a deal without a contract</button>
+    <form id="f-log" class="card" autocomplete="off" hidden>
+      <h2>Log a deal without a contract</h2>
+      <label for="lg-cust">Customer *</label>
+      <input id="lg-cust" list="custlist" maxlength="120" placeholder="Start typing, pick an existing name if shown">
+      <datalist id="custlist"></datalist>
+      <div class="row">
+        <div style="flex:2"><label for="lg-amt">Amount *</label><input id="lg-amt" inputmode="decimal" maxlength="20" placeholder="e.g. 1250.00"></div>
+        <div style="flex:1"><label for="lg-cur">Currency</label><input id="lg-cur" maxlength="3" value="MYR"></div>
+      </div>
+      <label for="lg-date">Date (leave empty for today)</label>
+      <input id="lg-date" type="date">
+      <label for="lg-item">What was sold (optional)</label>
+      <input id="lg-item" maxlength="200" placeholder="e.g. Anilox roller 400 LPI">
+      <label for="lg-inv">Invoice no. (optional)</label>
+      <input id="lg-inv" maxlength="40">
+      <div class="actions"><button class="btn sec" type="button" id="lg-cancel">Close</button><button class="btn" type="submit" id="lg-save">Save</button></div>
+    </form>
+    <div id="lg-msg"></div>
+    <div id="results"></div>
+
+    <h2>My recent actions</h2>
+    <div id="mylog"><p class="muted">Loading...</p></div>
+
+    <h2>Recent open deals</h2>
+    <div id="recent"><p class="muted">Loading...</p></div>
+
+    <footer><button class="btn sec" type="button" id="signout">Sign out on this phone</button></footer>
+  </section>
+</main>
+
+<section id="panel" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="p-title">
+    <div class="sheet-head"><div id="p-title"></div><button class="btn sec" type="button" id="p-close">Close</button></div>
+    <div id="p-sub" class="muted"></div>
+    <div class="choices" id="choices">
+      <button type="button" data-o="signed">Signed</button>
+      <button type="button" data-o="lost">Lost</button>
+      <button type="button" data-o="touched">Still talking</button>
+    </div>
+    <form id="f-signed" hidden>
+      <label for="sd">Signing date</label>
+      <input id="sd" type="date">
+      <label>Deposit received?</label>
+      <div class="radio">
+        <label><input type="radio" name="dep" value="yes">Yes</label>
+        <label><input type="radio" name="dep" value="no">No</label>
+      </div>
+      <label for="s-note">Note (optional)</label>
+      <textarea id="s-note" maxlength="300"></textarea>
+      <div class="actions"><button class="btn" type="submit">Save</button></div>
+    </form>
+    <form id="f-lost" hidden>
+      <label for="l-note">Reason (optional)</label>
+      <textarea id="l-note" maxlength="300"></textarea>
+      <div class="actions"><button class="btn" type="submit">Save</button></div>
+    </form>
+    <form id="f-touched" hidden>
+      <label for="t-note">Note (optional)</label>
+      <textarea id="t-note" maxlength="300"></textarea>
+      <div class="actions"><button class="btn" type="submit">Save</button></div>
+    </form>
+    <div id="p-msg"></div>
+  </div>
+</section>
+
+<script>
+(function () {
+  'use strict';
+  var K_KEY = 'sen_team_key', K_URL = 'sen_team_url';   // this page's own keys only
+  var URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+  var KEY_RE = /^[0-9a-f]{48}$/;
+  var current = null, forms = {}, custCache = {}, custTimer = 0, serverToday = '';
+
+  function $(id) { return document.getElementById(id); }
+  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; }
+  function notice(msg, kind) { var n = $('notice'); n.textContent = msg || ''; n.className = 'notice ' + (kind || ''); n.hidden = !msg; }
+  function msg(boxId, text, kind) { var b = $(boxId); b.textContent = ''; if (text) { var n = el('div', 'notice ' + (kind || ''), text); b.appendChild(n); return n; } return null; }
+  function today() { if (serverToday) return serverToday; var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function newRid() {
+    var a = new Uint8Array(12); window.crypto.getRandomValues(a);
+    return 'r' + Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+
+  // Link: team.html#k=<key>&u=<backend exec URL>. Both must come together; an already signed-in phone never switches address.
+  function readLink() {
+    var h = location.hash || '';
+    if (h.length < 2) return;
+    var p = {};
+    h.slice(1).split('&').forEach(function (kv) {
+      var i = kv.indexOf('=');
+      if (i > 0) { try { p[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) {} }
+    });
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { try { location.hash = ''; } catch (e2) {} }
+    var k = p.k || '', u = p.u || '';
+    if (!k && !u) return;
+    if (!KEY_RE.test(k) || !URL_RE.test(u)) { notice('This link is incomplete. Please open your personal link again.', 'err'); return; }
+    var curK = lsGet(K_KEY), curU = lsGet(K_URL);
+    if (curK) {
+      if (curK === k && curU === u) return;
+      notice('This phone is already signed in. To use a different link, tap "Sign out on this phone" at the bottom first, then open the link again.', 'err');
+      return;
+    }
+    if (!lsSet(K_KEY, k) || !lsSet(K_URL, u)) {
+      lsDel(K_KEY); lsDel(K_URL);
+      notice('This browser cannot keep your link (private mode?). Please open it in a normal browser window.', 'err');
+    }
+  }
+  function creds() { var k = lsGet(K_KEY), u = lsGet(K_URL); return (KEY_RE.test(k) && URL_RE.test(u)) ? { k: k, u: u } : null; }
+
+  function api(action, data) {
+    var c = creds();
+    if (!c) return Promise.reject(new Error('Open your personal link again.'));
+    var body = { action: action };
+    Object.keys(data || {}).forEach(function (key) { body[key] = data[key]; });
+    return fetch(c.u + '?token=' + encodeURIComponent(c.k), {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body),
+      redirect: 'follow', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer'
+    }).then(function (r) {
+      if (!r.ok) throw new Error('No connection to the server (' + r.status + ').');
+      return r.text();
+    }, function () { throw new Error('No connection. Check your internet.'); }).then(function (t) {
+      var j; try { j = JSON.parse(t); } catch (e) { throw new Error('The server did not answer properly.'); }
+      if (!j || j.error) {
+        var e2 = (j && j.error) || 'Unknown error';
+        if (e2 === 'unauthorized') e2 = 'Your link does not work any more. Please ask Max for a new one.';
+        var err = new Error(e2); err.partial = !!(j && j.partial); err.logId = j && j.logId;
+        throw err;
+      }
+      return j;
+    });
+  }
+
+  function fmtAmt(cur, amt) {
+    var n = Number(amt), s = (amt !== '' && amt != null && isFinite(n)) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(amt == null ? '' : amt);
+    return (cur ? cur + ' ' : '') + s;
+  }
+  function dealRow(d) {
+    var b = el('button', 'deal'); b.type = 'button';
+    var top = el('div', 'd-top');
+    top.appendChild(el('span', 'd-co', d.company || '(no name)'));
+    top.appendChild(el('span', 'd-amt', fmtAmt(d.currency, d.amount)));
+    b.appendChild(top);
+    b.appendChild(el('div', 'd-sub', [d.item, d.contractNo, d.status, (d.days == null ? '' : d.days + ' days')].filter(Boolean).join(' · ')));
+    b.addEventListener('click', function () { openDeal(d); });
+    return b;
+  }
+  function renderList(id, deals, emptyText) {
+    var box = $(id); box.textContent = '';
+    if (!deals || !deals.length) { box.appendChild(el('p', 'muted', emptyText)); return; }
+    deals.forEach(function (d) { box.appendChild(dealRow(d)); });
+  }
+
+  function loadMine() {
+    return api('team_mine').then(function (j) {
+      $('hello').textContent = j.name ? 'Hi ' + j.name : '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(j.today || '')) serverToday = j.today;   // signing date default = the server's Malaysian today
+      renderList('mine', j.deals, 'Nothing waiting. Well done.');
+      if (j.total > (j.deals || []).length) $('mine').appendChild(el('p', 'muted', 'Showing ' + j.deals.length + ' of ' + j.total + '.'));
+    }, function (e) { renderList('mine', [], 'Could not load: ' + e.message); });
+  }
+  function loadRecent() {
+    return api('team_list').then(function (j) { renderList('recent', j.deals, 'No open deals.'); },
+      function (e) { renderList('recent', [], 'Could not load: ' + e.message); });
+  }
+
+  // deal panel
+  function openDeal(d) {
+    current = d;
+    $('p-title').textContent = d.company || '(no name)';
+    $('p-sub').textContent = [d.item, fmtAmt(d.currency, d.amount), d.contractNo, d.status].filter(Boolean).join(' · ');
+    pick('');
+    msg('p-msg', '');
+    $('panel').hidden = false;
+  }
+  function closeDeal() { $('panel').hidden = true; current = null; }
+  function pick(o) {
+    Array.prototype.forEach.call($('choices').querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-o') === o); });
+    ['signed', 'lost', 'touched'].forEach(function (k) { $('f-' + k).hidden = (k !== o); });
+    if (o) {
+      forms[o] = { rid: newRid() };   // one requestId per form: a retry after a failure re-uses it (the server will not save twice)
+      if (o === 'signed') { $('sd').value = today(); $('sd').max = today(); Array.prototype.forEach.call(document.getElementsByName('dep'), function (r) { r.checked = false; }); $('s-note').value = ''; }
+      if (o === 'lost') $('l-note').value = '';
+      if (o === 'touched') $('t-note').value = '';
+    }
+    msg('p-msg', '');
+  }
+  function depValue() { var v = null; Array.prototype.forEach.call(document.getElementsByName('dep'), function (r) { if (r.checked) v = (r.value === 'yes'); }); return v; }
+  function submitMark(o) {
+    if (!current) return;
+    var data = { contractNo: current.contractNo, outcome: o, requestId: forms[o].rid };
+    if (o === 'signed') {
+      data.signedDate = $('sd').value; data.deposit = depValue(); data.note = $('s-note').value;
+      if (!data.signedDate) { msg('p-msg', 'Please enter the signing date.', 'err'); return; }
+      if (data.deposit === null) { msg('p-msg', 'Please choose whether the deposit was received.', 'err'); return; }
+    } else data.note = $(o === 'lost' ? 'l-note' : 't-note').value;
+    var form = $('f-' + o), btn = form.querySelector('button[type=submit]');
+    btn.disabled = true; msg('p-msg', 'Saving...');
+    api('team_mark', data).then(function (j) {
+      ['signed', 'lost', 'touched'].forEach(function (k) { $('f-' + k).hidden = true; });
+      showSaved('p-msg', j.logId, 'Saved: ' + ({ signed: 'Signed', lost: 'Lost', touched: 'Still talking' })[o] + '.');
+      loadMine(); loadRecent(); loadMyLog();
+    }, function (e) {
+      msg('p-msg', failText(e), 'err'); if (e.partial) loadMyLog();
+    }).then(function () { btn.disabled = false; });
+  }
+  // Failure text: "ask Max" messages are not followed by "Please try again"; a partly saved change says so plainly.
+  function failText(e) {
+    if (e.partial) return e.message + ' It is listed under "My recent actions".';
+    return 'NOT saved: ' + e.message + (/ask Max/i.test(e.message) ? '' : ' Please try again.');
+  }
+  // A half-done undo ("Undo not finished. Please ask Max ...") is not "NOT undone": say exactly what the server said.
+  function undoText(e) { return e.partial ? e.message + ' Tap Undo again to finish it.' : 'NOT undone: ' + e.message + (/ask Max/i.test(e.message) ? '' : ' Please try again.'); }
+  function klDate(iso) { var t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t + 8 * 3600000).toISOString().slice(0, 10); }   // Malaysian date
+  // An Undo button for one logId. On failure the button stays (enabled) so it can be tried again; same requestId for retries.
+  function undoButton(logId, onDone, errBox) {
+    var u = el('button', 'btn sec', 'Undo'); u.type = 'button';
+    var undoRid = newRid();
+    u.addEventListener('click', function () {
+      u.disabled = true;
+      api('team_undo', { logId: logId, requestId: undoRid }).then(function (j) {
+        onDone(j); loadMine(); loadRecent(); loadMyLog();
+      }, function (e) {
+        u.disabled = false; errBox.textContent = undoText(e);
+        if (e.partial) { notice(undoText(e), 'err'); loadMyLog(); }   // the unfinished undo shows up under My recent actions
+      });
+    });
+    return u;
+  }
+  function notesText(j) { return (j && j.notes && j.notes.length) ? ' Note: ' + j.notes.join('; ') + '.' : ''; }
+  function showSaved(boxId, logId, text) {
+    var n = msg(boxId, text + ' ', 'ok');
+    if (!n || !logId) return;
+    var err = el('div', 'a-err');
+    n.appendChild(undoButton(logId, function (j) { msg(boxId, 'Undone.' + notesText(j), 'ok'); }, err));
+    n.appendChild(err);
+  }
+
+  // my recent actions (last 7 days, own entries only)
+  var ACT_LABEL = { signed: 'Signed', lost: 'Lost', touched: 'Still talking', logDeal: 'Logged deal', 'partly saved': 'Partly saved - ask Max' };
+  function loadMyLog() {
+    return api('team_recent').then(function (j) {
+      var box = $('mylog'); box.textContent = '';
+      if (!j.actions || !j.actions.length) { box.appendChild(el('p', 'muted', 'Nothing in the last 7 days.')); return; }
+      j.actions.forEach(function (a) {
+        var row = el('div', 'act'), txt = el('div', 'a-txt');
+        txt.appendChild(el('b', '', (ACT_LABEL[a.action] || a.action) + (a.undone ? ' (undone)' : '')));
+        txt.appendChild(el('span', 'muted', [a.company, a.item, a.amount, a.contractNo, klDate(a.time)].filter(Boolean).join(' · ')));
+        var err = el('div', 'a-err'); txt.appendChild(err);
+        row.appendChild(txt);
+        if (!a.undone) row.appendChild(undoButton(a.logId, function () {}, err));
+        box.appendChild(row);
+      });
+    }, function (e) { var box = $('mylog'); box.textContent = ''; box.appendChild(el('p', 'muted', 'Could not load: ' + e.message)); });
+  }
+
+  // search
+  function doSearch(ev) {
+    ev.preventDefault();
+    var q = $('q').value.trim();
+    if (q.length < 3) { renderList('results', [], 'Type at least 3 letters or digits.'); return; }
+    renderList('results', [], 'Searching...');
+    api('team_search', { q: q }).then(function (j) { renderList('results', j.deals, 'No deal found.'); },
+      function (e) { renderList('results', [], 'Search failed: ' + e.message); });
+  }
+
+  // log a deal without a contract
+  var logRid = newRid();
+  function suggestCustomers() {
+    clearTimeout(custTimer);
+    var q = $('lg-cust').value.trim().toLowerCase();
+    if (q.length < 3 || custCache[q.slice(0, 3)]) { fillCust(custCache[q.slice(0, 3)] || []); return; }
+    custTimer = setTimeout(function () {
+      api('team_search', { q: q.slice(0, 3) }).then(function (j) {
+        var seen = {}, names = [];
+        (j.deals || []).forEach(function (d) { if (d.company && !seen[d.company]) { seen[d.company] = 1; names.push(d.company); } });
+        custCache[q.slice(0, 3)] = names; fillCust(names);
+      }, function () {});
+    }, 700);
+  }
+  function fillCust(names) {
+    var dl = $('custlist'); dl.textContent = '';
+    names.forEach(function (n) { var o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+  }
+  function submitLog(ev) {
+    ev.preventDefault();
+    var data = { customer: $('lg-cust').value.trim(), amount: $('lg-amt').value.trim(), currency: ($('lg-cur').value.trim() || 'MYR').toUpperCase(),
+                 date: $('lg-date').value, item: $('lg-item').value.trim(), invoiceNo: $('lg-inv').value.trim(), requestId: logRid };
+    if (!data.customer) { msg('lg-msg', 'Please enter the customer.', 'err'); return; }
+    if (!data.amount) { msg('lg-msg', 'Please enter the amount.', 'err'); return; }
+    var btn = $('lg-save'); btn.disabled = true; msg('lg-msg', 'Saving...');
+    api('team_logDeal', data).then(function (j) {
+      logRid = newRid();
+      ['lg-cust', 'lg-amt', 'lg-date', 'lg-item', 'lg-inv'].forEach(function (id) { $(id).value = ''; });
+      $('lg-cur').value = 'MYR';
+      $('f-log').hidden = true;
+      showSaved('lg-msg', j.logId, 'Saved (' + j.id + ').'); loadMyLog();
+    }, function (e) {
+      msg('lg-msg', failText(e), 'err'); if (e.partial) loadMyLog();
+    }).then(function () { btn.disabled = false; });
+  }
+
+  function signOut() { lsDel(K_KEY); lsDel(K_URL); notice('Signed out on this phone.', 'ok'); start(); }
+
+  function start() {
+    var c = creds();
+    $('app').hidden = !c; $('nokey').hidden = !!c; $('hello').textContent = '';
+    if (!c) return;
+    loadMine(); loadRecent(); loadMyLog();
+  }
+
+  $('lg-open').addEventListener('click', function () { $('f-log').hidden = false; msg('lg-msg', ''); $('lg-cust').focus(); });
+  $('lg-cancel').addEventListener('click', function () { $('f-log').hidden = true; });
+  $('f-search').addEventListener('submit', doSearch);
+  $('f-log').addEventListener('submit', submitLog);
+  $('lg-cust').addEventListener('input', suggestCustomers);
+  $('signout').addEventListener('click', signOut);
+  $('p-close').addEventListener('click', closeDeal);
+  $('panel').addEventListener('click', function (ev) { if (ev.target === $('panel')) closeDeal(); });
+  Array.prototype.forEach.call($('choices').querySelectorAll('button'), function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-o')); }); });
+  ['signed', 'lost', 'touched'].forEach(function (o) { $('f-' + o).addEventListener('submit', function (ev) { ev.preventDefault(); submitMark(o); }); });
+
+  window.addEventListener('hashchange', function () { if ((location.hash || '').length > 1) { readLink(); start(); } });   // link opened in an already open tab
+  readLink();
+  start();
+})();
+</script>
+</body>
+</html>
