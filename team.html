@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8NDIic/ncmzxSLdwhIhU9EO8fhgD3PW75MFoEIJTDao='; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>Sen Deals v1.1</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZULmjaVQiqjVh1jpL80EHzPTboUI0rCRG+R9XXyZysc='; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Sen Deals v1.2</title>
+<!-- Sen Deals v1.2 (2026-12-21): feels instant — the list kept in this browser shows at once ("Updated … ago") while one team_home refreshes it;
+     Signed / Lost / Still talking / Undo change the deal on screen at once ("saving…") and the server's answer confirms it (a failure puts it back
+     and says why); after a save the page no longer reloads the lists (no extra request). -->
 <!-- Sen Deals v1.1 (2026-12-20): the page opens with ONE request (team_home, backend v11.16; an older backend falls back to the three
      v1.0 requests); lists show "Loading…" while they load; Save shows "Saving… (may take a few seconds)" and every Save / Undo / choice
      button is locked until the answer comes, so nothing is sent twice. -->
@@ -29,6 +32,7 @@
   .notice.ok { background:#e8f5e9; color:var(--green); font-weight:600; }
   .deal { display:block; width:100%; text-align:left; background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:6px 0; font:inherit; color:inherit; cursor:pointer; }
   .deal:active { background:#eef2f6; }
+  .deal.pending { opacity:.75; border-style:dashed; }
   .d-top { display:flex; justify-content:space-between; gap:8px; font-weight:600; }
   .d-co { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .d-amt { white-space:nowrap; }
@@ -71,7 +75,7 @@
 </style>
 </head>
 <body>
-<header><h1>Sen Deals<span class="ver">v1.1</span></h1><span id="hello"></span></header>
+<header><h1>Sen Deals<span class="ver">v1.2</span></h1><span id="hello"></span></header>
 <main>
   <div id="notice" class="notice" hidden></div>
 
@@ -81,6 +85,7 @@
   </section>
 
   <section id="app" hidden>
+    <p id="stale" class="muted" hidden></p>
     <h2>Your deals with no update for 30+ days</h2>
     <div id="mine"><p class="muted">Loading…</p></div>
 
@@ -231,12 +236,12 @@
     return (cur ? cur + ' ' : '') + s;
   }
   function dealRow(d) {
-    var b = el('button', 'deal'); b.type = 'button';
+    var b = el('button', d._pending ? 'deal pending' : 'deal'); b.type = 'button';
     var top = el('div', 'd-top');
     top.appendChild(el('span', 'd-co', d.company || '(no name)'));
     top.appendChild(el('span', 'd-amt', fmtAmt(d.currency, d.amount)));
     b.appendChild(top);
-    b.appendChild(el('div', 'd-sub', [d.item, d.contractNo, d.status, (d.days == null ? '' : d.days + ' days')].filter(Boolean).join(' · ')));
+    b.appendChild(el('div', 'd-sub', [d.item, d.contractNo, d._pending || d.status, (d.days == null ? '' : d.days + ' days')].filter(Boolean).join(' · ')));
     b.addEventListener('click', function () { openDeal(d); });
     return b;
   }
@@ -246,29 +251,84 @@
     deals.forEach(function (d) { box.appendChild(dealRow(d)); });
   }
 
-  function showLoading(ids) { ids.forEach(function (id) { var b = $(id); b.textContent = ''; b.appendChild(el('p', 'muted', 'Loading…')); }); }
-  function renderMine(j, deals) {
-    $('hello').textContent = j.name ? 'Hi ' + j.name : '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(j.today || '')) serverToday = j.today;   // signing date default = the server's Malaysian today
-    renderList('mine', deals, 'Nothing waiting. Well done.');
-    if (j.total > (deals || []).length) $('mine').appendChild(el('p', 'muted', 'Showing ' + deals.length + ' of ' + j.total + '.'));
+  // ── v1.2 page state: the last team_home answer, kept in this browser so the page opens at once; every change is applied to it ──
+  var H_KEY = 'sen_team_home';   // this page's own key (deals the user can see anyway); cleared on sign out
+  var home = null, results = [], gone = {};   // gone[contractNo] = { deal, mine } removed by a Signed / Lost (put back by its Undo)
+  function saveHome() { if (home) lsSet(H_KEY, JSON.stringify({ at: Date.now(), data: home })); }
+  function cachedHome() { try { var o = JSON.parse(lsGet(H_KEY) || 'null'); return (o && o.data && Array.isArray(o.data.mine) && Array.isArray(o.data.recent) && Array.isArray(o.data.actions)) ? o : null; } catch (e) { return null; } }
+  function agoText(ms) { var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'just now' : m === 1 ? '1 minute ago' : m < 60 ? m + ' minutes ago' : Math.round(m / 60) + ' hours ago'; }
+  function setStale(text) { var s = $('stale'); s.textContent = text || ''; s.hidden = !text; }
+  function renderHome() {
+    if (!home) return;
+    $('hello').textContent = home.name ? 'Hi ' + home.name : '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(home.today || '')) serverToday = home.today;   // signing date default = the server's Malaysian today
+    renderList('mine', home.mine, 'Nothing waiting. Well done.');
+    var shownMine = home.mine.length;
+    if (home.total > shownMine && shownMine) $('mine').appendChild(el('p', 'muted', 'Showing ' + shownMine + ' of ' + home.total + '.'));
+    renderList('recent', home.recent, 'No open deals.');
+    renderActions(home.actions);
   }
-  // v1.1: the whole page in one request (team_home). A backend older than v11.16 answers "unauthorized" to it: then the three v1.0 requests.
+  function showLoading(ids) { ids.forEach(function (id) { var b = $(id); b.textContent = ''; b.appendChild(el('p', 'muted', 'Loading…')); }); }
+  // v1.2: the page shows the copy kept in this browser at once ("Updated … ago") and refreshes it with ONE team_home request.
+  // A backend older than v11.16 answers "unauthorized" to team_home: then the three v1.0 requests.
   function loadAll() {
-    showLoading(['mine', 'recent', 'mylog']);
+    var c = cachedHome();
+    if (c && !home) { home = c.data; renderHome(); setStale('Updated ' + agoText(c.at) + ' · refreshing…'); }
+    else if (!home) showLoading(['mine', 'recent', 'mylog']);
     return api('team_home').then(function (j) {
-      renderMine(j, j.mine); renderList('recent', j.recent, 'No open deals.'); renderActions(j.actions);
+      home = { name: j.name, today: j.today, total: j.total, mine: j.mine || [], recent: j.recent || [], actions: j.actions || [] };
+      gone = {}; saveHome(); renderHome(); setStale('');
     }, function (e) {
-      if (e.unauth) return Promise.all([loadMine(), loadRecent(), loadMyLog()]);
-      ['mine', 'recent', 'mylog'].forEach(function (id) { renderList(id, [], 'Could not load: ' + e.message); });
+      if (e.unauth) { setStale(''); return Promise.all([loadMine(), loadRecent(), loadMyLog()]); }
+      if (home) setStale('Could not refresh (' + e.message + '). Showing the copy from ' + agoText((cachedHome() || { at: Date.now() }).at) + '.');
+      else ['mine', 'recent', 'mylog'].forEach(function (id) { renderList(id, [], 'Could not load: ' + e.message); });
     });
   }
+  function ensureHome() { if (!home) home = { name: '', today: '', total: 0, mine: [], recent: [], actions: [] }; }
   function loadMine() {
-    return api('team_mine').then(function (j) { renderMine(j, j.deals); }, function (e) { renderList('mine', [], 'Could not load: ' + e.message); });
+    return api('team_mine').then(function (j) { ensureHome(); home.name = j.name; home.today = j.today; home.total = j.total; home.mine = j.deals || []; renderHome(); },
+      function (e) { renderList('mine', [], 'Could not load: ' + e.message); });
   }
   function loadRecent() {
-    return api('team_list').then(function (j) { renderList('recent', j.deals, 'No open deals.'); },
+    return api('team_list').then(function (j) { ensureHome(); home.recent = j.deals || []; renderHome(); },
       function (e) { renderList('recent', [], 'Could not load: ' + e.message); });
+  }
+
+  // ── v1.2 optimistic updates: the deal changes on screen at once ("saving…"); the server's answer confirms it, a failure puts it back ──
+  function eachCopy(no, fn) { [home ? home.mine : [], home ? home.recent : [], results].forEach(function (list) { list.forEach(function (d) { if (d.contractNo === no) fn(d); }); }); }
+  function snapshot() { return JSON.stringify({ home: home, results: results, gone: gone }); }
+  function restore(s) { var o = JSON.parse(s); home = o.home; results = o.results; gone = o.gone; renderHome(); renderList('results', results, 'No deal found.'); }
+  var OUT_LABEL = { signed: 'Signed', lost: 'Lost', touched: 'Still talking' };
+  function applyPending(no, o) {
+    eachCopy(no, function (d) { d._pending = OUT_LABEL[o] + ' (saving…)'; });
+    renderHome(); renderList('results', results, 'No deal found.');
+  }
+  function applySaved(d0, o, j) {   // the answer of team_mark: Signed / Lost leave the open lists; Still talking resets the "days"
+    var no = d0.contractNo;
+    eachCopy(no, function (d) { delete d._pending; if (o === 'touched') d.days = 0; else d.status = j.status || d.status; });
+    if (home) {
+      if (o !== 'touched') {
+        var wasMine = home.mine.some(function (d) { return d.contractNo === no; });
+        gone[no] = { deal: JSON.parse(JSON.stringify(d0)), mine: wasMine };
+        home.recent = home.recent.filter(function (d) { return d.contractNo !== no; });
+      }
+      home.mine = home.mine.filter(function (d) { return d.contractNo !== no; });   // Still talking also counts as an update
+      home.actions.unshift({ logId: j.logId, time: new Date().toISOString(), action: o, contractNo: no, company: d0.company || '', item: String(d0.item || '').slice(0, 80),
+                             amount: (d0.currency ? d0.currency + ' ' : '') + String(d0.amount == null ? '' : d0.amount), undone: false });
+      saveHome();
+    }
+    renderHome(); renderList('results', results, 'No deal found.');
+  }
+  function applyUndone(logId, j) {   // the answer of team_undo: the entry shows "(undone)"; a Signed / Lost deal comes back to the open list
+    if (!home) return;
+    var a = null; home.actions.forEach(function (x) { if (x.logId === logId) { x.undone = true; delete x._pending; a = x; } });
+    if (a && (a.action === 'signed' || a.action === 'lost') && gone[a.contractNo]) {
+      var g = gone[a.contractNo], d = g.deal; delete gone[a.contractNo];
+      d.status = j.status || d.status; delete d._pending;
+      home.recent.unshift(d); if (g.mine) home.mine.unshift(JSON.parse(JSON.stringify(d)));
+    }
+    eachCopy(j.contractNo, function (d) { if (j.status) d.status = j.status; });
+    saveHome(); renderHome(); renderList('results', results, 'No deal found.');
   }
 
   // deal panel
@@ -303,13 +363,15 @@
       if (data.deposit === null) { msg('p-msg', 'Please choose whether the deposit was received.', 'err'); return; }
     } else data.note = $(o === 'lost' ? 'l-note' : 't-note').value;
     if (saving) return;   // v1.1: never two saves at once (double tap, Enter + tap)
-    var form = $('f-' + o), btn = form.querySelector('button[type=submit]');
+    var form = $('f-' + o), btn = form.querySelector('button[type=submit]'), d0 = current, before = snapshot();
     lockButtons(true); btn.disabled = true; msg('p-msg', SAVING_TEXT);
+    applyPending(d0.contractNo, o);   // v1.2: on screen at once
     api('team_mark', data).then(function (j) {
       ['signed', 'lost', 'touched'].forEach(function (k) { $('f-' + k).hidden = true; });
-      showSaved('p-msg', j.logId, 'Saved: ' + ({ signed: 'Signed', lost: 'Lost', touched: 'Still talking' })[o] + '.');
-      loadAll();
+      applySaved(d0, o, j);           // v1.2: the answer updates the deal; no list reload
+      showSaved('p-msg', j.logId, 'Saved: ' + OUT_LABEL[o] + '.' + notesText(j));
     }, function (e) {
+      restore(before);                // v1.2: back as it was
       msg('p-msg', failText(e), 'err'); if (e.partial) loadMyLog();
     }).then(function () { lockButtons(false); btn.disabled = false; });
   }
@@ -334,7 +396,7 @@
       if (saving) return;
       u.disabled = true; lockButtons(true); errBox.textContent = SAVING_TEXT;
       api('team_undo', { logId: logId, requestId: undoRid }).then(function (j) {
-        lockButtons(false); errBox.textContent = ''; onDone(j); loadAll();
+        lockButtons(false); errBox.textContent = ''; applyUndone(logId, j); onDone(j);   // v1.2: no list reload
       }, function (e) {
         lockButtons(false); u.disabled = false; errBox.textContent = undoText(e);
         if (e.partial) { notice(undoText(e), 'err'); loadMyLog(); }   // the unfinished undo shows up under My recent actions
@@ -354,7 +416,7 @@
   // my recent actions (last 7 days, own entries only)
   var ACT_LABEL = { signed: 'Signed', lost: 'Lost', touched: 'Still talking', logDeal: 'Logged deal', 'partly saved': 'Partly saved - ask Max' };
   function loadMyLog() {
-    return api('team_recent').then(function (j) { renderActions(j.actions); },
+    return api('team_recent').then(function (j) { ensureHome(); home.actions = j.actions || []; renderActions(home.actions); },
       function (e) { var box = $('mylog'); box.textContent = ''; box.appendChild(el('p', 'muted', 'Could not load: ' + e.message)); });
   }
   function renderActions(actions) {
@@ -377,7 +439,7 @@
     var q = $('q').value.trim();
     if (q.length < 3) { renderList('results', [], 'Type at least 3 letters or digits.'); return; }
     renderList('results', [], 'Searching...');
-    api('team_search', { q: q }).then(function (j) { renderList('results', j.deals, 'No deal found.'); },
+    api('team_search', { q: q }).then(function (j) { results = j.deals || []; renderList('results', results, 'No deal found.'); },
       function (e) { renderList('results', [], 'Search failed: ' + e.message); });
   }
 
@@ -412,18 +474,19 @@
       ['lg-cust', 'lg-amt', 'lg-date', 'lg-item', 'lg-inv'].forEach(function (id) { $(id).value = ''; });
       $('lg-cur').value = 'MYR';
       $('f-log').hidden = true;
-      showSaved('lg-msg', j.logId, 'Saved (' + j.id + ').'); loadMyLog();
+      if (home) { home.actions.unshift({ logId: j.logId, time: new Date().toISOString(), action: 'logDeal', contractNo: j.id, company: data.customer, item: data.item, amount: data.currency + ' ' + data.amount, undone: false }); saveHome(); renderActions(home.actions); }
+      showSaved('lg-msg', j.logId, 'Saved (' + j.id + ').');
     }, function (e) {
       msg('lg-msg', failText(e), 'err'); if (e.partial) loadMyLog();
     }).then(function () { lockButtons(false); btn.disabled = false; });
   }
 
-  function signOut() { lsDel(K_KEY); lsDel(K_URL); notice('Signed out on this phone.', 'ok'); start(); }
+  function signOut() { lsDel(K_KEY); lsDel(K_URL); lsDel(H_KEY); home = null; results = []; gone = {}; setStale(''); notice('Signed out on this phone.', 'ok'); start(); }
 
   function start() {
     var c = creds();
     $('app').hidden = !c; $('nokey').hidden = !!c; $('hello').textContent = '';
-    if (!c) return;
+    if (!c) { home = null; return; }
     loadAll();
   }
 
