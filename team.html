@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZULmjaVQiqjVh1jpL80EHzPTboUI0rCRG+R9XXyZysc='; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>Sen Deals v1.2</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7WYgL+U5WgcJbupDQV2WX7hJUCnpj0WWGgpr1wxEkdk='; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Sen Deals v1.2.1</title>
+<!-- Sen Deals v1.2.1 (2026-12-21, review fixes): a refresh sent before the latest confirmed save is asked again (never shows the deal back);
+     the kept list belongs to the link (short tag, never the key) and is dropped on "unauthorized" or when damaged; an undo of a deal from an earlier visit
+     refreshes once; no doubled "try again"; a save with no answer in 45 s says "Not sure if it saved — tap again" (same requestId). -->
 <!-- Sen Deals v1.2 (2026-12-21): feels instant — the list kept in this browser shows at once ("Updated … ago") while one team_home refreshes it;
      Signed / Lost / Still talking / Undo change the deal on screen at once ("saving…") and the server's answer confirms it (a failure puts it back
      and says why); after a save the page no longer reloads the lists (no extra request). -->
@@ -75,7 +78,7 @@
 </style>
 </head>
 <body>
-<header><h1>Sen Deals<span class="ver">v1.2</span></h1><span id="hello"></span></header>
+<header><h1>Sen Deals<span class="ver">v1.2.1</span></h1><span id="hello"></span></header>
 <main>
   <div id="notice" class="notice" hidden></div>
 
@@ -208,23 +211,33 @@
   }
   function creds() { var k = lsGet(K_KEY), u = lsGet(K_URL); return (KEY_RE.test(k) && URL_RE.test(u)) ? { k: k, u: u } : null; }
 
+  var UNSURE_TEXT = 'Not sure if it saved — tap again; it will not be recorded twice.';
+  var WRITE_TIMEOUT_MS = 45000;   // v1.2: a save that gets no answer in 45 s is reported as "not sure" (a retry re-uses the requestId)
   function api(action, data) {
     var c = creds();
     if (!c) return Promise.reject(new Error('Open your personal link again.'));
     var body = { action: action };
     Object.keys(data || {}).forEach(function (key) { body[key] = data[key]; });
+    var isWrite = /^team_(mark|undo|logDeal)$/.test(action), ctl = (isWrite && window.AbortController) ? new AbortController() : null, timer = 0, timedOut = false;
+    if (ctl) timer = setTimeout(function () { timedOut = true; ctl.abort(); }, WRITE_TIMEOUT_MS);
     return fetch(c.u + '?token=' + encodeURIComponent(c.k), {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body),
-      redirect: 'follow', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer'
+      redirect: 'follow', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctl ? ctl.signal : undefined
     }).then(function (r) {
+      clearTimeout(timer);
       if (!r.ok) throw new Error('No connection to the server (' + r.status + ').');
       return r.text();
-    }, function () { throw new Error('No connection. Check your internet.'); }).then(function (t) {
+    }, function () {
+      clearTimeout(timer);
+      if (timedOut) { var u = new Error(UNSURE_TEXT); u.unsure = true; throw u; }
+      throw new Error('No connection. Check your internet.');
+    }).then(function (t) {
       var j; try { j = JSON.parse(t); } catch (e) { throw new Error('The server did not answer properly.'); }
       if (!j || j.error) {
         var e2 = (j && j.error) || 'Unknown error';
         if (e2 === 'unauthorized') e2 = 'Your link does not work any more. Please ask Max for a new one.';
         var err = new Error(e2); err.partial = !!(j && j.partial); err.logId = j && j.logId; err.unauth = (j && j.error) === 'unauthorized';
+        if (err.unauth && action !== 'team_home') forgetHome();   // v1.2: a revoked link never shows the kept list again (team_home may be an old backend)
         throw err;
       }
       return j;
@@ -254,8 +267,24 @@
   // ── v1.2 page state: the last team_home answer, kept in this browser so the page opens at once; every change is applied to it ──
   var H_KEY = 'sen_team_home';   // this page's own key (deals the user can see anyway); cleared on sign out
   var home = null, results = [], gone = {};   // gone[contractNo] = { deal, mine } removed by a Signed / Lost (put back by its Undo)
-  function saveHome() { if (home) lsSet(H_KEY, JSON.stringify({ at: Date.now(), data: home })); }
-  function cachedHome() { try { var o = JSON.parse(lsGet(H_KEY) || 'null'); return (o && o.data && Array.isArray(o.data.mine) && Array.isArray(o.data.recent) && Array.isArray(o.data.actions)) ? o : null; } catch (e) { return null; } }
+  var saveSeq = 0;   // v1.2: +1 on every confirmed save / undo; a team_home sent before the latest one is dropped and asked again
+  function keyTag() {   // short tag of the key (never the key itself): the kept list belongs to this link only
+    var c = creds(), h = 5381, k = c ? c.k : '';
+    for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+  }
+  function saveHome() { if (home) lsSet(H_KEY, JSON.stringify({ at: Date.now(), tag: keyTag(), data: home })); }
+  function forgetHome() { lsDel(H_KEY); }
+  function okDeal(d) { return d && typeof d === 'object' && typeof d.contractNo === 'string'; }
+  function okAct(a) { return a && typeof a === 'object' && typeof a.logId === 'number'; }
+  function cachedHome() {   // the kept list, or null when it is missing, belongs to another link, or looks damaged (then it is dropped)
+    var o; try { o = JSON.parse(lsGet(H_KEY) || 'null'); } catch (e) { forgetHome(); return null; }
+    if (!o) return null;
+    var dd = o.data;
+    if (o.tag !== keyTag() || !(Number(o.at) > 0) || !dd || !Array.isArray(dd.mine) || !Array.isArray(dd.recent) || !Array.isArray(dd.actions) ||
+        !dd.mine.every(okDeal) || !dd.recent.every(okDeal) || !dd.actions.every(okAct)) { forgetHome(); return null; }
+    return o;
+  }
   function agoText(ms) { var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'just now' : m === 1 ? '1 minute ago' : m < 60 ? m + ' minutes ago' : Math.round(m / 60) + ' hours ago'; }
   function setStale(text) { var s = $('stale'); s.textContent = text || ''; s.hidden = !text; }
   function renderHome() {
@@ -273,13 +302,18 @@
   // A backend older than v11.16 answers "unauthorized" to team_home: then the three v1.0 requests.
   function loadAll() {
     var c = cachedHome();
-    if (c && !home) { home = c.data; renderHome(); setStale('Updated ' + agoText(c.at) + ' · refreshing…'); }
-    else if (!home) showLoading(['mine', 'recent', 'mylog']);
+    if (c && !home) {
+      try { home = c.data; renderHome(); setStale('Updated ' + agoText(c.at) + ' · refreshing…'); }
+      catch (x) { forgetHome(); home = null; setStale(''); }   // a damaged kept list never stops the page
+    }
+    if (!home) showLoading(['mine', 'recent', 'mylog']);
+    var sentAt = saveSeq;
     return api('team_home').then(function (j) {
+      if (sentAt !== saveSeq) return loadAll();   // v1.2: a save was confirmed after this request left: its answer is older → ask again
       home = { name: j.name, today: j.today, total: j.total, mine: j.mine || [], recent: j.recent || [], actions: j.actions || [] };
       gone = {}; saveHome(); renderHome(); setStale('');
     }, function (e) {
-      if (e.unauth) { setStale(''); return Promise.all([loadMine(), loadRecent(), loadMyLog()]); }
+      if (e.unauth) { setStale(''); forgetHome(); home = null; $('hello').textContent = ''; return Promise.all([loadMine(), loadRecent(), loadMyLog()]); }
       if (home) setStale('Could not refresh (' + e.message + '). Showing the copy from ' + agoText((cachedHome() || { at: Date.now() }).at) + '.');
       else ['mine', 'recent', 'mylog'].forEach(function (id) { renderList(id, [], 'Could not load: ' + e.message); });
     });
@@ -305,6 +339,7 @@
   }
   function applySaved(d0, o, j) {   // the answer of team_mark: Signed / Lost leave the open lists; Still talking resets the "days"
     var no = d0.contractNo;
+    saveSeq++;
     eachCopy(no, function (d) { delete d._pending; if (o === 'touched') d.days = 0; else d.status = j.status || d.status; });
     if (home) {
       if (o !== 'touched') {
@@ -320,8 +355,10 @@
     renderHome(); renderList('results', results, 'No deal found.');
   }
   function applyUndone(logId, j) {   // the answer of team_undo: the entry shows "(undone)"; a Signed / Lost deal comes back to the open list
+    saveSeq++;
     if (!home) return;
     var a = null; home.actions.forEach(function (x) { if (x.logId === logId) { x.undone = true; delete x._pending; a = x; } });
+    var refetch = a && (a.action === 'signed' || a.action === 'lost') && !gone[a.contractNo];   // e.g. a Signed from an earlier visit
     if (a && (a.action === 'signed' || a.action === 'lost') && gone[a.contractNo]) {
       var g = gone[a.contractNo], d = g.deal; delete gone[a.contractNo];
       d.status = j.status || d.status; delete d._pending;
@@ -329,6 +366,7 @@
     }
     eachCopy(j.contractNo, function (d) { if (j.status) d.status = j.status; });
     saveHome(); renderHome(); renderList('results', results, 'No deal found.');
+    if (refetch) loadAll();   // the deal's open-list entry is not on this page: ask the server once
   }
 
   // deal panel
@@ -383,10 +421,11 @@
   // Failure text: "ask Max" messages are not followed by "Please try again"; a partly saved change says so plainly.
   function failText(e) {
     if (e.partial) return e.message + ' It is listed under "My recent actions".';
-    return 'NOT saved: ' + e.message + (/ask Max/i.test(e.message) ? '' : ' Please try again.');
+    if (e.unsure) return e.message;
+    return 'NOT saved: ' + e.message + (/ask Max|try again/i.test(e.message) ? '' : ' Please try again.');
   }
   // A half-done undo ("Undo not finished. Please ask Max ...") is not "NOT undone": say exactly what the server said.
-  function undoText(e) { return e.partial ? e.message + ' Tap Undo again to finish it.' : 'NOT undone: ' + e.message + (/ask Max/i.test(e.message) ? '' : ' Please try again.'); }
+  function undoText(e) { return e.partial ? e.message + ' Tap Undo again to finish it.' : e.unsure ? e.message : 'NOT undone: ' + e.message + (/ask Max|try again/i.test(e.message) ? '' : ' Please try again.'); }
   function klDate(iso) { var t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t + 8 * 3600000).toISOString().slice(0, 10); }   // Malaysian date
   // An Undo button for one logId. On failure the button stays (enabled) so it can be tried again; same requestId for retries.
   function undoButton(logId, onDone, errBox) {
@@ -474,6 +513,7 @@
       ['lg-cust', 'lg-amt', 'lg-date', 'lg-item', 'lg-inv'].forEach(function (id) { $(id).value = ''; });
       $('lg-cur').value = 'MYR';
       $('f-log').hidden = true;
+      saveSeq++;
       if (home) { home.actions.unshift({ logId: j.logId, time: new Date().toISOString(), action: 'logDeal', contractNo: j.id, company: data.customer, item: data.item, amount: data.currency + ' ' + data.amount, undone: false }); saveHome(); renderActions(home.actions); }
       showSaved('lg-msg', j.logId, 'Saved (' + j.id + ').');
     }, function (e) {
