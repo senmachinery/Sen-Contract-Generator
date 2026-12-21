@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Sen Today v1.3</title>
+<title>Sen Today v1.4</title>
 <meta name="theme-color" content="#111111">
 <link rel="apple-touch-icon" href="icon-crm-180.png">
 <link rel="icon" href="icon-crm-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <!-- Sen Today v1.3 (2026-11-11, with CRM v2.73): "today", the year, this month and the six chart months, the 12-month pipeline window, "days since last touch" and the date in the header follow Malaysia time on every device (a plain date such as 2026-11-13 is that day everywhere; it used to be the day before on devices west of UTC). On a device set to Malaysia time nothing changes. The "updated HH:MM" time stays on the device clock. -->
+<!-- Sen Today v1.4 (2026-12-20, with CRM v2.74): "Signed" counts new-machine UNITS with the boss's 2026-12-20 rule, the same as the CRM Target tab, the backend Sen Deals entry and the morning brief (only "New" whole machines; 330 series, SMP-350, MAX-450 count; SRD / OS / SD, refurbished, demo, parts do not; combined orders by their new machines). -->
 <!-- Sen Today v1.2 (2026-11-11, with CRM v2.72): (1) "Signed" = the CRM Target tab's count exactly — new target machines MARKED signed this year; the old extra rule (not marked, but a won status and RM200k or more) is gone. (2) contract rows are read the way the CRM reads them: a time stamp becomes Malaysia's date, a duplicate contract number keeps the newest row, "this year" for Signed is Malaysia's year. The Quotes vs won chart keeps the Funnel's rule (unchanged). (3) the ≈USD figures use the same saved daily exchange rate as the CRM (localStorage sen_fx_rm, fetched once a day from open.er-api.com; never fetched → the old fixed table).
      v1.1: CRM links now open crm-c.html (C suite). v1.0 — standalone neo-brutalist home page (direction C). Read-only.
      Uses the SAME backend URL + access token as crm.html (localStorage keys sen_crm_apps_script_url / sen_api_token,
@@ -152,21 +153,66 @@ async function apiGet(action, params){
 
 // ─── Business rules (mirrors crm.html: Target / Funnel / repCanon / _toRM) ───
 const TARGET_PER_YEAR = 12;
-const TARGET_MODELS = [
-  {re:/\bSMP\d?[\s._-]*280(?!\d)/i, m:'SMP-280'}, {re:/\bSMP\d?[\s._-]*300(?!\d)/i, m:'SMP-300'},
-  {re:/\bSMP\d?[\s._-]*320(?!\d)/i, m:'SMP-320'}, {re:/\bSPM\d?[\s._-]*350(?!\d)/i, m:'SPM-350'},
-  {re:/\bRIF\d?[\s._-]*350(?!\d)/i, m:'RIF-350'}, {re:/\bRIF\d?[\s._-]*450(?!\d)/i, m:'RIF-450'},
-  {re:/\bIF\d?[\s._-]*350(?!\d)/i,  m:'IF-350'},  {re:/\bIF\d?[\s._-]*450(?!\d)/i,  m:'IF-450'},
-  {re:/\bFX\d?[\s._-]*350(?!\d)/i,  m:'FX-350'},  {re:/\bFX\d?[\s._-]*450(?!\d)/i,  m:'FX-450'}
-];
-function targetModel(t){
-  t = String(t || '').trim();
-  if (!t) return null;
-  if (/\b(refurb|refurbished|used|second[\s-]?hand|2nd\s*hand|pre[\s-]?owned|recond?)\b/i.test(t)) return null;
-  if (/vorey|voret|auracut|VP[\s._-]*320/i.test(t)) return null;
-  for (const w of TARGET_MODELS) if (w.re.test(t)) return w.m;
-  return null;
+// v2.74 (2026-12-20): the boss's units rule. KEEP IDENTICAL in five places: crm.html (crm-c.html is built from it), today.html,
+// the backend's teamNewUnits_ (sen-backend-clasp/Code.js) and SignalSentinel/unit_rule.py — same regexes, rates and thresholds
+// (SignalSentinel/team_deals/tests/units_regression.js checks that all of them agree on every contract of the CRM cache).
+// Order gates: "For …" items, an unknown currency or under RM 50,000 → 0; under RM 150,000 a part / service word → 0. The title is cut at
+// " — " and at "Trade-in", split into items (commas / semicolons / line breaks outside brackets, "+ New", "& New", "and New", "/ New",
+// "2) New"); an item counts when it names an IF / FX / SMP / SPM / RIF / MAX model, says "New" (or "Latest Model"), has no refurb / used /
+// demo / overhaul / parts word, and is not an upgrade, a kit or a part "for Sen <model>" unless it reads "New Sen <model> … Machine".
+// Units of an item: "2 Units …" / "2x …" at the start, "… x2" / "… x 2 units" / "(2 units)" at the end, or a following ", 2 Units" (1 to 10), else 1.
+const TGT_FX_TO_RM = { MYR: 1, RM: 1, USD: 4.4, EUR: 4.7, GBP: 5.5, SGD: 3.3, AUD: 2.9, HKD: 0.56, CNY: 0.6, RMB: 0.6, JPY: 0.03,
+                       KRW: 0.0032, TWD: 0.14, THB: 0.13, IDR: 0.00028, PHP: 0.078, VND: 0.00018, INR: 0.053, BDT: 0.037 };
+const TGT_NOT_MACHINE_RE = /workmanship|charge|training|service|repair|roller|cylinder|anilox|blade|knife|\bdies?\b|plate|lamp|tray|bearing|belt|sensor|motor|board|\bparts?\b|spare|accessor|upgrade|\bkits?\b/i;
+const TGT_MODEL_RE = /\b(?:IF|FX|SMP|SPM|RIF|MAX)\d?[\s._-]*\d{3}(?!\d)/i;
+const TGT_NOT_NEW_RE = /refurb|recond|overhaul|demonstration|second[\s-]?hand|2nd[\s-]?hand|pre[\s-]?owned|ex[\s-]?demo|\bdemo\b|\bused\b|\brecon\b|二手|翻新|vorey|voret|auracut|\bVP[\s._-]*320\b|\bparts?\b|spare|配件/i;
+const TGT_NEW_RE = /\bnew\b|latest\s+model/i;
+const TGT_UPGRADE_RE = /upgrade|retrofit|conversion|\bkits?\b|modification/i;
+const TGT_FOR_RE = /\bfor\s+(?:the\s+)?(?:new\s+)?(?:(?:sen|mas)\s+)?(?:IF|FX|SMP|SPM|RIF|MAX)\d?[\s._-]*\d{3}(?!\d)/i;
+const TGT_SPLIT_RE = /\s(?:\+|&|and|\/)\s*(?=new\b)|\s(?=\d{1,2}\)\s*new\b)/i;
+const TGT_WHOLE_RE = /\bnew\s+(?:(?:sen|mas)\s+)?(?:IF|FX|SMP|SPM|RIF|MAX)\d?[\s._-]*\d{3}(?!\d).*\bmachine\b/i;
+function tgtSegments_(t){
+  const out = []; let depth = 0, cur = '';
+  for (const ch of t) {
+    if ('([{'.indexOf(ch) !== -1) depth++;
+    else if (')]}'.indexOf(ch) !== -1) depth = Math.max(0, depth - 1);
+    if ((ch === ',' || ch === ';' || ch === '\n') && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur);
+  const segs = [];
+  out.forEach(p => p.split(TGT_SPLIT_RE).forEach(q => { q = String(q || '').replace(/\s+/g, ' ').trim(); if (q) segs.push(q); }));
+  return segs;
 }
+function tgtSegUnits_(seg){
+  if (!TGT_MODEL_RE.test(seg) || TGT_NOT_NEW_RE.test(seg) || !TGT_NEW_RE.test(seg)) return 0;
+  if ((TGT_UPGRADE_RE.test(seg) || TGT_FOR_RE.test(seg)) && !TGT_WHOLE_RE.test(seg)) return 0;
+  const m = seg.match(/^(\d{1,2})\s*(?:units?|sets?|nos?\.?|pcs)\s/i) || seg.match(/^(\d{1,2})\s*x\s/i) || seg.match(/\bx\s*(\d{1,2})(?:\s*units?)?$/i) || seg.match(/\(\s*(\d{1,2})\s*units?\s*\)$/i);
+  const q = m ? Number(m[1]) : 1;
+  return (q >= 1 && q <= 10) ? q : 1;
+}
+function tgtModelLabel_(seg){   // "Sen fx 450" → "FX-450", "SPM380" → "SPM-380"
+  const m = String(seg.match(TGT_MODEL_RE)[0]).toUpperCase().replace(/[\s._]+/g, '');
+  return m.replace(/^([A-Z]+\d?)-?(\d{3})$/, '$1-$2');
+}
+// → {units, model}: new-machine units of one contract (0 = does not count). currencyRaw / amountRaw = the values as stored in the sheet
+// (an empty currency stays empty here: no currency → not counted, as in the backend).
+function targetUnits(c){
+  const t = String(c.machine || c.machineTitle || '').replace(/\(?\s*foam roller release system\s*\)?/ig, ' ').replace(/[ \t]*[\r\n]+[ \t]*/g, '\n').replace(/[^\S\n]+/g, ' ').trim();
+  if (!t || /^for\b/i.test(t)) return { units: 0, model: '' };
+  const cur = (c.currencyRaw !== undefined) ? c.currencyRaw : c.currency, amt0 = (c.amountRaw !== undefined) ? c.amountRaw : c.amount;
+  const rate = TGT_FX_TO_RM[String(cur || '').trim().toUpperCase()], amt = Number(String(amt0 == null ? '' : amt0).replace(/,/g, ''));
+  if (!rate || !(amt > 0) || amt * rate < 50000) return { units: 0, model: '' };
+  if (amt * rate < 150000 && TGT_NOT_MACHINE_RE.test(t)) return { units: 0, model: '' };
+  const head = t.split(/\s[—–]\s/)[0].split(/\s-?\s*trade[\s-]?in\b/i)[0];
+  let units = 0, model = '', last = 0;
+  tgtSegments_(head).forEach(s => {
+    const qm = s.match(/^(\d{1,2})\s*(?:units?|sets?)$/i);   // "New Sen FX-450 6C, 2 Units": the quantity of the item before it
+    if (qm) { const q = Number(qm[1]); if (last === 1 && q >= 2 && q <= 10) units += q - 1; last = 0; return; }
+    last = tgtSegUnits_(s); if (last) { units += last; if (!model) model = tgtModelLabel_(s); }
+  });
+  return { units, model };
+}
+
 const OPEN = ['Quotation Sent', 'Following Up', 'Negotiating'];
 const WON = ['Confirmed', 'Deposit Received', 'In Production', 'Ready to Ship', 'Awaiting Payment', 'Delivered', 'Closed (Paid)', 'Closed (Won)'];   // the Funnel's list (crm.html FNL_WON)
 // v1.2: dates as crm.html v2.71 reads them — a time stamp with a zone ("2026-12-31T16:00:00.000Z") is Malaysia's date (1 Jan); anything else is left as it is
@@ -269,7 +315,7 @@ function compute(cRes, custRes, fuRes){
   };
   raw.forEach(r => {
     const c = { contractNo: r.contractNo || '', date: normDate_(r.date || ''), company: (r.company || '').trim(), machine: r.machineTitle || r.machine || '',
-      currency: r.currency || 'USD', amount: parseFloat(r.amount) || 0, status: r.status || 'Quotation Sent',
+      currency: r.currency || 'USD', amount: parseFloat(r.amount) || 0, currencyRaw: r.currency || '', amountRaw: r.amount, status: r.status || 'Quotation Sent',
       salesRep: (s => { s = (s || '').trim(); return /^https?:|drive\.google/i.test(s) ? '' : s; })(r.salesRep), signedDate: normDate_(r.signedDate || '') };
     if (r.savedAt) savedAt.set(c, r.savedAt);
     if (!c.company) return;
@@ -287,12 +333,12 @@ function compute(cRes, custRes, fuRes){
   const rep = c => repCanon(c.salesRep || defRep[c.company.toLowerCase()] || '');
   const nc = noChaseSet();
 
-  // 1) Signed this year — exactly the CRM Target tab's count: new target machines MARKED signed this year, one per mark.
+  // 1) Signed this year — exactly the CRM Target tab's count: new-machine UNITS of the contracts MARKED signed this year (v1.4: the 2026-12-20 units rule).
   //    v1.2: the extra rule "not marked, but a won status and ≥ RM200k" is gone (it made this page disagree with the Target tab).
   const signed = [], YKL = +klDay_().slice(0, 4);   // Malaysia's year, as the Target tab
   C.forEach(c => {
-    const m = targetModel(c.machine); if (!m) return;
-    if (c.signedDate) { const y = String(c.signedDate).match(/(\d{4})/); if (y && +y[1] === YKL) signed.push({ co: c.company, m }); }
+    const tu = targetUnits(c); if (!tu.units) return;
+    if (c.signedDate) { const y = String(c.signedDate).match(/(\d{4})/); if (y && +y[1] === YKL) signed.push({ co: c.company, m: tu.model, units: tu.units }); }
   });
 
   // 2) Last touch per customer = latest logged follow-up (not in the future)
@@ -325,7 +371,7 @@ function compute(cRes, custRes, fuRes){
     const ms = Q.filter(c => c.d.getFullYear() === y && c.d.getMonth() === mo);
     months.push({ lbl: md.toLocaleString('en-US', { month: 'short' }), q: ms.length, w: ms.filter(c => WON.includes(c.status) || c.signedDate).length });
   }
-  return { Y, signed: signed.length, pipeUSD, pipeCos: rows.length, hot: hot.length, chase, quotesMonth: qMonth.length,
+  return { Y, signed: signed.reduce((n, s) => n + s.units, 0), pipeUSD, pipeCos: rows.length, hot: hot.length, chase, quotesMonth: qMonth.length,
     quotesMonthMine: qMonth.filter(c => rep(c) === 'Max').length, monthName: today.toLocaleString('en-US', { month: 'short' }),
     months, openDeals: C.filter(c => OPEN.includes(c.status)).length, customers: custs.length,
     quotesYTD: Q.filter(c => c.d.getFullYear() === Y).length };
