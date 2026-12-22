@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Sen Users v1.0 (2026-12-21): the CRM's Users tab for the admin (plan 12, sections 2 and 5.4). Approve / reject sign-up requests, choose the role (Sales with rep names, or Agent with an agent identity and its visible price lists), change role, turn off / on, sign out devices, add a person in advance, agent identities with preview, activity log. Everything on screen is set with textContent. Run tests/csp_hash.py after editing an inline block. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nuVPcr52pnaUMnlGNbaWDx+wmnW6IZuroC3DnGdNdkQ='; style-src 'sha256-2Q55iaHDqtWrsf1VqqTIUi/KU2SZifM038A+x7kpm+c=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Sen Labels CRM — Users</title>
+<link rel="icon" type="image/png" href="icon-crm-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#fbf5e6;--ink:#1a1a1a;--acc:#ffd23f;--acc2:#fff3c4;--wht:#fffdf8;--mut:#6b6455;--red:#ed262c;--border:#d9cfb5;--ok:#0d7f4c;--bad:#d42a2f;--warn:#b06a00;--blu:#5b8cff}
+html,body{background:var(--bg)}
+body{font-family:"Bricolage Grotesque","Segoe UI",Arial,sans-serif;color:var(--ink);font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+[hidden]{display:none!important}
+button,input,select,textarea{font-family:inherit;color:inherit}
+.mono{font-family:"Space Mono",monospace}
+.topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-bottom:2px solid var(--ink);padding:12px 22px;min-height:62px;background:var(--bg);position:sticky;top:0;z-index:20}
+.topbar h1{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;letter-spacing:-.5px}
+.cx-logo{width:38px;height:38px;flex:none;background:var(--red);color:#fff;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);display:grid;place-items:center;font-weight:800;font-size:19px;border-radius:10px;transform:rotate(-6deg)}
+.brand-sen{color:var(--red)}
+.version{font-family:"Space Mono",monospace;font-size:10px;font-weight:400;color:var(--mut)}
+.topbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.topbar-btn,.btn{background:var(--wht);color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:7px 12px;font:700 13px "Bricolage Grotesque",sans-serif;box-shadow:3px 3px 0 var(--ink);transition:transform .12s,box-shadow .12s;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.topbar-btn:hover,.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.topbar-btn:active,.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.primary,.topbar-btn.primary{background:var(--acc)}
+.btn.danger{background:#fde5e3;border-color:var(--ink);color:#7d1518}
+.btn.sm{padding:4px 9px;font-size:12px;box-shadow:2px 2px 0 var(--ink);border-radius:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.who-chip{font-family:"Space Mono",monospace;font-size:11px;border:1.5px solid var(--ink);border-radius:99px;padding:5px 10px;background:var(--wht);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab-bar{display:flex;gap:8px;overflow-x:auto;border-bottom:2px solid var(--ink);padding:10px 22px;background:var(--bg);position:sticky;top:62px;z-index:19}
+.tab{border:2px solid transparent;border-radius:12px;padding:7px 13px;color:var(--ink);font-weight:700;font-size:13.5px;opacity:.78;text-decoration:none;white-space:nowrap;background:none;cursor:pointer}
+.tab:hover{opacity:1;border-color:var(--ink);background:var(--wht)}
+.tab.active{opacity:1;background:var(--acc);border-color:var(--ink);box-shadow:3px 3px 0 var(--ink);font-weight:800}
+.count{font-family:"Space Mono",monospace;font-size:11px;background:var(--wht);border:1.5px solid var(--ink);border-radius:99px;padding:0 7px;margin-left:4px}
+.tab.active .count{background:var(--ink);color:#fff}
+main{max-width:1180px;margin:0 auto;padding:20px 22px 60px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.head h2{font-size:26px;font-weight:800;letter-spacing:-.6px}
+.head p{color:var(--mut)}
+.subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.card{background:var(--wht);border:2px solid var(--ink);border-radius:16px;box-shadow:3px 3px 0 var(--ink);padding:16px;margin-bottom:14px}
+.card h3{font-size:16px;font-weight:800;margin-bottom:8px}
+.empty{color:var(--mut);text-align:center;padding:28px 10px;border:2px dashed var(--border);border-radius:16px}
+.user{display:grid;grid-template-columns:minmax(220px,1.4fr) minmax(160px,1fr) minmax(160px,1fr) auto;gap:14px;align-items:start}
+.user + .user{border-top:1.5px dashed var(--border);margin-top:14px;padding-top:14px}
+.u-name{font-weight:800;font-size:15.5px;word-break:break-word}
+.u-email{font-family:"Space Mono",monospace;font-size:12px;color:var(--mut);word-break:break-all}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:700}
+.val{font-size:13.5px;word-break:break-word}
+.pill{display:inline-block;border:1.5px solid var(--ink);border-radius:99px;padding:0 8px;font-size:11.5px;font-weight:700;background:var(--wht);margin:2px 4px 2px 0}
+.pill.admin{background:var(--red);color:#fff}
+.pill.sales{background:#dfe9ff}
+.pill.agent{background:#e3f6ec}
+.pill.pending{background:var(--acc2)}
+.pill.disabled{background:#eee}
+.rowack{grid-column:1/-1}
+.pill.same-email{background:#fde5e3;border-color:var(--bad);color:#7d1518}
+.actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.sessions{margin-top:6px}
+.sess{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12.5px;border:1.5px solid var(--border);border-radius:10px;padding:5px 8px;margin-top:5px;background:#fff}
+.sess .mono{font-size:11px;color:var(--mut)}
+.editor{grid-column:1/-1;border:2px solid var(--ink);border-radius:14px;background:var(--acc2);padding:14px;margin-top:4px}
+.editor h4{font-size:14px;font-weight:800;margin-bottom:8px}
+.field{margin-bottom:10px}
+.field label{display:block;font-weight:700;font-size:12.5px;margin-bottom:3px}
+.field input[type=text],.field input[type=email],.field select,.field textarea{width:100%;min-height:38px;border:2px solid var(--ink);border-radius:10px;background:#fff;padding:6px 10px;font-size:14px}
+.field textarea{min-height:76px;font-family:"Space Mono",monospace;font-size:12.5px}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--ink);border-radius:99px;padding:3px 10px;background:#fff;font-weight:600;font-size:13px;cursor:pointer}
+.checks input{accent-color:var(--ink)}
+.preview{border:1.5px solid var(--ink);border-radius:10px;background:#fff;padding:10px;margin:8px 0;font-size:13px}
+.preview ul{margin:6px 0 0 18px}
+.confirm{display:flex;gap:8px;align-items:flex-start;font-weight:700;font-size:13px;margin:8px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.msg{font-size:13px;margin-top:6px}
+.msg.bad{color:var(--bad);font-weight:700}
+.msg.ok{color:var(--ok);font-weight:700}
+.note{border:2px solid var(--ink);border-radius:12px;background:#fff;padding:10px 12px;margin-top:8px;font-size:13px}
+.note ul{margin:6px 0 0 18px}
+.warn{border:2px solid var(--bad);background:#fde5e3;color:#5a0f12;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:13.5px}
+.warn strong{display:block;font-size:15px;margin-bottom:4px}
+.warn ul{margin:6px 0 8px 18px;max-height:220px;overflow:auto}
+.warn .btn{margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1.5px dashed var(--border);vertical-align:top;word-break:break-word}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;font-weight:700;max-width:min(560px,calc(100vw - 32px));z-index:50;box-shadow:3px 3px 0 var(--red)}
+.toast.bad{background:var(--bad);box-shadow:3px 3px 0 var(--ink)}
+.blocked{max-width:520px;margin:60px auto;text-align:center}
+input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visible,.tab:focus-visible,.topbar-btn:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (max-width:900px){.user{grid-template-columns:1fr 1fr}.actions{justify-content:flex-start;grid-column:1/-1}}
+@media (max-width:600px){
+  .topbar{padding:10px 14px;position:static}.topbar h1{font-size:16px}.version{display:none}.who-chip{max-width:150px}
+  .tab-bar{padding:8px 12px;gap:6px;position:static}.tab{padding:6px 10px;font-size:13px}
+  main{padding:14px 16px 60px}.head h2{font-size:22px}
+  .user{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}
+  table thead{display:none}table tr{display:block;border-bottom:1.5px dashed var(--border);padding:6px 0}table td{display:block;border:none;padding:2px 0}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1><span class="cx-logo" aria-hidden="true">S</span><span><span class="brand-sen">Sen</span>&nbsp;Labels CRM</span><span class="version">Users v1.0</span></h1>
+  <div class="topbar-right">
+    <span id="who" class="who-chip" title="Signed in"></span>
+    <a href="generator.html" class="topbar-btn primary" id="nav-generator" hidden>Open Generator</a>
+    <button id="btn-signout" class="topbar-btn" type="button">Sign out</button>
+  </div>
+</div>
+<nav class="tab-bar" id="nav" aria-label="CRM pages"></nav>
+
+<main id="main" hidden>
+  <div class="head">
+    <div><h2>Users</h2><p>Who can sign in, and what they can see.</p></div>
+    <div class="row"><button id="btn-add" class="btn primary" type="button">+ Add a person</button><button id="btn-reload" class="btn" type="button">Refresh</button></div>
+  </div>
+  <div id="add-box"></div>
+  <div id="warn"></div>
+  <div class="subtabs" role="tablist">
+    <button class="tab active" data-view="pending" type="button">Waiting for approval<span class="count" id="c-pending">0</span></button>
+    <button class="tab" data-view="active" type="button">Active<span class="count" id="c-active">0</span></button>
+    <button class="tab" data-view="disabled" type="button">Turned off<span class="count" id="c-disabled">0</span></button>
+    <button class="tab" data-view="agents" type="button">Agent identities</button>
+    <button class="tab" data-view="log" type="button">Activity log</button>
+  </div>
+  <div id="view"></div>
+</main>
+
+<div id="blocked" class="blocked card" hidden><h3 id="blocked-title">Loading…</h3><p id="blocked-text"></p><div class="row" id="blocked-actions"></div></div>
+<div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+<script src="auth.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var NAV = [
+    { page: 'today', href: 'today.html', label: 'Today' },
+    { page: 'crm', href: 'crm.html', label: 'CRM' },
+    { page: 'deals', href: 'deals.html', label: 'Deals' },
+    { page: 'users', href: 'users.html', label: 'Users' },
+    { page: 'quickInquiry', href: 'quick-inquiry.html', label: 'Quick inquiry' }
+  ];
+  var S = { users: [], reps: [], agents: {}, view: 'pending', log: [], logLoaded: false, previewAfter: '', warning: null };
+
+  /* ---------- DOM helpers: text only, never HTML ---------- */
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
+  function btn(label, cls, onClick) { var b = el('button', 'btn ' + (cls || ''), label); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
+  function fmtTime(v) {
+    var t = Auth.parseTime(v);
+    if (isNaN(t)) return '—';
+    try { return new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return new Date(t).toISOString(); }
+  }
+  function lines(text) { return String(text || '').split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean); }
+  var toastTimer = 0;
+  function toast(text, bad) {
+    var t = $('toast'); t.textContent = text; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, bad ? 6000 : 3000);
+  }
+  function roleLabel(u) {
+    if (u.role === 'admin') return 'Admin';
+    if (u.role === 'sales') return 'Sales';
+    if (u.role === 'agent') return 'Agent';
+    return 'No role yet';
+  }
+
+  /* ---------- backend calls: every reply checked, errors shown as text ---------- */
+  function call(method, action, data) {
+    var p = method === 'GET' ? Auth.get(action, data) : Auth.post(action, data);
+    return p.then(function (r) {
+      if (!r || r.ok !== true) { var e = new Error(Auth.message(r)); e.code = r && r.code; e.json = r || null; throw e; }
+      return r;
+    });
+  }
+  function guarded(button, work) {
+    if (button) button.disabled = true;
+    return work().then(function (r) { if (button) button.disabled = false; return r; }, function (e) {
+      if (button) button.disabled = false;
+      if (e && /^AUTH_/.test(e.code || '')) return new Promise(function () {});   // auth.js is already sending the user to sign in
+      toast(e && e.message ? e.message : 'Something went wrong.', true);
+      throw e;
+    });
+  }
+
+  function loadAll() {
+    return Promise.all([
+      call('GET', 'auth_users', {}),
+      Auth.get('crm_getReps', {}).then(function (r) { return r && r.ok !== false ? r : { reps: [] }; }, function () { return { reps: [] }; }),
+      call('GET', 'auth_agents', {})
+    ]).then(function (res) {
+      S.users = Array.isArray(res[0].users) ? res[0].users : [];
+      S.warning = isWarning(res[0].warning) ? res[0].warning : null;
+      S.reps = (Array.isArray(res[1].reps) ? res[1].reps : []).filter(function (r) { return r && r.name && r.isActive !== false; });
+      S.agents = (res[2].agents && typeof res[2].agents === 'object') ? res[2].agents : {};
+      render();
+    });
+  }
+  function reloadUsers() {
+    return call('GET', 'auth_users', {}).then(function (r) { S.users = Array.isArray(r.users) ? r.users : []; S.warning = isWarning(r.warning) ? r.warning : null; render(); });
+  }
+
+  /* ---------- role editor (approve / pre-add / change role) ---------- */
+  // Returns { node, value() -> {role, reps, agentId} | throws Error with a message }
+  function roleEditor(initial) {
+    initial = initial || {};
+    var wrap = el('div');
+    var fRole = el('div', 'field'); var lRole = el('label', null, 'Role'); var sel = el('select');
+    [['sales', 'Sales — sees all customers and floor prices; no agent deals, invoices, cost'], ['agent', 'Agent — sees only what the agent identity allows']].forEach(function (o) {
+      var op = el('option', null, o[1]); op.value = o[0]; sel.appendChild(op);
+    });
+    sel.value = initial.role === 'agent' ? 'agent' : 'sales';
+    add(fRole, lRole, sel);
+
+    // Sales: which rep names this person stands for
+    var fReps = el('div', 'field'); add(fReps, el('label', null, 'Rep names this person covers (their customers and deals)'));
+    var checks = el('div', 'checks'); var chosen = Array.isArray(initial.reps) ? initial.reps : [];
+    var repNames = S.reps.map(function (r) { return String(r.name); });
+    chosen.forEach(function (n) { if (repNames.indexOf(n) < 0) repNames.push(n); });
+    if (!repNames.length) checks.appendChild(el('span', 'msg', 'No sales reps found in the CRM.'));
+    repNames.forEach(function (n) {
+      var l = el('label'); var cb = el('input'); cb.type = 'checkbox'; cb.value = n; cb.checked = chosen.indexOf(n) >= 0;
+      add(l, cb, el('span', null, n)); checks.appendChild(l);
+    });
+    fReps.appendChild(checks);
+
+    // Agent: only which agent identity. Its content (scope, price lists) is changed under "Agent identities".
+    var fAgent = el('div', 'field');
+    var aSel = el('select'); var ids = Object.keys(S.agents);
+    var none = el('option', null, ids.length ? 'Choose an agent identity…' : 'No agent identity yet — create one under "Agent identities"'); none.value = ''; aSel.appendChild(none);
+    ids.forEach(function (id) { var a = S.agents[id] || {}; var op = el('option', null, (a.label || id) + ' (' + id + ')'); op.value = id; aSel.appendChild(op); });
+    aSel.value = initial.agentId && S.agents[initial.agentId] ? initial.agentId : '';
+    add(fAgent, el('label', null, 'Agent identity'), aSel, el('div', 'msg', 'Price lists and scope belong to the identity and apply to every account using it. Change them under "Agent identities".'));
+    var prev = el('div', 'preview'); prev.hidden = true;
+    var conf = el('label', 'confirm'); var confCb = el('input'); confCb.type = 'checkbox'; confCb.disabled = true;
+    add(conf, confCb, el('span', null, 'I have checked what this agent will see.'));
+    var agentBox = add(el('div'), fAgent, prev, conf);
+    var previewSeq = 0, previewedId = '';
+
+    function loadPreview() {
+      clear(prev); confCb.checked = false; confCb.disabled = true; previewedId = '';
+      var id = aSel.value;
+      var a = S.agents[id];
+      if (!id) { prev.hidden = true; return; }
+      prev.hidden = false; prev.appendChild(el('span', null, 'Loading preview…'));
+      var seq = ++previewSeq;
+      call('GET', 'auth_agentPreview', { agentId: id }).then(function (r) {
+        if (seq !== previewSeq || aSel.value !== id) return;
+        clear(prev); previewedId = id; confCb.disabled = false;
+        var cust = Array.isArray(r.customers) ? r.customers : [];
+        var pls = Array.isArray(r.priceLists) ? r.priceLists : [];
+        prev.appendChild(el('strong', null, 'This agent will see ' + cust.length + ' customer' + (cust.length === 1 ? '' : 's') + ', ' + (r.contractCount || 0) + ' contract' + (r.contractCount === 1 ? '' : 's') + ', ' + pls.length + ' price list' + (pls.length === 1 ? '' : 's') + '.'));
+        if (a && a.scopeRep) prev.appendChild(el('div', 'msg', 'Scope rep: ' + a.scopeRep + (a.kind ? ' · ' + a.kind : '')));
+        if (cust.length) {
+          var ul = el('ul'); cust.slice(0, 40).forEach(function (c) { ul.appendChild(el('li', null, c)); });
+          if (cust.length > 40) ul.appendChild(el('li', null, '…and ' + (cust.length - 40) + ' more'));
+          prev.appendChild(ul);
+        }
+        prev.appendChild(el('div', 'msg', 'Price lists (read-only here): ' + (pls.length ? pls.join(', ') : 'none')));
+        appendMasked(prev, r);
+      }, function (e) { if (seq === previewSeq) { clear(prev); prev.appendChild(el('span', 'msg bad', e.message)); } });
+    }
+    aSel.addEventListener('change', loadPreview);
+
+    function sync() { var ag = sel.value === 'agent'; fReps.hidden = ag; agentBox.hidden = !ag; }
+    sel.addEventListener('change', function () { sync(); if (sel.value === 'agent' && aSel.value) loadPreview(); });
+    add(wrap, fRole, fReps, agentBox);
+    sync();
+    if (sel.value === 'agent' && aSel.value) loadPreview();
+
+    return {
+      node: wrap,
+      value: function () {
+        if (sel.value === 'sales') {
+          var reps = Array.prototype.filter.call(checks.querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+          if (!reps.length) throw new Error('Tick at least one rep name.');
+          return { role: 'sales', reps: reps, agentId: '' };
+        }
+        if (!aSel.value) throw new Error('Choose an agent identity.');
+        if (previewedId !== aSel.value || !confCb.checked) throw new Error('Check the preview first, then tick "I have checked what this agent will see".');
+        return { role: 'agent', reps: [], agentId: aSel.value };
+      }
+    };
+  }
+
+  /* ---------- backend warnings (agent buyer companies not complete) ---------- */
+  function isWarning(w) { return !!w && typeof w === 'object' && (typeof w.message === 'string' || Array.isArray(w.unlisted)); }
+  function warningNode(w, withLink) {
+    var box = el('div', 'warn');
+    box.setAttribute('role', 'alert');
+    box.appendChild(el('strong', null, 'Check before approving Sales'));
+    if (w.message) box.appendChild(el('div', null, String(w.message)));
+    if (w.noBuyers) box.appendChild(el('div', null, 'No agent identity has any buyer companies yet, so Sales could see amounts of deals sold to agents.'));
+    var list = Array.isArray(w.unlisted) ? w.unlisted : [];
+    if (list.length) {
+      box.appendChild(el('div', null, 'Companies of agent reps that are not in any agent identity\'s buyer companies:'));
+      var ul = el('ul');
+      list.slice(0, 100).forEach(function (x) { ul.appendChild(el('li', null, String((x && x.company) || '') + ' — rep: ' + String((x && x.defaultRep) || '—'))); });
+      var total = Number(w.unlistedCount) || list.length;
+      if (total > Math.min(list.length, 100)) ul.appendChild(el('li', null, '…and ' + (total - Math.min(list.length, 100)) + ' more'));
+      box.appendChild(ul);
+    }
+    box.appendChild(el('div', null, 'Add the missing buyer companies under "Agent identities".'));
+    if (withLink) box.appendChild(btn('Go to Agent identities', 'sm', function () { S.view = 'agents'; render(); }));
+    return box;
+  }
+  // A sales approval refused with a warning: show it and offer a confirmed resend with ack:true.
+  function ackPrompt(box, e, label, resend) {
+    clear(box);
+    var j = e && e.json;
+    if (!j || j.code !== 'BAD_REQUEST' || !isWarning(j.warning)) return;
+    box.appendChild(warningNode(j.warning, false));
+    var b = btn(label, 'danger', null);
+    b.addEventListener('click', function () {
+      if (!confirm('Sales may see amounts of deals sold to agents until the buyer companies are complete. ' + label + '?')) return;
+      resend(b);
+    });
+    box.appendChild(b);
+  }
+  // Contract rows whose amount Sales will not see, so Max can check the company spelling.
+  function appendMasked(prev, r) {
+    var rows = Array.isArray(r && r.maskedRows) ? r.maskedRows : [];
+    if (!rows.length) { prev.appendChild(el('div', 'msg', 'No contract rows will be hidden from Sales for this identity.')); return; }
+    prev.appendChild(el('div', 'msg', 'Sales will see no amount on these ' + rows.length + ' contract row(s). Check the company spelling:'));
+    var ul = el('ul');
+    rows.slice(0, 100).forEach(function (x) { ul.appendChild(el('li', 'masked', String((x && x.contractNo) || '') + ' · ' + String((x && x.company) || '') + ' · ' + String((x && x.status) || ''))); });
+    if (rows.length > 100) ul.appendChild(el('li', null, '…and ' + (rows.length - 100) + ' more'));
+    prev.appendChild(ul);
+  }
+
+  /* ---------- user list ---------- */
+  function counts() {
+    var c = { pending: 0, active: 0, disabled: 0 };
+    S.users.forEach(function (u) { if (c[u.status] !== undefined) c[u.status]++; });
+    $('c-pending').textContent = c.pending; $('c-active').textContent = c.active; $('c-disabled').textContent = c.disabled;
+  }
+
+  function sessionList(u) {
+    var box = el('div', 'sessions');
+    var list = Array.isArray(u.sessions) ? u.sessions : [];
+    box.appendChild(el('div', 'lbl', 'Signed-in devices (' + list.length + ')'));
+    list.forEach(function (s) {
+      var row = el('div', 'sess');
+      var left = el('div'); add(left, el('div', null, s.dev || 'Unknown device'), el('div', 'mono', 'since ' + fmtTime(s.iat) + ' · until ' + fmtTime(s.exp)));
+      var b = btn('Sign out', 'sm', null);
+      b.addEventListener('click', function () {
+        if (!confirm('Sign out this device of ' + (u.name || u.email) + '?')) return;
+        guarded(b, function () { return call('POST', 'auth_revokeSessions', { uid: u.uid, id: s.id }); }).then(function (r) { toast('Signed out ' + ((r && r.revoked) || 1) + ' device.'); return reloadUsers(); }, function () {});
+      });
+      add(row, left, b); box.appendChild(row);
+    });
+    return box;
+  }
+
+  function userCard(u) {
+    var row = el('div', 'user'); row.dataset.uid = u.uid;
+    var c1 = el('div'); add(c1, el('div', 'u-name', u.name || '(no name)'), el('div', 'u-email', u.email || ''));
+    var meth = el('div', 'val'); add(meth, el('span', 'pill', u.method === 'google' ? 'Google' : 'Email code')); c1.appendChild(meth);
+
+    var c2 = el('div'); c2.appendChild(el('div', 'lbl', 'Role'));
+    var rv = el('div', 'val'); rv.appendChild(el('span', 'pill ' + (u.role || u.status || ''), u.status === 'pending' ? 'Waiting' : roleLabel(u)));
+    if (u.role === 'sales' && Array.isArray(u.reps) && u.reps.length) rv.appendChild(el('span', null, 'Reps: ' + u.reps.join(', ')));
+    if (u.role === 'agent') { var a = S.agents[u.agentId]; rv.appendChild(el('span', null, 'Agent: ' + ((a && a.label) || u.agentId || '—'))); }
+    if (u.readOnly) rv.appendChild(el('span', 'pill', 'Read-only'));
+    var em = String(u.email || '').toLowerCase();
+    if (em && S.users.some(function (o) { return o.uid !== u.uid && String(o.email || '').toLowerCase() === em; })) rv.appendChild(el('span', 'pill same-email', 'Same email as another account'));
+    c2.appendChild(rv);
+
+    var c3 = el('div');
+    add(c3, el('div', 'lbl', u.status === 'pending' ? 'Asked on' : 'Last sign-in'), el('div', 'val', fmtTime(u.status === 'pending' ? u.created : u.lastLogin)));
+    if (u.approvedAt) add(c3, el('div', 'lbl', 'Approved'), el('div', 'val', fmtTime(u.approvedAt)));
+
+    var act = el('div', 'actions');
+    var slot = el('div'); slot.hidden = true; slot.className = 'editor';
+    var rowAck = el('div', 'rowack'); rowAck.hidden = true;   // warning + confirmed resend for "Turn on again"
+    function openEditor(kind) {
+      clear(slot); slot.hidden = false;
+      var title = kind === 'approve' ? 'Approve ' + (u.name || u.email) : 'Change role of ' + (u.name || u.email);
+      slot.appendChild(el('h4', null, title));
+      if (kind === 'update') slot.appendChild(el('div', 'msg', 'Changing the role or agent identity signs this person out on every device.'));
+      var ed = roleEditor(kind === 'update' ? u : { role: 'sales' });
+      slot.appendChild(ed.node);
+      var m = el('div', 'msg');
+      var ok = btn(kind === 'approve' ? 'Approve' : 'Save role', 'primary', null);
+      var cancel = btn('Cancel', '', function () { clear(slot); slot.hidden = true; });
+      var ackBox = el('div');
+      function send(v, ack, button) {
+        var body = { uid: u.uid, role: v.role, reps: v.reps, agentId: v.agentId };
+        if (ack) body.ack = true;
+        guarded(button, function () { return call('POST', kind === 'approve' ? 'auth_approve' : 'auth_update', body); })
+          .then(function () { toast(kind === 'approve' ? 'Approved ' + (u.name || u.email) + '.' : 'Role updated.'); return reloadUsers(); },
+                function (e) { ackPrompt(ackBox, e, kind === 'approve' ? 'I checked, approve anyway' : 'I checked, save anyway', function (b) { send(v, true, b); }); });
+      }
+      ok.addEventListener('click', function () {
+        var v; try { v = ed.value(); } catch (e) { m.className = 'msg bad'; m.textContent = e.message; return; }
+        m.textContent = ''; clear(ackBox);
+        send(v, false, ok);
+      });
+      add(slot, m, ackBox, add(el('div', 'row'), ok, cancel));
+    }
+
+    if (u.status === 'pending') {
+      act.appendChild(btn('Approve', 'primary', function () { openEditor('approve'); }));
+      var rj = btn('Reject', 'danger', null);
+      rj.addEventListener('click', function () {
+        if (!confirm('Reject the request from ' + (u.email || u.name) + '?')) return;
+        guarded(rj, function () { return call('POST', 'auth_reject', { uid: u.uid }); }).then(function () { toast('Request rejected.'); return reloadUsers(); }, function () {});
+      });
+      act.appendChild(rj);
+    } else if (u.status === 'active') {
+      if (u.role !== 'admin') act.appendChild(btn('Change role', '', function () { openEditor('update'); }));
+      var all = btn('Sign out all devices', '', null);
+      all.addEventListener('click', function () {
+        if (!confirm('Sign out ' + (u.name || u.email) + ' on every device?')) return;
+        guarded(all, function () { return call('POST', 'auth_revokeSessions', { uid: u.uid }); }).then(function (r) { toast('Signed out ' + ((r && r.revoked) || 0) + ' device(s).'); return reloadUsers(); }, function () {});
+      });
+      act.appendChild(all);
+      if (u.role !== 'admin') {
+        var off = btn('Turn off', 'danger', null);
+        off.addEventListener('click', function () {
+          if (!confirm('Turn off access for ' + (u.name || u.email) + '? It takes effect immediately.')) return;
+          guarded(off, function () { return call('POST', 'auth_disable', { uid: u.uid }); }).then(function () {
+            toast('Access turned off.');
+            return call('GET', 'auth_customersOf', { uid: u.uid }).then(function (r) { showCustomersOf(u, r.customers); }, function (e) { showCustomersOf(u, null, e.message); }).then(reloadUsers);
+          }, function () {});
+        });
+        act.appendChild(off);
+      }
+    } else if (u.status === 'disabled') {
+      var on = btn('Turn on again', '', null);
+      var enable = function (ack, button) {
+        var body = { uid: u.uid }; if (ack) body.ack = true;
+        guarded(button, function () { return call('POST', 'auth_enable', body); }).then(function () { toast('Access turned on.'); return reloadUsers(); },
+          function (e) { ackPrompt(rowAck, e, 'I checked, turn on anyway', function (b) { enable(true, b); }); rowAck.hidden = !rowAck.firstChild; });
+      };
+      on.addEventListener('click', function () {
+        if (!confirm('Turn access back on for ' + (u.name || u.email) + '?')) return;
+        clear(rowAck); rowAck.hidden = true; enable(false, on);
+      });
+      act.appendChild(on);
+    }
+    if (u.status === 'active') c3.appendChild(sessionList(u));
+    add(row, c1, c2, c3, act, slot, rowAck);
+    return row;
+  }
+
+  var lastCustomersNote = null;
+  function showCustomersOf(u, customers, err) {
+    var box = el('div', 'note');
+    box.appendChild(el('strong', null, (u.name || u.email) + ' is turned off.'));
+    if (err) box.appendChild(el('div', 'msg bad', 'Could not list their customers: ' + err));
+    else if (!customers || !customers.length) box.appendChild(el('div', 'msg', 'No customers are assigned to their rep names.'));
+    else {
+      box.appendChild(el('div', 'msg', customers.length + ' customer(s) are assigned to their rep names. Reassign them in the CRM:'));
+      var ul = el('ul'); customers.forEach(function (c) { ul.appendChild(el('li', null, c)); }); box.appendChild(ul);
+    }
+    box.appendChild(btn('Close', 'sm', function () { lastCustomersNote = null; box.remove(); }));
+    lastCustomersNote = box;
+  }
+
+  /* ---------- add a person in advance ---------- */
+  function openAdd() {
+    var box = clear($('add-box'));
+    var card = el('div', 'card'); card.appendChild(el('h3', null, 'Add a person'));
+    card.appendChild(el('div', 'msg', 'They can sign in straight away with this email (Google or email code), no approval step.'));
+    var g = el('div', 'grid2');
+    var fe = el('div', 'field'); var ie = el('input'); ie.type = 'email'; ie.maxLength = 120; ie.placeholder = 'name@example.com'; add(fe, el('label', null, 'Email'), ie);
+    var fn = el('div', 'field'); var iname = el('input'); iname.type = 'text'; iname.maxLength = 60; iname.placeholder = 'e.g. Anise'; add(fn, el('label', null, 'Name'), iname);
+    add(g, fe, fn);
+    var ed = roleEditor({ role: 'sales' });
+    var m = el('div', 'msg');
+    var ok = btn('Add', 'primary', null);
+    var cancel = btn('Cancel', '', function () { clear(box); });
+    ok.addEventListener('click', function () {
+      var email = ie.value.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { m.className = 'msg bad'; m.textContent = 'Enter a valid email.'; return; }
+      var v; try { v = ed.value(); } catch (e) { m.className = 'msg bad'; m.textContent = e.message; return; }
+      m.textContent = ''; clear(ackBox);
+      var body = { email: email, name: iname.value.trim(), role: v.role, reps: v.reps, agentId: v.agentId };
+      function send(ack, button) {
+        var b = ack ? Object.assign({ ack: true }, body) : body;
+        guarded(button, function () { return call('POST', 'auth_preapprove', b); })
+          .then(function () { clear(box); toast('Added ' + email + '.'); S.view = 'active'; return reloadUsers(); },
+                function (e) { ackPrompt(ackBox, e, 'I checked, add anyway', function (bt) { send(true, bt); }); });
+      }
+      send(false, ok);
+    });
+    var ackBox = el('div');
+    add(card, g, ed.node, m, ackBox, add(el('div', 'row'), ok, cancel));
+    box.appendChild(card);
+    ie.focus();
+  }
+
+  /* ---------- agent identities ---------- */
+  function agentForm(id, a, isNew) {
+    a = a || {};
+    var card = el('div', 'card');
+    card.appendChild(el('h3', null, isNew ? 'New agent identity' : (a.label || id)));
+    if (!isNew) {
+      card.appendChild(el('div', 'u-email', id));
+      var usedBy = S.users.filter(function (u) { return u.role === 'agent' && u.agentId === id && u.status !== 'disabled'; }).length;
+      card.appendChild(el('div', 'msg', 'Used by ' + usedBy + ' account' + (usedBy === 1 ? '' : 's') + '. Saving changes what all of them see.'));
+    }
+    var g = el('div', 'grid2');
+    function field(label, node) { var f = el('div', 'field'); add(f, el('label', null, label), node); g.appendChild(f); return node; }
+    var iId = el('input'); iId.type = 'text'; iId.value = id || ''; iId.placeholder = 'e.g. manoel'; iId.maxLength = 40; iId.disabled = !isNew;
+    if (isNew) field('Agent ID (letters, numbers, - or _)', iId);
+    var iLabel = field('Label shown to Max', el('input')); iLabel.type = 'text'; iLabel.value = a.label || ''; iLabel.maxLength = 60;
+    var iRep = field('Scope rep (customers whose rep is this name)', el('input')); iRep.type = 'text'; iRep.value = a.scopeRep || ''; iRep.maxLength = 60;
+    var dl = el('datalist'); dl.id = 'reps-' + Math.random().toString(36).slice(2); S.reps.forEach(function (r) { var o = el('option'); o.value = r.name; dl.appendChild(o); }); iRep.setAttribute('list', dl.id); card.appendChild(dl);
+    var iKind = field('Kind', el('input')); iKind.type = 'text'; iKind.value = a.kind || 'commission'; iKind.maxLength = 30;
+    var iBuy = field('Buyer companies (the agent\'s own companies, one per line)', el('textarea')); iBuy.value = (Array.isArray(a.buyerCompanies) ? a.buyerCompanies : []).join('\n');
+    var iPl = field('Price lists it can see (contract numbers, one per line)', el('textarea')); iPl.value = (Array.isArray(a.priceLists) ? a.priceLists : []).join('\n');
+    card.appendChild(g);
+    var m = el('div', 'msg'); var prev = el('div', 'preview'); prev.hidden = true;
+    var save = btn(isNew ? 'Create' : 'Save', 'primary', null);
+    var pv = btn('Preview what it sees', '', null);
+    save.addEventListener('click', function () {
+      var agentId = isNew ? iId.value.trim() : id;
+      if (!/^[A-Za-z0-9_-]{2,40}$/.test(agentId)) { m.className = 'msg bad'; m.textContent = 'Agent ID: 2–40 letters, numbers, - or _.'; return; }
+      if (isNew && S.agents[agentId]) { m.className = 'msg bad'; m.textContent = 'This agent ID already exists.'; return; }
+      if (!iRep.value.trim()) { m.className = 'msg bad'; m.textContent = 'Scope rep cannot be empty.'; return; }
+      m.textContent = '';
+      var body = { agentId: agentId, label: iLabel.value.trim(), scopeRep: iRep.value.trim(), buyerCompanies: lines(iBuy.value), priceLists: lines(iPl.value), kind: iKind.value.trim() };
+      // After saving, read the identities back from the backend and show a fresh preview of the saved one.
+      guarded(save, function () {
+        return call('POST', 'auth_agentSet', body).then(function () { return call('GET', 'auth_agents', {}); });
+      }).then(function (r) {
+        S.agents = (r.agents && typeof r.agents === 'object') ? r.agents : {};
+        S.previewAfter = agentId;
+        toast('Agent identity saved.'); render();
+      }, function () {});
+    });
+    pv.addEventListener('click', function () {
+      var agentId = isNew ? iId.value.trim() : id;
+      if (!S.agents[agentId]) { m.className = 'msg bad'; m.textContent = 'Save it first, then preview.'; return; }
+      prev.hidden = false; clear(prev).appendChild(el('span', null, 'Loading preview…'));
+      guarded(pv, function () { return call('GET', 'auth_agentPreview', { agentId: agentId }); }).then(function (r) {
+        clear(prev);
+        var cust = Array.isArray(r.customers) ? r.customers : [], pls = Array.isArray(r.priceLists) ? r.priceLists : [];
+        prev.appendChild(el('strong', null, cust.length + ' customer(s), ' + (r.contractCount || 0) + ' contract(s), ' + pls.length + ' price list(s).'));
+        if (cust.length) { var ul = el('ul'); cust.slice(0, 40).forEach(function (c) { ul.appendChild(el('li', null, c)); }); if (cust.length > 40) ul.appendChild(el('li', null, '…and ' + (cust.length - 40) + ' more')); prev.appendChild(ul); }
+        if (pls.length) prev.appendChild(el('div', 'msg', 'Price lists: ' + pls.join(', ')));
+        appendMasked(prev, r);
+      }, function (e) { clear(prev); prev.appendChild(el('span', 'msg bad', (e && e.message) || 'Preview failed.')); });
+    });
+    add(card, m, prev, add(el('div', 'row'), save, isNew ? null : pv));
+    if (!isNew && S.previewAfter === id) { S.previewAfter = ''; setTimeout(function () { pv.click(); }, 0); }
+    return card;
+  }
+
+  function renderAgents(view) {
+    var ids = Object.keys(S.agents);
+    view.appendChild(el('p', 'msg', 'An agent identity decides what an Agent account sees. New identities see nothing until they have a scope rep. Changing one signs its users out.'));
+    if (!ids.length) view.appendChild(el('div', 'empty', 'No agent identities yet.'));
+    ids.forEach(function (id) { view.appendChild(agentForm(id, S.agents[id], false)); });
+    var addBtn = btn('+ New agent identity', '', function () { addBtn.replaceWith(agentForm('', null, true)); });
+    view.appendChild(addBtn);
+  }
+
+  /* ---------- activity log ---------- */
+  function renderLog(view) {
+    var card = el('div', 'card');
+    var head = add(el('div', 'row'), el('h3', null, 'Activity log'));
+    var refresh = btn('Refresh', 'sm', null); head.appendChild(refresh);
+    card.appendChild(head);
+    var body = el('div'); card.appendChild(body);
+    function draw() {
+      clear(body);
+      if (!S.log.length) { body.appendChild(el('div', 'empty', 'Nothing yet.')); return; }
+      var t = el('table'); var th = el('thead'); var hr = el('tr');
+      ['Time', 'By', 'Action', 'Target', 'Detail'].forEach(function (h) { hr.appendChild(el('th', null, h)); });
+      th.appendChild(hr); t.appendChild(th);
+      var tb = el('tbody');
+      S.log.slice().reverse().slice(0, 300).forEach(function (r) {
+        var tr = el('tr');
+        [fmtTime(r.time), r.by, r.action, r.target, r.detail].forEach(function (v) { tr.appendChild(el('td', null, v == null ? '' : v)); });
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb); body.appendChild(t);
+    }
+    function load() {
+      return guarded(refresh, function () { return call('GET', 'auth_log', { sinceId: '' }); }).then(function (r) {
+        S.log = Array.isArray(r.rows) ? r.rows : []; S.logLoaded = true; draw();
+      }, function () {});
+    }
+    refresh.addEventListener('click', load);
+    view.appendChild(card);
+    if (S.logLoaded) draw(); else { body.appendChild(el('div', 'empty', 'Loading…')); load(); }
+  }
+
+  /* ---------- page ---------- */
+  function render() {
+    counts();
+    var wb = clear($('warn'));
+    if (S.warning) wb.appendChild(warningNode(S.warning, true));
+    Array.prototype.forEach.call(document.querySelectorAll('.subtabs .tab'), function (t) { t.classList.toggle('active', t.dataset.view === S.view); t.setAttribute('aria-selected', t.dataset.view === S.view ? 'true' : 'false'); });
+    var view = clear($('view'));
+    if (lastCustomersNote) view.appendChild(lastCustomersNote);
+    if (S.view === 'agents') return renderAgents(view);
+    if (S.view === 'log') return renderLog(view);
+    var list = S.users.filter(function (u) { return u.status === S.view; });
+    if (!list.length) {
+      view.appendChild(el('div', 'empty', S.view === 'pending' ? 'No one is waiting for approval.' : S.view === 'active' ? 'No active users.' : 'No one is turned off.'));
+      return;
+    }
+    var card = el('div', 'card');
+    list.forEach(function (u) { card.appendChild(userCard(u)); });
+    view.appendChild(card);
+  }
+
+  function buildNav(pages) {
+    var nav = clear($('nav'));
+    NAV.forEach(function (n) {
+      if (pages.indexOf(n.page) < 0) return;
+      var a = el('a', 'tab' + (n.page === 'users' ? ' active' : ''), n.label); a.href = n.href;
+      if (n.page === 'users') a.setAttribute('aria-current', 'page');
+      nav.appendChild(a);
+    });
+    $('nav-generator').hidden = pages.indexOf('generator') < 0;
+  }
+
+  function blocked(title, text, retry) {
+    $('main').hidden = true; $('blocked').hidden = false;
+    $('blocked-title').textContent = title; $('blocked-text').textContent = text || '';
+    var acts = clear($('blocked-actions'));
+    if (retry) acts.appendChild(btn('Try again', 'primary', function () { location.reload(); }));
+    var back = el('a', 'btn', 'Back to CRM'); back.href = 'crm.html'; acts.appendChild(back);
+  }
+
+  $('btn-signout').addEventListener('click', function () { this.disabled = true; Auth.logout(); });
+  $('btn-add').addEventListener('click', openAdd);
+  $('btn-reload').addEventListener('click', function () { var b = this; guarded(b, loadAll).then(function () { toast('Refreshed.'); }, function () {}); });
+  Array.prototype.forEach.call(document.querySelectorAll('.subtabs .tab'), function (t) {
+    t.addEventListener('click', function () { S.view = t.dataset.view; render(); });
+  });
+
+  Auth.require('users').then(function (user) {
+    $('who').textContent = user.email || user.name || '';
+    buildNav(Auth.pages());
+    $('main').hidden = false;
+    return loadAll().catch(function (e) { if (!/^AUTH_/.test((e && e.code) || '')) blocked('Could not load users', e && e.message, true); });
+  }, function (e) {
+    if (/^AUTH_/.test((e && e.code) || '')) return;   // being sent to sign in
+    if (e && e.code === 'FORBIDDEN') { buildNav(Auth.pages()); blocked('Not available for your account.', 'Only Max can manage users.'); return; }
+    blocked('Could not open Users', (e && e.message) || '', true);
+  });
+})();
+</script>
+</body>
+</html>

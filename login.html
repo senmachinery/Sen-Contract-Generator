@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Sen Sign in v1.0 (2026-12-21): account login (plan 12). Google (full-page redirect, id_token + nonce + state) or a one-time email code. Strict CSP: only auth.js and the two hashed inline blocks below may run; run tests/csp_hash.py after editing an inline block. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-yMk4XUdhE1YxNo2jKWQClMkfFbL7lvLRyeLQnuLNlpY='; style-src 'sha256-xNjazNN5JV27DzFfWvKN9qHs8OV6xjoGv1J5ZoTLbVE=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Sen Labels CRM — Sign in</title>
+<link rel="icon" type="image/png" href="icon-crm-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#fbf5e6;--ink:#1a1a1a;--acc:#ffd23f;--acc2:#fff3c4;--wht:#fffdf8;--mut:#6b6455;--red:#ed262c;--border:#d9cfb5;--ok:#0d7f4c;--bad:#d42a2f;--warn:#b06a00}
+html,body{background:var(--bg)}
+body{font-family:"Bricolage Grotesque","Segoe UI",Arial,sans-serif;color:var(--ink);font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+[hidden]{display:none!important}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid var(--ink);padding:12px 22px;min-height:62px}
+.topbar h1{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;letter-spacing:-.5px}
+.cx-logo{width:38px;height:38px;flex:none;background:var(--red);color:#fff;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);display:grid;place-items:center;font-weight:800;font-size:19px;border-radius:10px;transform:rotate(-6deg)}
+.brand-sen{color:var(--red)}
+.version{font-family:"Space Mono",monospace;font-size:10px;font-weight:400;color:var(--mut)}
+main{max-width:440px;margin:40px auto;padding:0 16px 40px}
+.card{background:var(--wht);border:2px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);padding:24px}
+h2{font-size:24px;font-weight:800;letter-spacing:-.5px;margin-bottom:4px}
+.sub{color:var(--mut);margin-bottom:18px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;border:2px solid var(--ink);border-radius:10px;background:var(--wht);color:var(--ink);font:700 15px "Bricolage Grotesque",sans-serif;box-shadow:3px 3px 0 var(--ink);cursor:pointer;transition:transform .12s,box-shadow .12s;padding:8px 14px}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.primary{background:var(--acc)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:3px 3px 0 var(--ink)}
+.btn svg{width:20px;height:20px;flex:none}
+.link{background:none;border:none;color:var(--ink);text-decoration:underline;font:600 13.5px "Bricolage Grotesque",sans-serif;cursor:pointer;padding:4px 0}
+.or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12px;margin:18px 0;text-transform:uppercase;letter-spacing:.1em;font-family:"Space Mono",monospace}
+.or::before,.or::after{content:"";flex:1;border-top:1.5px dashed var(--border)}
+label{display:block;font-weight:700;font-size:13px;margin:12px 0 4px}
+label .opt{font-weight:500;color:var(--mut)}
+input[type=email],input[type=text]{width:100%;min-height:44px;border:2px solid var(--ink);border-radius:10px;background:#fff;padding:8px 12px;font:500 16px "Bricolage Grotesque",sans-serif;color:var(--ink)}
+input:focus-visible,.btn:focus-visible,.link:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input.code{font-family:"Space Mono",monospace;font-size:22px;letter-spacing:.35em;text-align:center}
+.remember{display:flex;align-items:flex-start;gap:8px;margin:16px 0 4px;font-weight:600;font-size:13.5px}
+.remember input{width:18px;height:18px;margin-top:2px;accent-color:var(--ink)}
+.hint{color:var(--mut);font-size:12.5px}
+.gnote{margin-top:8px;text-align:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.notice{border:2px solid var(--ink);border-radius:12px;padding:12px 14px;margin-bottom:16px;background:var(--acc2);font-weight:600}
+.notice.bad{background:#fde5e3;border-color:var(--bad);color:#7d1518}
+.notice.ok{background:#e3f6ec;border-color:var(--ok);color:#0a4d2f}
+.notice p{font-weight:500;margin-top:6px}
+.inapp{border:2px dashed var(--ink);background:var(--acc2);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+.inapp strong{display:block;font-size:15px;margin-bottom:4px}
+.inapp .copyrow{display:flex;gap:8px;margin-top:10px}
+.inapp input{flex:1;min-width:0;min-height:38px;font-size:12px;font-family:"Space Mono",monospace;border:1.5px solid var(--ink);border-radius:8px;padding:4px 8px;background:#fff}
+.inapp .btn{width:auto;min-height:38px;font-size:13px;box-shadow:2px 2px 0 var(--ink)}
+.waiting{text-align:center;padding:8px 0}
+.waiting .big{font-size:40px;line-height:1;margin-bottom:10px}
+.who{font-family:"Space Mono",monospace;font-size:12.5px;color:var(--mut);word-break:break-all}
+.foot{text-align:center;color:var(--mut);font-size:12px;margin-top:18px}
+.foot a{color:var(--ink);font-weight:700}
+@media (max-width:600px){.topbar{padding:10px 14px}.topbar h1{font-size:16px}.version{display:none}main{margin:20px auto}.card{padding:18px}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1><span class="cx-logo" aria-hidden="true">S</span><span><span class="brand-sen">Sen</span>&nbsp;Labels CRM</span><span class="version">Sign in v1.0</span></h1>
+</div>
+
+<main>
+  <div id="inapp" class="inapp" hidden>
+    <strong>Open in Chrome / Safari</strong>
+    <span id="inapp-text">Google sign-in does not work inside this app's built-in browser. Tap the menu (⋮ or Share) and choose "Open in Chrome" or "Open in Safari". The email code below works here too.</span>
+    <div class="copyrow"><input id="inapp-url" type="text" readonly aria-label="Link to this page"><button id="inapp-copy" class="btn" type="button">Copy link</button></div>
+  </div>
+
+  <div id="notice" class="notice" hidden role="status" aria-live="polite"></div>
+
+  <section id="panel-signin" class="card">
+    <h2>Sign in</h2>
+    <p class="sub">Sen Labels CRM and Generator</p>
+
+    <button id="btn-google" class="btn" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+      <span>Sign in with Google</span>
+    </button>
+    <p class="hint gnote">If Google shows an error, open this page in Chrome / Safari, or use the email code.</p>
+
+    <div class="or">or</div>
+
+    <form id="form-email" novalidate>
+      <label for="email">Sign in with email code</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" maxlength="120" required>
+      <label for="name">Your name <span class="opt">(first time only)</span></label>
+      <input id="name" type="text" autocomplete="name" maxlength="60" placeholder="e.g. Anise">
+      <button id="btn-send" class="btn primary" type="submit">Email me a code</button>
+    </form>
+
+    <form id="form-code" novalidate hidden>
+      <p id="code-sent" class="hint"></p>
+      <label for="code">6-digit code</label>
+      <input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required>
+      <button id="btn-verify" class="btn primary" type="submit">Sign in</button>
+      <div class="row">
+        <button id="btn-resend" class="link" type="button">Send a new code</button>
+        <button id="btn-other" class="link" type="button">Use a different email</button>
+      </div>
+    </form>
+
+    <label class="remember"><input id="remember" type="checkbox"><span>Remember me on this device for 30 days<br><span class="hint">Not for shared computers. Admin sign-in always ends when the tab closes.</span></span></label>
+  </section>
+
+  <section id="panel-waiting" class="card waiting" hidden>
+    <div class="big" aria-hidden="true">⏳</div>
+    <h2>Waiting for approval</h2>
+    <p class="sub">Max has been notified. Once he approves you, open this page again.</p>
+    <p id="waiting-who" class="who"></p>
+    <div class="row"><button id="btn-back" class="btn" type="button">Back to sign in</button></div>
+  </section>
+
+  <p class="foot">Sen Labels Machinery · Access is approved by Max · <a href="login-privacy.html">Privacy</a></p>
+</main>
+
+<script src="auth.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var K_PENDING = 'sen_login_pending';
+  var params = new URLSearchParams(location.search);
+  var next = Auth.safeNext(params.get('next'));
+  var pendingEmail = '';
+  var resendAt = 0;
+
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function ssDel(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
+
+  function notice(text, kind, detail) {
+    var n = $('notice');
+    n.textContent = '';
+    if (!text) { n.hidden = true; return; }
+    n.className = 'notice' + (kind ? ' ' + kind : '');
+    n.appendChild(document.createTextNode(text));
+    if (detail) { var p = document.createElement('p'); p.textContent = detail; n.appendChild(p); }
+    n.hidden = false;
+  }
+  function busy(btn, on, label) {
+    btn.disabled = !!on;
+    if (label) { var s = btn.querySelector('span'); (s || btn).textContent = label; }
+  }
+  function randomHex(n) {
+    var a = new Uint8Array(n); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  function showWaiting(who) {
+    $('panel-signin').hidden = true; $('panel-waiting').hidden = false;
+    $('waiting-who').textContent = who || '';
+    notice('');
+  }
+  function showSignin() {
+    $('panel-waiting').hidden = true; $('panel-signin').hidden = false;
+  }
+
+  function handleLoginReply(r, remember, who) {
+    if (r && r.ok && r.sid && r.user) {
+      Auth.acceptLogin(r, remember);
+      notice('Signed in. Opening…', 'ok');
+      location.replace(next || Auth.homeFor(r.user, r.pages));
+      return true;
+    }
+    var code = r && r.code;
+    if (code === 'AUTH_PENDING' || (r && r.pending)) { showWaiting(who); return false; }
+    if (code === 'AUTH_DISABLED') { Auth.clearSession(); notice(Auth.message(r), 'bad'); return false; }
+    notice(Auth.message(r), 'bad');
+    return false;
+  }
+
+  /* ---------- Google: full-page redirect (plan 12, technical A) ---------- */
+  function startGoogle() {
+    var app = Auth.inAppBrowser();
+    if (app) { $('inapp').hidden = false; $('inapp').scrollIntoView({ block: 'start' }); notice('Google sign-in is blocked inside ' + app + '. Open this page in Chrome or Safari, or use the email code.', 'bad'); return; }
+    var cid = Auth.config.googleClientId;
+    if (!cid || cid.indexOf('REPLACE_') === 0) { notice('Google sign-in is not set up yet. Please use the email code for now.', 'bad'); return; }
+    var btn = $('btn-google');
+    busy(btn, true, 'Opening Google…');
+    Auth.loginRequest('auth_nonce').then(function (r) {
+      if (!r || !r.ok || !r.nonce) { busy(btn, false, 'Sign in with Google'); notice(Auth.message(r), 'bad'); return; }
+      var st = randomHex(16);
+      ssSet(K_PENDING, JSON.stringify({ state: st, nonce: r.nonce, next: next || '', remember: $('remember').checked, t: Date.now() }));
+      var q = new URLSearchParams({
+        client_id: cid,
+        redirect_uri: Auth.config.redirectUri,
+        response_type: 'id_token',
+        scope: 'openid email profile',
+        nonce: r.nonce,
+        state: st,
+        prompt: 'select_account'
+      });
+      location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q.toString());
+    }, function (e) { busy(btn, false, 'Sign in with Google'); notice(Auth.message(e), 'bad'); });
+  }
+
+  function finishGoogle(hash) {
+    var h = new URLSearchParams(hash.replace(/^#/, ''));
+    history.replaceState(null, '', location.pathname + location.search);   // drop the token from the address bar
+    var raw = ssGet(K_PENDING); ssDel(K_PENDING);
+    var p = null; try { p = JSON.parse(raw || 'null'); } catch (e) { p = null; }
+    if (h.get('error')) { notice('Google sign-in was cancelled. Please try again.', 'bad'); return; }
+    var idToken = h.get('id_token'), st = h.get('state');
+    if (!p || !idToken || !st || st !== p.state || Date.now() - p.t > 10 * 60 * 1000) {
+      notice('Sign-in could not be verified. Please try again.', 'bad'); return;
+    }
+    if (p.next) next = Auth.safeNext(p.next);
+    $('remember').checked = !!p.remember;
+    var btn = $('btn-google');
+    busy(btn, true, 'Signing in…');
+    Auth.loginRequest('auth_login', { idToken: idToken, nonce: p.nonce, remember: !!p.remember }).then(function (r) {
+      if (!handleLoginReply(r, !!p.remember, '')) busy(btn, false, 'Sign in with Google');
+    }, function (e) { busy(btn, false, 'Sign in with Google'); notice(Auth.message(e), 'bad'); });
+  }
+
+  /* ---------- email code ---------- */
+  function sendCode(ev) {
+    if (ev) ev.preventDefault();
+    var email = $('email').value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { notice('Please enter a valid email address.', 'bad'); $('email').focus(); return; }
+    if (Date.now() < resendAt) { notice('Please wait a few seconds before asking for another code.', 'bad'); return; }
+    var btn = $('btn-send');
+    busy(btn, true, 'Sending…');
+    Auth.loginRequest('auth_emailStart', { email: email, name: $('name').value.trim().slice(0, 60) }).then(function (r) {
+      busy(btn, false, 'Email me a code');
+      if (!r || !r.ok) { notice(Auth.message(r), 'bad'); return; }
+      pendingEmail = email;
+      resendAt = Date.now() + 30000;
+      $('form-email').hidden = true; $('form-code').hidden = false;
+      $('code-sent').textContent = (r.message || 'If this email can sign in, a code has been sent.') + ' Sent to ' + email + '. The code works for 10 minutes.';
+      notice('');
+      $('code').value = ''; $('code').focus();
+    }, function (e) { busy(btn, false, 'Email me a code'); notice(Auth.message(e), 'bad'); });
+  }
+
+  function verifyCode(ev) {
+    ev.preventDefault();
+    var code = $('code').value.replace(/\D/g, '');
+    if (code.length !== 6) { notice('The code has 6 digits.', 'bad'); $('code').focus(); return; }
+    var btn = $('btn-verify'), remember = $('remember').checked;
+    busy(btn, true, 'Checking…');
+    Auth.loginRequest('auth_emailVerify', { email: pendingEmail, code: code, remember: remember }).then(function (r) {
+      if (!handleLoginReply(r, remember, pendingEmail)) busy(btn, false, 'Sign in');
+    }, function (e) { busy(btn, false, 'Sign in'); notice(Auth.message(e), 'bad'); });
+  }
+
+  /* ---------- page start ---------- */
+  var app = Auth.inAppBrowser();
+  if (app) {
+    $('inapp').hidden = false;
+    $('inapp-text').textContent = 'Google sign-in does not work inside ' + app + '\'s built-in browser. Tap the menu (⋮ or Share) and choose "Open in Chrome" or "Open in Safari". The email code below works here too.';
+    $('inapp-url').value = location.origin + location.pathname + (next ? '?next=' + encodeURIComponent(next) : '');
+  }
+  $('inapp-copy').addEventListener('click', function () {
+    var inp = $('inapp-url'), done = function () { $('inapp-copy').textContent = 'Copied'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, function () { inp.select(); });
+    else { inp.select(); try { if (document.execCommand('copy')) done(); } catch (e) {} }
+  });
+  $('btn-google').addEventListener('click', startGoogle);
+  $('form-email').addEventListener('submit', sendCode);
+  $('form-code').addEventListener('submit', verifyCode);
+  $('btn-resend').addEventListener('click', function () { $('email').value = pendingEmail; sendCode(); });
+  $('btn-other').addEventListener('click', function () { $('form-code').hidden = true; $('form-email').hidden = false; notice(''); $('email').focus(); });
+  $('btn-back').addEventListener('click', function () { showSignin(); });
+  $('code').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); });
+
+  var msg = params.get('msg');
+  if (msg === 'disabled') notice('Your access has been turned off. Please contact Max.', 'bad');
+  else if (msg === 'pending') showWaiting('');
+  else if (msg === 'expired') notice('Your session has ended. Please sign in again.');
+
+  if (/[#&]id_token=|[#&]error=/.test(location.hash)) {
+    finishGoogle(location.hash);
+  } else if (Auth.hasSession() && msg !== 'disabled' && msg !== 'pending') {
+    Auth.me({ redirect: false }).then(function (r) {
+      if (r && r.ok && r.user) location.replace(next || Auth.homeFor(r.user, r.pages));
+    }, function () {});
+  }
+})();
+</script>
+</body>
+</html>

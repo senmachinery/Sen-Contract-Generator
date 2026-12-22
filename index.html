@@ -2,11 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com https://open.er-api.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <!-- CX-REDIRECT-START (v13.26): the default entry is the C-design generator.html. Add ?classic=1 to the URL to stay on this classic page. Query string + hash are kept (?customer / ?contract / ?preview / &inqimg handoffs). Build scripts strip this block. -->
-<script>(function(){try{if(!/(^|[?&])classic=1(&|$)/.test(location.search))location.replace('generator.html'+location.search+location.hash);}catch(e){}})();</script>
+<script>(function(){try{if(!/(^|[?&])classic=1(&|$)/.test(location.search)){window.__senRedirect=1;location.replace('generator.html'+location.search+location.hash);}}catch(e){}})();</script>
 <!-- CX-REDIRECT-END -->
+<script src="auth.js"></script>
+<script src="auth-page.js" data-page="generator"></script>
+<style>
+/* v13.43: account login. A Sales account (html.sen-ro, set by auth-page.js) does not use these; the backend refuses them anyway. */
+html.sen-ro #f-doctype option[value="Agent Price List"], html.sen-ro #gx-doc button[data-v="Agent Price List"],
+html.sen-ro [onclick="saveCurrentMachineToSheetDB()"], html.sen-ro [onclick="saveCurrentMachineToSheetDB()"] + div,
+html.sen-ro label:has(> #import-json-input), html.sen-ro .img-pick-del { display:none !important; }
+#sen-status-hint { display:none; }
+html.sen-ro #sen-status-hint { display:block; }
+</style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — Contract Generator v13.42</title>
+<title>Sen Labels — Contract Generator v13.43</title>
+<!-- v13.43: ACCOUNT LOGIN (2026-12-22, plan 12 package F3) — (1) the page loads auth.js + auth-page.js: a signed-in account reaches the backend with its session (?sid=, fixed backend address in auth.js, never a token); a device with no session is sent to login.html, except that during the 24-30 Dec coexistence a device that still holds the old access key keeps working exactly as before (switch LEGACY_TOKEN_OK in auth-page.js). (2) Settings: the Web App URL box and the Access Token box are gone (the Sheet ID box stays); the dialog shows the signed-in account with Sign out. (3) A Sales account (html.sen-ro) does not get the Agent Price List doc type, "Save This Machine to DB", "Import JSON Files" in the Library or the image delete button in the Drive picker, and the Contract Status list offers only "Quotation Sent" (the status of a saved deal is changed on the Deals page; the backend keeps it). (4) With a session the answer of save / saveState is read: a refused save shows the backend's reason ("Not available for your account." when it gives none) instead of an unconfirmed save. (5) Content-Security-Policy (connect-src: script.google.com, script.googleusercontent.com, open.er-api.com for the daily exchange rate). Admin and Agent accounts, and old-key devices, see the page as before. Contract paper, Excel and Word output unchanged. -->
 <!-- v13.41: (2026-12-12) — default contract wording for NEW contracts: (1) the "right to modify specifications" remark ends "..., provided that such changes do not reduce the function or performance of the machines."; (2) the binding remark says the deposit is non-refundable "except where Sen Labels Machinery fails to supply the machines for reasons within its own control" (the no-deposit twin likewise); (3) new default remark "Governing Law and Disputes" (laws of Malaysia, AIAC arbitration in Kuala Lumpur, English), also a toggle in the remark presets; (4) Warranty: the text printed when the Warranty box is empty, and the period options, now read "<period> from the date of installation of each machine. If installation is delayed for reasons on the Buyer's side, the warranty starts sixty (60) days after the machine is ready for delivery." A saved contract keeps the remarks stored in it. A saved contract whose Warranty box holds the old "... from date of acceptance / delivery." text (or any other text) keeps it: the box gets that text as an extra option on load instead of going blank. The Price Validity box does the same for a saved validity text that is not one of its options (it used to go blank on load). A saved contract whose Warranty box is EMPTY now prints the new warranty sentence. -->
 <!-- v13.40: (2026-12-12) — wording fix in the bank-charges note under BANK DETAILS: the sentence now ends "free of any deductions". Nothing else changed. -->
 <!-- v13.39: (2026-11-23) — two small save fixes: (1) a renumber-save that fails puts the original record id back AND rewrites the local draft, so a reload + restore does not carry the never-saved id; (2) when a NEW contract / new copy fails to save while another contract is open, the message names it as "the new contract (entered as X)" instead of the typed number, which can belong to another contract. Contract paper, Excel and Word output unchanged. -->
@@ -576,7 +588,7 @@ function loadExtLib_(name) {
 
 <div id="topbar">
   <div>
-    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span style="font-size:10px;opacity:.6;font-weight:400">v13.42</span></h1>
+    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span style="font-size:10px;opacity:.6;font-weight:400">v13.43</span></h1>
     <div class="logo-sub">Sen Labels Machinery Sdn. Bhd. (809225H)</div>
   </div>
   <div class="topbar-actions">
@@ -700,6 +712,7 @@ function loadExtLib_(name) {
           <option value="Price List">Price List (agent price list)</option>
         </optgroup>
       </select>
+      <div id="sen-status-hint" style="font-size:11px;color:#888;margin-top:3px">Signed / Lost and other status changes: use Deals in the CRM.</div>
     </div>
     <div class="field-group" id="signed-pdf-section" style="display:none">
       <label>Signed PDF <span style="font-weight:400;font-size:11px;color:#888">(upload customer signed copy)</span></label>
@@ -1283,18 +1296,8 @@ function loadExtLib_(name) {
   <div class="modal">
     <button class="close-btn" onclick="closeSettings()">&#215;</button>
     <h2>&#9881; Settings &#8212; Google Sheets Integration</h2>
-    <div class="alert alert-info" style="margin-bottom:14px">
-      <strong>For sales staff / agents:</strong> paste the <strong>Web App URL</strong> and your personal <strong>Access Token</strong> below (both given to you by your admin), then press <strong>Save</strong>. That's all you need.
-    </div>
-    <div class="field-group">
-      <label>Google Apps Script Web App URL</label>
-      <input type="text" id="s-gs-url" placeholder="https://script.google.com/macros/s/...">
-    </div>
-    <div class="field-group">
-      <label>Access Token</label>
-      <div style="display:flex;gap:6px;align-items:center"><input type="password" id="s-api-token" autocomplete="off" spellcheck="false" style="flex:1;min-width:0" placeholder="Access Token (from your admin) — required"><button type="button" class="btn btn-outline btn-sm" onclick="toggleTokenShow_(this)">Show</button></div>   <!-- v13.31: hidden by default -->
-      <div style="font-size:11px;color:#888;margin-top:4px">🔒 Paste the Access Token your admin gave you (one-time per device).</div>
-    </div>
+    <div id="s-account"></div>   <!-- v13.43: the signed-in account (auth-page.js); the Web App URL and Access Token boxes are gone -->
+
     <div class="field-group">
       <label>Google Sheet ID (from URL)</label>
       <input type="text" id="s-gs-id" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms">
@@ -1386,7 +1389,7 @@ let state = {
   machines:[newMachine()]
 };
 
-let gsUrl = localStorage.getItem('sen_gs_url') || '';
+let gsUrl = SenPage.backendUrl;   // v13.43: fixed in auth.js (plan 12) — no longer read from this device's settings
 // ===== v11.4 安全：webhook 访问令牌全局注入 =========================
 // 本页有 24+ 处散落 fetch(gsUrl...)，用一个 fetch 拦截器统一加令牌，免逐个改。
 // 空令牌 = 不加(后端放行)，向后兼容；只作用于后端(script.google.com)请求。
@@ -1394,7 +1397,7 @@ let gsUrl = localStorage.getItem('sen_gs_url') || '';
   if (window.__senTokenShim) return; window.__senTokenShim = true;
   const _fetch = window.fetch.bind(window);
   let _tokPrompted = false;
-  function apiToken(){ return localStorage.getItem('sen_api_token') || ''; }
+  function apiToken(){ return SenPage.legacyToken(); }   // v13.43: the old key only on an old-key device during the coexistence; a signed-in page never sends it (auth-page.js adds the session)
   // v13.31: the token goes only to the real script.google.com host (was: any URL that merely CONTAINS 'script.google.com/macros/').
   // Parsed, not pattern-matched, so an address saved long ago with a trailing slash, /u/0/ or /dev keeps working.
   function isBackend(u){
@@ -1405,7 +1408,7 @@ let gsUrl = localStorage.getItem('sen_gs_url') || '';
     } catch (e) { return false; }
   }
   function promptToken(){
-    if (_tokPrompted) return; _tokPrompted = true;
+    if (_tokPrompted || SenPage.mode() !== 'legacy') return; _tokPrompted = true;   // v13.43: only an old-key device is ever asked for the key
     const t = prompt('Access Token required to connect.\nPaste the Access Token your admin gave you:', apiToken());
     if (t && t.trim()) { localStorage.setItem('sen_api_token', t.trim()); location.reload(); }
   }
@@ -1434,16 +1437,18 @@ let gsUrl = localStorage.getItem('sen_gs_url') || '';
   };
 })();
 let gsId  = localStorage.getItem('sen_gs_id')  || '';
-// v13.31: the only backend address shape the token may go to — https://script.google.com/macros/s/<id>/exec
-// or the Workspace form https://script.google.com/a/macros/<domain>/s/<id>/exec (a ?query / #hash after it is allowed for requests)
-function senIsBackendUrl_(u) {
-  return typeof u === 'string' && /^https:\/\/script\.google\.com\/(?:macros|a\/macros\/[A-Za-z0-9.-]+)\/s\/[A-Za-z0-9_-]+\/exec(?:[?#]|$)/.test(u);
-}
-function toggleTokenShow_(btn) {   // v13.31: Show / Hide for the Access Token field
-  const el = document.getElementById('s-api-token'); if (!el) return;
-  const show = el.type === 'password';
-  el.type = show ? 'text' : 'password';
-  btn.textContent = show ? 'Hide' : 'Show';
+// v13.43: a Sales account — Contract Status offers only "Quotation Sent" (a saved deal's current status still shows) and Agent Price List is
+// switched off (also hidden by CSS). Run at start and again when the account is confirmed. Admin / Agent / old-key device: nothing changes.
+function senApplyRole_() {
+  const st = document.getElementById('f-status');
+  const dt = document.getElementById('f-doctype');
+  if (!SenPage.restricted()) {
+    // The account turned out not to be restricted (e.g. the Admin profile arrived after the page started): undo exactly what was switched off below.
+    [st, dt].forEach(s => { if (s) Array.prototype.forEach.call(s.options, o => { if (o.dataset.senOff) { o.disabled = false; o.hidden = false; delete o.dataset.senOff; } }); });
+    return;
+  }
+  if (st) Array.prototype.forEach.call(st.options, o => { if (o.value !== 'Quotation Sent' && !o.disabled) { o.disabled = true; o.dataset.senOff = '1'; } });
+  if (dt) Array.prototype.forEach.call(dt.options, o => { if (o.value === 'Agent Price List' && !o.disabled) { o.disabled = true; o.hidden = true; o.dataset.senOff = '1'; } });
 }
 // v10.91: 记住"自动取号"最后写入的合同号字符串。仅当号还原封不动(未被加载/手改)时，切换文档类型才重新取号(Q/SC 是不同序列)。
 let _autoNoValue = null;
@@ -1481,9 +1486,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const today = localISODate_();
   document.getElementById('f-date').value = today;
   state.date = today;
-  if (gsUrl) { document.getElementById('s-gs-url').value = gsUrl; updateGsStatus('ok','\u2713 Configured');   /* v13.31: textContent — a real check mark, not '&#10003;' */ }
+  if (gsUrl) { updateGsStatus('ok','\u2713 Configured');   /* v13.31: textContent — a real check mark, not '&#10003;' */ }
   if (gsId)  document.getElementById('s-gs-id').value = gsId;
-  { const _t = localStorage.getItem('sen_api_token') || '', _te = document.getElementById('s-api-token'); if (_te) _te.value = _t; }  // v11.4: 回填令牌
+  senApplyRole_(); SenPage.ready.then(senApplyRole_);   // v13.43
   refreshConnectCard();   // v10.96: 没连 Sheets 就显示友好兜底卡
   loadFxRates();          // v11.1: 拉当日实时汇率(给「最低售价」折算用，失败有兜底)
   // v13.2: 旧后端代码框已移除；此元素不存在了，做存在性守卫（否则初始化在这行 null 崩、后面全不跑）
@@ -4025,7 +4030,7 @@ function buildContractHTML() {
     })()}
   <table class="cp-terms-table">
     <tr><td>Price Validity</td><td>: ${esc(state.validity)}</td></tr>
-    <tr><td>Term Of Payment</td><td>: ${esc(state.payTermsText) || (depZero_() ? esc(buildPayCondText()) : buildPayCondText())}</td></tr>
+    <tr><td>Term Of Payment</td><td>: ${esc(state.payTermsText) || esc(buildPayCondText())}</td></tr>
     <tr><td>Date of Delivery</td><td>: ${esc(state.delivery)}</td></tr>
     <tr><td>Warranty</td><td>: ${esc(state.warrantyOverride) || ('One (1) Year from the date of installation of each machine. If installation is delayed for reasons on the Buyer\'s side, the warranty starts sixty (60) days after the machine is ready for delivery.')}</td></tr>
   </table>
@@ -4241,7 +4246,7 @@ function buildContractHTML() {
 
   <table class="cp-terms-table">
     <tr><td>Price Validity</td><td>: ${esc(state.validity)}</td></tr>
-    <tr><td>Term Of Payment</td><td>: ${esc(state.payTermsText) || (depZero_() ? esc(buildPayCondText()) : buildPayCondText())}</td></tr>
+    <tr><td>Term Of Payment</td><td>: ${esc(state.payTermsText) || esc(buildPayCondText())}</td></tr>
     <tr><td>Date of Delivery</td><td>: ${esc(state.delivery)}</td></tr>
     <tr><td>Warranty</td><td>: ${esc(state.warrantyOverride) || ('One (1) Year from the date of installation of each machine. If installation is delayed for reasons on the Buyer\'s side, the warranty starts sixty (60) days after the machine is ready for delivery.')}</td></tr>
   </table>
@@ -5229,13 +5234,15 @@ async function _saveToSheetsRun_(silent) {
     // the record was written; any other failure is thrown on as before.
     let _noAnswer = false, _netErr = null;
     _sentNo = record.contractNo; _sentRid = record.recordId; _sentNew = _ridNew;   // v13.38: named in the failure message when another contract is open by then (v13.39: new record → typed number may be another contract's)
+    let _saveResp = null;   // v13.43
     try {
-      await _fetchT(gsUrl, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain'},
+      _saveResp = await _fetchT(gsUrl, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain'},
         body: JSON.stringify({ action:'save', record }) }, 60000);
     } catch (e) {
       if (!e || e.name !== 'AbortError') { if (!_renumberedRid) throw e; _netErr = e; }   // v13.38: renumber-save + network error — the row may still have been written (answer lost): the read-back below decides
       _noAnswer = true;
     }
+    senRefusedSave_(_saveResp && await senReply_(_saveResp));   // v13.43: a signed-in account reads the answer; a refused save stops here with a plain message
     if (!_netErr) _renumberedRid = '';   // v13.38: the save request got an answer (or timed out) — the new record id may exist in the backend from here on, so it is never put back
     // 2) v10.66 先到先得：读回我这张实际挂的号。撞号时后端已自动改号，前端在此同步
     // v13.38: the read-back asks for the recordId THIS save sent, and `_cur()` says whether its contract is still the one on the page. When another contract
@@ -5295,10 +5302,12 @@ async function _saveToSheetsRun_(silent) {
     cleanState._savedAt = _savedAt;
     const _saveSeq = ++_saveSeq_;   // v13.31: newest save wins the background check below
     let _stateSendFailed = false;
+    let _stateResp = null;   // v13.43
     try {
-      await _fetchT(gsUrl, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain'},
+      _stateResp = await _fetchT(gsUrl, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain'},
         body: JSON.stringify({ action:'saveState', contractNo: finalNo, state: cleanState, recordId: record.recordId }) });   // v13.27: awaited (was fire-and-forget), 30 s timeout
     } catch (e) { _stateSendFailed = true; }   // timeout / network → reported as "Could not verify save" below
+    senRefusedSave_(_stateResp && await senReply_(_stateResp));   // v13.43
     // Auto-create a first follow-up reminder 3 days out (Apps Script de-dupes by contractNo)
     if (finalNo && _src.company && !_isApl) {   // v13.17: no auto follow-up for an agent price list
       const fuDate = localISODate_(new Date(Date.now() + 3*86400000));
@@ -5345,8 +5354,22 @@ async function _saveToSheetsRun_(silent) {
       try { const _d = autosaveDirty ? null : hasAutosaveDraft(); if (autosaveDirty || (_d && _d.tab === AUTOSAVE_TAB)) { autosaveDirty = true; performAutosave(); } } catch (e2) {}
     }
     if (!silent) { setBtn('❌ Failed','#c0392b'); showSaveStamp(_away || '❌ Save failed: '+e.message, true); setTimeout(()=>{ setBtn('💾 Save Record',''); },3000); }
-    else showSaveStamp(_away || SILENT_SAVE_WARN_, true);   // v13.31
+    else showSaveStamp(_away || (e && e.senRefused ? '❌ ' + e.message : SILENT_SAVE_WARN_), true);   // v13.31; v13.43: a refused save says why
   }
+}
+// v13.43: account login. With a session the backend answer is readable (auth-page.js); an old-key device still sends no-cors and reads nothing (unchanged).
+async function senReply_(resp) {
+  if (SenPage.mode() !== 'session' || !resp || resp.type === 'opaque') return null;
+  try { return await resp.clone().json(); } catch (e) { return null; }
+}
+// A save / saveState the backend refused throws the backend's own reason (shown with textContent). FORBIDDEN without a reason: "Not available for your account."
+function senRefusedSave_(j) {
+  if (!j || j.ok !== false) return;
+  const reason = typeof j.error === 'string' ? j.error.trim() : '';
+  if (j.code !== 'FORBIDDEN') throw new Error(reason || 'Not saved');
+  const e = new Error(reason || 'Not available for your account.');
+  e.senRefused = true;   // a print / export save shows this reason too
+  throw e;
 }
 const SILENT_SAVE_WARN_ = '⚠ Not saved to cloud — use Save Record';   // v13.31
 const SAVE_NO_ANSWER_WARN_ = '⚠ Save not confirmed — press Save Record again';   // v13.37
@@ -5439,19 +5462,15 @@ function dismissConnectCard() {
   try { sessionStorage.setItem('sen_connect_card_dismissed', '1'); } catch (e) {}
   refreshConnectCard();
 }
-function openSettings()  { document.getElementById('settings-modal').classList.add('show'); }
+function openSettings()  {
+  { const _a = document.getElementById('s-account'); if (_a) { _a.textContent = ''; _a.appendChild(SenPage.accountBox()); } }   // v13.43: the signed-in account (built with textContent)
+  document.getElementById('settings-modal').classList.add('show');
+}
 function closeSettings() { document.getElementById('settings-modal').classList.remove('show'); }
 function saveSettings() {
-  { const _u = document.getElementById('s-gs-url').value.trim();   // v13.31: refuse anything but a Google Apps Script web-app address (nothing is saved, the old values stay)
-    if (_u && _u !== (localStorage.getItem('sen_gs_url') || '') && (!senIsBackendUrl_(_u) || /[?#]/.test(_u))) {
-      document.getElementById('test-result').innerHTML = '<span class="red">Not saved: the Web App URL must look like https://script.google.com/macros/s/.../exec</span>';
-      return;
-    } }
-  gsUrl = document.getElementById('s-gs-url').value.trim();
+  // v13.43: the backend address is fixed (auth.js) and the access key is no longer typed here — only the Sheet ID is saved
   gsId  = document.getElementById('s-gs-id').value.trim();
-  localStorage.setItem('sen_gs_url',gsUrl);
   localStorage.setItem('sen_gs_id',gsId);
-  { const _te = document.getElementById('s-api-token'); if (_te) localStorage.setItem('sen_api_token', _te.value.trim()); }  // v11.4: 存令牌(空=清除)
   refreshConnectCard();   // v10.96: 连上(或清空)后即时更新兜底卡显隐
   const res = document.getElementById('test-result');
   if (!gsUrl) { res.innerHTML='<span class="red">No URL entered.</span>'; updateGsStatus('warn','Not configured'); return; }
@@ -6228,7 +6247,7 @@ function renderIpGrid() {
     // v13.7: per-image delete button (dedupe helper). Deletes from Drive machine-images folder → Trash (recoverable).
     if (img.id) {
       const delBtn = document.createElement('button');
-      delBtn.innerHTML = '&#215;'; delBtn.title = 'Delete this image from Drive';
+      delBtn.innerHTML = '&#215;'; delBtn.title = 'Delete this image from Drive'; delBtn.className = 'img-pick-del';   // v13.43: class — hidden for a Sales account
       delBtn.style.cssText = 'position:absolute;top:3px;right:3px;width:22px;height:22px;border:none;border-radius:50%;background:rgba(200,40,40,.9);color:#fff;font-size:15px;line-height:1;cursor:pointer;padding:0;z-index:2;box-shadow:0 1px 3px rgba(0,0,0,.4)';
       delBtn.addEventListener('click', (ev) => { ev.stopPropagation(); deleteImageFromPicker(img.id, img.name); });
       div.appendChild(delBtn);
@@ -7213,7 +7232,7 @@ function exportToWord() {
   </tr>
   <tr>
     <td style="${B}font-weight:bold;padding:2pt 8pt 2pt 0">Term Of Payment</td>
-    <td style="${B}padding:2pt 4pt">: ${depZero_() ? esc(buildPayCondText()) : buildPayCondText()}</td>
+    <td style="${B}padding:2pt 4pt">: ${esc(buildPayCondText())}</td>
   </tr>
   <tr>
     <td style="${B}font-weight:bold;padding:2pt 8pt 2pt 0">Date of Delivery</td>

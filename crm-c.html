@@ -2,9 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com https://open.er-api.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<script src="auth.js"></script>
+<script src="auth-page.js" data-page="crm"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — CRM C v1.8</title>
-<!-- C v1.8: crm-c.html = crm.html v2.74 + C-calm neo-brutalist skin (built by Tools/crm-redesign/c/build_crm_c.py; visual only). -->
+<title>Sen Labels — CRM C v1.9</title>
+<!-- C v1.9: crm-c.html = crm.html v2.75 + C-calm neo-brutalist skin (built by Tools/crm-redesign/c/build_crm_c.py; visual only). -->
+<!-- v2.75: ACCOUNT LOGIN (2026-12-22, plan 12 package F3) — (1) the page loads auth.js + auth-page.js: a signed-in account reaches the backend with its session (?sid=, fixed backend address in auth.js, never a token); a device with no session is sent to login.html, except that during the 24-30 Dec coexistence a device that still holds the old access key keeps working exactly as before (switch LEGACY_TOKEN_OK in auth-page.js). (2) Settings: the backend address box and the Access Token box are gone; the dialog shows the signed-in account with Sign out (or, on an old-key device, "Sign in with your account" / "Forget the old key"). (3) Top bar: Deals and Users links, shown only when the account's pages include them. (4) A Sales account (html.sen-ro) does not see the Invoices and Sales Reps tabs, the Won / Signed / Paid / Lost / Reopen / Close-status controls, the 12-machine Target mark / unmark buttons, the rep (agent) editors or the Add / Edit Rep buttons; the backend refuses those actions anyway and auth-page.js answers them FORBIDDEN without a request. Admin and Agent accounts see the page as before. (5) Content-Security-Policy (connect-src: script.google.com, script.googleusercontent.com, open.er-api.com for the daily exchange rate) and Subresource Integrity for the three.js modules of the 3D Factory tab (import map "integrity"). -->
+<!-- v2.75 note: crm-c.html is rebuilt from this file. -->
 <!-- v2.74: CHANGE (2026-12-20) — 12-machine Target counts UNITS with the boss's rule (same rule as the backend Sen Deals entry and the morning brief): only "New" (or "Latest Model") whole machines with an IF / FX / SMP / SPM / RIF / MAX model count — the 330 series, SMP-350, SPM-380 and MAX-450 now count; refurbished / used / demo / overhauled, parts, SRD-360, OS-380, SD-350 do not; a combined order counts its new machines ("2 Units New …", "… x2", one per "New …" item); For-items, under RM 50,000 (fixed rates) or an unknown currency never count. The one-click Close uses the same rule to decide "new machine". -->
 <!-- v2.73: FIX (2026-11-11) — (1) the remaining dates follow Malaysia time on every device: printed dates (fmtDate — west of UTC a plain date used to print one day early), "N days ago" for typed dates, the Dashboard's 30-day / 3-month / 6-month periods, the Target pace, the new inquiry number's year, the "due this week" invoice figure, and the date on the inquiry print-out and the follow-up list (copy / WhatsApp / Word). On a device set to Malaysia time everything reads exactly as in v2.72. (2) Dashboard: the "Active Pipeline" card has a tooltip saying it includes confirmed orders still in progress, which are also counted under Won (numbers unchanged). (3) Exchange rate: a page left open past midnight asks for the new day's rate when it is shown again (still one request a day at most, never waited for). Left on the device clock on purpose: the greeting (morning / afternoon / evening) and the 3D tab's "updated HH:MM". -->
 <!-- v2.72: CHANGE (2026-11-11) — (1) the rough RM figures (follow-up ranking, the "RM…" beside a customer, the Funnel's ≈USD) use today's exchange rate instead of the fixed table (USD 4.7 …): one public request a day at most (open.er-api.com, the Generator's source; nothing is sent), saved on this device and shared with today.html; no answer within 3 s / a wrong answer → the last saved rates, never fetched → the old fixed table ("fallback rates"). The page never waits for it. (2) ONE definition of won and lost for every statistic (WON_STATUSES / LOST_STATUSES / isWonDeal_ / isLostDeal_): won = Confirmed, Deposit Received, In Production, Ready to Ship, Awaiting Payment, Delivered, Closed (Paid), Closed (Won), or marked signed while the status is not Lost / Cancelled; lost = Lost, Cancelled — the status comes first, so a deal is never both. On Hold is neither (it no longer lowers the win rate). Changed numbers: Dashboard Won card / Win Rate / Won Revenue by country / machine-family Won, Today tab "Recently Won", the customer's signed amount (a quote marked signed now counts). Unchanged: the Pipeline board's columns, the 12-machine Target count, the Funnel (its own rule, as before). -->
@@ -530,8 +535,22 @@
 <!-- v2.66: 3D Factory tab. The import map is inert: nothing is downloaded until the tab is first opened (f3dOpen → dynamic import). -->
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" },
+  "integrity": { "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js": "sha384-GY5FqjttLCFRt/McQbyaVdCk2O1IQtOeX8Py6NfD89BIAsIyJFRl4UgSXrk2vXAk",
+                 "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js": "sha384-S52/WAm3DaIIFna675h5dmavqea/akLlPFtPdnzgWWhnz+/nMqR6PPsSXPOd8Gpw",
+                 "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js": "sha384-aJoe4qqS/DgF2jh9njAuvA6QIveJYoCuYOfYjdFY8P3eawzmc9bEQ40jq2TvOyuP" } }
 </script>
+<style>
+  /* v2.75: account login. A Sales account (html.sen-ro, set by auth-page.js) does not use these; the backend refuses them anyway. */
+  html.sen-ro .tab[data-tab="invoices"], html.sen-ro .tab[data-tab="reps"], html.sen-ro #tab-invoices, html.sen-ro #tab-reps,
+  html.sen-ro [onclick*="openContractStatusModal"], html.sen-ro [onclick*="setContractStatus"], html.sen-ro [onchange*="setContractStatus"],
+  html.sen-ro [onclick*="markSigned"], html.sen-ro [onclick*="markWon"], html.sen-ro [onclick*="markLost"], html.sen-ro [onchange*="reopenContract"],
+  html.sen-ro [onclick*="targetMarkSigned"], html.sen-ro [onclick*="targetUnmark"], html.sen-ro [onclick*="openRepModal"],
+  html.sen-ro span[onclick*="openContractRepEditor"], html.sen-ro span[onclick*="openCustomerRepEditor"],
+  html.sen-ro [onclick*="recordInvoicePayment"], html.sen-ro [onclick*="saveNewInvoice"] { display:none !important; }
+  html.sen-ro .cust-rep { pointer-events:none; cursor:default; }
+  html.sen-ro .cx-logo, html.sen-role-agent .cx-logo { pointer-events:none; }
+</style>
 <style>
   /* v2.66: 3D Factory tab (all rules scoped to .f3d-*) */
   .f3d-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; padding:8px 12px; border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:10px; font-size:13px; }
@@ -810,9 +829,11 @@ body.cx #pw-overlay{background:var(--bg)}
 <script>window.checkPW = function(){};</script>
 
 <div class="topbar">
-  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">C v1.8 · base v2.74</span></h1>
+  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">C v1.9 · base v2.75</span></h1>
   <div class="topbar-right">
-    <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Open Settings (URL / Access Token)">Connecting…</span>
+    <a href="deals.html" class="topbar-btn" data-sen-nav="deals" style="display:none" title="Deals: mark your deals signed / lost">Deals</a>
+    <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
+    <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Account and connection">Connecting…</span>
     <a href="generator.html" class="topbar-btn primary"><svg class="ic"><use href="#i-doc"/></svg> Open Generator</a>
   </div>
 </div>
@@ -1144,8 +1165,7 @@ const STATE = {
   quickFilter: 'all'  // 'all' | 'hot' | 'active' | 'overdue' | 'cold' | 'closed'
 };
 
-const URL_STORAGE_KEY = 'sen_crm_apps_script_url';
-const $ = (id) => document.getElementById(id);
+const $ =(id) => document.getElementById(id);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 // ─── Utilities ─────────────────────────────────────────────────
@@ -1642,11 +1662,11 @@ function statusColor(status) {
 // ─── API Layer ─────────────────────────────────────────────────
 // v2.42 安全：webhook 访问令牌。空令牌=不带(后端放行)，加固启用后带上才能用。
 const TOKEN_STORAGE_KEY = 'sen_api_token';
-function getApiToken() { return localStorage.getItem(TOKEN_STORAGE_KEY) || ''; }
+function getApiToken() { return SenPage.legacyToken(); }   // v2.75: the old key only on an old-key device during the coexistence (auth-page.js); a signed-in page never sends it
 let _tokenPrompted = false;
 function ensureApiToken() {
   // 后端返回 unauthorized 时：弹一次输入框让 Max 粘令牌，存好后刷新（多个并发请求只弹一次）。
-  if (_tokenPrompted) return;
+  if (_tokenPrompted || SenPage.mode() !== 'legacy') return;   // v2.75: only an old-key device is ever asked for the key
   _tokenPrompted = true;
   const t = prompt('Access Token required to connect to the CRM.\nPaste the Access Token you were given by your admin:', getApiToken());
   if (t && t.trim()) { localStorage.setItem(TOKEN_STORAGE_KEY, t.trim()); location.reload(); }
@@ -1690,12 +1710,7 @@ async function apiPostStrict(action, data) {
 
 // ─── Connection & Setup ────────────────────────────────────────
 function loadSavedUrl() {
-  STATE.appsScriptUrl = localStorage.getItem(URL_STORAGE_KEY) || '';
-}
-
-function saveUrl(url) {
-  STATE.appsScriptUrl = url;
-  localStorage.setItem(URL_STORAGE_KEY, url);
+  STATE.appsScriptUrl = SenPage.backendUrl;   // v2.75: fixed in auth.js (plan 12: a link can no longer point the page at another backend)
 }
 
 // v2.71: the check (crm_ping) and the data load run side by side. When the check fails but the full contract list did load,
@@ -1734,57 +1749,21 @@ async function testConnection() {
 }
 
 // v2.71: the token box asks browsers / password managers not to save or auto-fill it (autocomplete=new-password, data-lpignore, data-1p-ignore); the URL box has autocomplete=off
+// v2.75: no backend address box and no Access Token box any more — the account block (auth-page.js, textContent only) + the rate note
 function openSettings() {
-  $('modal-title').textContent = 'CRM Settings';
+  $('modal-title').textContent = SenPage.restricted() ? 'Account' : 'CRM Settings';
   $('modal-body').innerHTML = `
-    <div class="form-row">
-      <label>Apps Script Web App URL</label>
-      <input type="text" id="settings-url" value="${escapeHtml(STATE.appsScriptUrl)}" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
-      <div style="font-size:11px;color:var(--text-muted);margin-top:6px">
-        💡 This is the same URL you set in Generator. Copy from Generator Settings.
-      </div>
-    </div>
-    <div class="form-row">
-      <label>Access Token</label>
-      <div style="display:flex;gap:6px;align-items:center">
-        <input type="password" id="settings-token" value="${escapeHtml(getApiToken())}" placeholder="Your token (leave blank if none)" autocomplete="new-password" data-lpignore="true" data-1p-ignore spellcheck="false" autocapitalize="off" style="flex:1;min-width:0">
-        <button type="button" class="btn btn-sm btn-outline" id="settings-token-toggle" onclick="toggleTokenVisible_()">Show</button>
-      </div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:6px">
-        🔒 Paste the Access Token you were given by your admin (one-time per device).
-      </div>
-      <button type="button" class="btn btn-sm btn-outline" onclick="signOutThisDevice_()" style="margin-top:8px">Sign out on this device</button>
-    </div>
     <div style="font-size:11px;color:var(--text-muted)">${escapeHtml(fxNote_())} · source: open.er-api.com, once a day · ranking / rough totals only, contracts keep their own currency.</div>
   `;
+  $('modal-body').insertBefore(SenPage.accountBox(), $('modal-body').firstChild);
   $('modal-footer').innerHTML = `
-    <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-    <button class="btn" onclick="saveAndTestSettings()">💾 Save & Test</button>
+    <button class="btn btn-outline" onclick="closeModal()">Close</button>
+    <button class="btn" onclick="saveAndTestSettings()">🔌 Test connection</button>
   `;
   $('modal-overlay').classList.add('show');
 }
 
-// v2.70: Show / Hide the token box (it is a password field now)
-function toggleTokenVisible_() {
-  const el = $('settings-token'), b = $('settings-token-toggle');
-  if (!el) return;
-  const show = el.type === 'password';
-  el.type = show ? 'text' : 'password';
-  if (b) b.textContent = show ? 'Hide' : 'Show';
-}
-// v2.70: forget the token on this device only (backend address and all other local data stay), then reload — the page asks for the token again
-function signOutThisDevice_() {
-  if (!confirm('Sign out on this device?\n\nThis removes the saved Access Token from this browser. The backend address and other data on this device are kept.\nThe Generator on this device will ask for the token again too.')) return;
-  localStorage.removeItem(TOKEN_STORAGE_KEY);
-  location.reload();
-}
-
 async function saveAndTestSettings() {
-  const url = $('settings-url').value.trim();
-  if (!url) { showToast('URL required', 'error'); return; }
-  const tokEl = $('settings-token');
-  if (tokEl) localStorage.setItem(TOKEN_STORAGE_KEY, tokEl.value.trim());  // v2.42: 存令牌(空=清除)
-  saveUrl(url);
   closeModal();
   const ok = await testConnection();
   if (ok) {

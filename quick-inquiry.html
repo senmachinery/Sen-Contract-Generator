@@ -2,11 +2,15 @@
 <html lang="zh">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<script src="auth.js"></script>
+<script src="auth-page.js" data-page="quickInquiry"></script>
+<!-- v1.4 (2026-12-22, account login, plan 12 package F3): loads auth.js + auth-page.js. A signed-in account (Admin or Sales) reaches the backend with its session (fixed backend address, never a token); other accounts see "Not available for your account."; a device with no session goes to login.html, except an old-key device during the 24-30 Dec coexistence, which works as before. The backend address box, the "set the backend address again" link and the ?apps= link parameter are gone. Content-Security-Policy added. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="快速询盘">
 <meta name="theme-color" content="#0b5cab">
-<title>Sen 快速新增询盘 v1.3</title>
+<title>Sen 快速新增询盘 v1.4</title>
 <style>
   :root{
     --blue:#0b5cab; --blue-dark:#084a8c; --bg:#eef2f7; --card:#fff;
@@ -56,30 +60,17 @@
   .done h2{margin:10px 0 4px;font-size:20px}
   .done .no{font-family:monospace;font-size:18px;background:#eef4fb;color:var(--blue);padding:4px 10px;border-radius:8px;display:inline-block;margin:6px 0 18px}
   .ghost{background:#fff;color:var(--blue);border:1.5px solid var(--blue)}
-  .setup{font-size:12px;text-align:center;margin-top:16px}
-  .setup a{color:var(--blue);cursor:pointer;text-decoration:underline}
   .hide{display:none!important}
-  #setupBox{margin-top:12px}
-  #setupBox input{font-size:13px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>📝 快速新增询盘</h1>
-    <span class="ver">v1.3 · Sen</span>
+    <span class="ver">v1.4 · Sen</span>
   </header>
   <div id="conn">⏳ 正在连接 CRM…</div>
 
-  <!-- Setup (only shown when no backend URL is found) -->
-  <div id="setupBox" class="card hide">
-    <label class="req">CRM 后端地址（一次性，只填一次）</label>
-    <input id="urlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
-    <p style="font-size:12px;color:var(--muted);margin:8px 2px 0">
-      在你电脑的 CRM「设置」里复制那条 Apps Script 链接，粘到这里。它只存在你这台设备上。
-    </p>
-    <button id="saveUrlBtn">保存并连接</button>
-  </div>
 
   <!-- The form -->
   <form id="form" class="card hide" autocomplete="off">
@@ -153,7 +144,6 @@
 
     <button id="submitBtn" type="submit">提交到 CRM ✓</button>
     <div id="msg"></div>
-    <div class="setup">连接有问题？<a id="reconfig">重新设置后端地址</a></div>
   </form>
 
   <!-- Success screen -->
@@ -177,21 +167,16 @@
 // contractNo starts with "INQ-" and the fields are JSON-encoded in task.notes,
 // matching saveNewInquiry()/rebuildInquiriesFromTasks() in crm.html.
 //
-// Backend URL: shared (same-origin) with crm.html via localStorage key
-// 'sen_crm_apps_script_url'. If absent, we ask once and store under the same key.
+// Backend URL: v1.4 — fixed in auth.js (account login, plan 12); no longer read from or written to this device.
 
-var URL_KEY = "sen_crm_apps_script_url";
 var $ = function (id) { return document.getElementById(id); };
 var appsUrl = "";
 
-// v1.3: a device that only ever used the Generator has the backend under the Generator's key ('sen_gs_url', same backend)
-function getUrl() { try { return localStorage.getItem(URL_KEY) || localStorage.getItem("sen_gs_url") || ""; } catch (e) { return ""; } }
-function setUrl(u) { try { localStorage.setItem(URL_KEY, u); } catch (e) {} appsUrl = u; }
+function getUrl() { return SenPage.backendUrl; }   // v1.4
 
 // ── Backend calls (mirror crm.html apiGet/apiPost exactly) ──────────────────
-// v1.3 (2026-11-11): send the CRM access token (same localStorage key as crm.html, 'sen_api_token'). The backend has
-// required it since June, so this page answered "unauthorized" on every call until now.
-function getTok() { try { return localStorage.getItem("sen_api_token") || ""; } catch (e) { return ""; } }
+// v1.4: the old access key only on an old-key device during the 24-30 Dec coexistence (auth-page.js); a signed-in page sends its session instead.
+function getTok() { return SenPage.legacyToken(); }
 function apiGet(action, params) {
   var all = Object.assign({ action: action }, params || {});
   var tok = getTok(); if (tok) all.token = tok;
@@ -274,7 +259,7 @@ function applyPrefill() {
 }
 
 // ── View switching ──────────────────────────────────────────────────────────
-function showSetup(on) { $("setupBox").classList.toggle("hide", !on); }
+function showSetup(on) {}   // v1.4: the backend address box is gone (fixed address)
 function showForm() { $("form").classList.remove("hide"); $("done").classList.add("hide"); applyPrefill(); }
 function showDone(no, summary) {
   $("doneNo").textContent = no;
@@ -351,35 +336,7 @@ function resetForm() {
 // ── Wire up ─────────────────────────────────────────────────────────────────
 $("form").addEventListener("submit", submitInquiry);
 $("againBtn").addEventListener("click", resetForm);
-$("saveUrlBtn").addEventListener("click", function () {
-  var u = ($("urlInput").value || "").trim();
-  if (!/^https:\/\/script\.google\.com\/.*\/exec$/.test(u)) {
-    showConn("bad", "❌ 地址应以 script.google.com 开头、以 /exec 结尾");
-    return;
-  }
-  setUrl(u);
-  checkConnection();
-});
-$("reconfig").addEventListener("click", function () {
-  $("urlInput").value = getUrl();
-  showSetup(true);
-  $("urlInput").focus();
-});
-
-// ── v1.2: bootstrap backend URL from ?apps= param ───────────────────────────
-// Lets a self-contained prefill link carry the CRM backend so it auto-connects
-// on ANY browser/context (e.g. fresh Safari, not just the saved home-screen app).
-// Only accepts a valid script.google.com /exec URL; persists it to localStorage
-// so subsequent plain links also work. Purely additive — no param = unchanged.
-(function () {
-  try {
-    var ap = new URLSearchParams(location.search).get("apps");
-    // v1.3: only when this device has no backend saved yet. A link must never be able to REPLACE the saved CRM backend
-    // (crm.html and today.html read the same key and would send the access token to whatever address a link supplied).
-    // ... and never on a device that already holds the access token (the Generator stores it without a CRM address).
-    if (ap && !getUrl() && !getTok() && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(ap)) setUrl(ap);
-  } catch (e) {}
-})();
+// v1.4: the ?apps= link parameter (backend address in a link) is no longer read — the address is fixed in auth.js.
 
 checkConnection();
 </script>

@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Sen Deals (desktop) v1.0 (2026-12-21): the CRM's Deals tab (plan 12, sections 2 and 5.7; package F2). One row per deal: contract no., date,
+     customer, item, amount, status, days without an update, and three buttons on the right (Signed / Lost / Still talking). One click saves
+     (Signed first asks the signing date and whether the deposit came in, which the backend needs). Search box on top, "My recent actions" with
+     Undo (7 days), "Log a deal not in the CRM" at the bottom. Talks only to the team_* actions through auth.js (sid in the URL, no key).
+     Write logic ported from team.html v1.2.1: the row shows "saving…" at once, the server's answer confirms it; a clear refusal takes the
+     mark off that row and says why (BUSY / "Max just updated" also refresh the lists once); no answer in 45 s, no connection or a reply
+     that is not JSON is "not sure" (only the same button can be clicked again, same requestId; a late success is still applied).
+     Screens narrower than 700 px go to team.html. An agent's own purchase has no amount: shown as "—". The kept list (sen_team_home)
+     is kept in sessionStorage only and is removed on sign out by auth.js. Everything on screen is set with
+     textContent. Run the CSP hash step (tests/auth_f2_test.py --fix-csp) after editing an inline block. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-k3DMtUTfsIcLiGSQOKwdQJa1t/noCwyIZ4HQ+Gg/8S4='; style-src 'sha256-n45D58gIeiau11/OeVY43a6USDfAyV9Z9gcrWtH5gPM=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Sen Labels CRM — Deals</title>
+<link rel="icon" type="image/png" href="icon-crm-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#fbf5e6;--ink:#1a1a1a;--acc:#ffd23f;--acc2:#fff3c4;--wht:#fffdf8;--mut:#6b6455;--red:#ed262c;--border:#d9cfb5;--ok:#0d7f4c;--bad:#d42a2f;--warn:#b06a00;--blu:#5b8cff}
+html,body{background:var(--bg)}
+body{font-family:"Bricolage Grotesque","Segoe UI",Arial,sans-serif;color:var(--ink);font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+[hidden]{display:none!important}
+button,input,select,textarea{font-family:inherit;color:inherit}
+.mono{font-family:"Space Mono",monospace}
+.topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-bottom:2px solid var(--ink);padding:12px 22px;min-height:62px;background:var(--bg);position:sticky;top:0;z-index:20}
+.topbar h1{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;letter-spacing:-.5px}
+.cx-logo{width:38px;height:38px;flex:none;background:var(--red);color:#fff;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);display:grid;place-items:center;font-weight:800;font-size:19px;border-radius:10px;transform:rotate(-6deg)}
+.brand-sen{color:var(--red)}
+.version{font-family:"Space Mono",monospace;font-size:10px;font-weight:400;color:var(--mut)}
+.topbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.topbar-btn,.btn{background:var(--wht);color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:7px 12px;font:700 13px "Bricolage Grotesque",sans-serif;box-shadow:3px 3px 0 var(--ink);transition:transform .12s,box-shadow .12s;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.topbar-btn:hover,.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.topbar-btn:active,.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.primary,.topbar-btn.primary{background:var(--acc)}
+.btn.sm{padding:4px 9px;font-size:12px;box-shadow:2px 2px 0 var(--ink);border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:2px 2px 0 var(--ink)}
+.btn.signed{background:#dff3e8;color:#0a5a36}
+.btn.lost{background:#fde5e3;color:#7d1518}
+.btn.talk{background:#e6edff;color:#1f3a8a}
+.who-chip{font-family:"Space Mono",monospace;font-size:11px;border:1.5px solid var(--ink);border-radius:99px;padding:5px 10px;background:var(--wht);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab-bar{display:flex;gap:8px;overflow-x:auto;border-bottom:2px solid var(--ink);padding:10px 22px;background:var(--bg);position:sticky;top:62px;z-index:19}
+.tab{border:2px solid transparent;border-radius:12px;padding:7px 13px;color:var(--ink);font-weight:700;font-size:13.5px;opacity:.78;text-decoration:none;white-space:nowrap;background:none;cursor:pointer}
+.tab:hover{opacity:1;border-color:var(--ink);background:var(--wht)}
+.tab.active{opacity:1;background:var(--acc);border-color:var(--ink);box-shadow:3px 3px 0 var(--ink);font-weight:800}
+.count{font-family:"Space Mono",monospace;font-size:11px;background:var(--wht);border:1.5px solid var(--ink);border-radius:99px;padding:0 7px;margin-left:6px;font-weight:700}
+main{max-width:1480px;margin:0 auto;padding:20px 22px 60px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.head h2{font-size:26px;font-weight:800;letter-spacing:-.6px}
+.head p{color:var(--mut)}
+.search{display:flex;gap:8px;align-items:center;flex:1;max-width:560px;min-width:260px}
+.search input{flex:1;min-width:0;min-height:40px;border:2px solid var(--ink);border-radius:10px;background:#fff;padding:6px 12px;font-size:15px}
+.stale{font-size:12.5px;color:var(--mut);margin:-4px 0 10px}
+.notice{border:2px solid var(--ink);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-weight:700;background:#fde5e3;color:#7d1518}
+.card{background:var(--wht);border:2px solid var(--ink);border-radius:16px;box-shadow:3px 3px 0 var(--ink);padding:14px 16px;margin-bottom:16px}
+.card h3{font-size:16px;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.card h3 small{font-weight:600;color:var(--mut);font-size:12.5px;margin-left:6px}
+.empty{color:var(--mut);padding:14px 4px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1.5px dashed var(--border);vertical-align:middle}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);white-space:nowrap}
+td.no{font-family:"Space Mono",monospace;font-size:12.5px;min-width:84px;max-width:150px;overflow-wrap:anywhere}
+td.date{white-space:nowrap;color:var(--mut);font-size:12.5px}
+td.co{font-weight:700;min-width:140px;max-width:280px;overflow-wrap:anywhere}
+td.item{color:#3d382e;max-width:340px;overflow-wrap:anywhere}
+td.amt{text-align:right;white-space:nowrap;font-family:"Space Mono",monospace;font-size:12.5px}
+th.amt{text-align:right}
+td.days{text-align:right;white-space:nowrap;font-family:"Space Mono",monospace;font-size:12.5px}
+th.days{text-align:right}
+td.days.old{color:var(--bad);font-weight:700}
+td.acts{white-space:nowrap;text-align:right}
+td.acts .btn{margin-left:4px}
+.pill{display:inline-block;border:1.5px solid var(--ink);border-radius:99px;padding:0 8px;font-size:11.5px;font-weight:700;background:var(--wht);white-space:nowrap}
+.pill.won{background:#dff3e8}.pill.lost{background:#fde5e3}.pill.sent{background:var(--acc2)}.pill.saving{background:#eee;border-style:dashed}
+tr.pending td{opacity:.7}
+tr.sign-ed td{background:var(--acc2);border-bottom:2px solid var(--ink)}
+.sign-form{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.sign-form label{font-weight:700;font-size:13px}
+.sign-form input{min-height:34px;border:2px solid var(--ink);border-radius:8px;padding:3px 8px;background:#fff}
+.err-line{color:var(--bad);font-weight:700;font-size:12.5px;white-space:normal}
+.act-label{font-weight:800}
+.undone{color:var(--mut);font-weight:700}
+.log-grid{display:grid;grid-template-columns:2fr 1fr .6fr 1fr 2fr 1fr;gap:10px;align-items:end}
+.field label{display:block;font-weight:700;font-size:12.5px;margin-bottom:3px}
+.field input{width:100%;min-height:38px;border:2px solid var(--ink);border-radius:10px;background:#fff;padding:6px 10px;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.msg{font-size:13px;margin-top:8px}
+.msg.bad{color:var(--bad);font-weight:700}
+.msg.ok{color:var(--ok);font-weight:700}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;font-weight:700;max-width:min(680px,calc(100vw - 32px));z-index:50;box-shadow:3px 3px 0 var(--red);display:flex;gap:10px;align-items:center}
+.toast.bad{background:var(--bad);box-shadow:3px 3px 0 var(--ink)}
+.toast .btn{box-shadow:none}
+.blocked{max-width:520px;margin:60px auto;text-align:center}
+input:focus-visible,.btn:focus-visible,.tab:focus-visible,.topbar-btn:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (max-width:1100px){td.item{max-width:220px}.log-grid{grid-template-columns:1fr 1fr 1fr}}
+@media (max-width:760px){
+  .topbar{padding:10px 14px;position:static}.topbar h1{font-size:16px}.version{display:none}.who-chip{max-width:150px}
+  .tab-bar{padding:8px 12px;gap:6px;position:static}.tab{padding:6px 10px;font-size:13px}
+  main{padding:14px 16px 60px}.head h2{font-size:22px}.search{max-width:none;min-width:0;width:100%}
+  table thead{display:none}
+  table tr{display:block;border-bottom:1.5px dashed var(--border);padding:8px 0}
+  table td{display:inline-block;border:none;padding:0 10px 2px 0;max-width:100%!important;min-width:0!important;overflow-wrap:anywhere;vertical-align:baseline}
+  td.co{display:block;font-size:15px}
+  td.acts{display:block;text-align:left;margin-top:6px;white-space:normal}td.acts .btn{margin:0 6px 4px 0}
+  td.days,td.amt{text-align:left}
+  .sign-form{justify-content:flex-start}
+  .log-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1><span class="cx-logo" aria-hidden="true">S</span><span><span class="brand-sen">Sen</span>&nbsp;Labels CRM</span><span class="version">Deals v1.0</span></h1>
+  <div class="topbar-right">
+    <span id="who" class="who-chip" title="Signed in"></span>
+    <a href="generator.html" class="topbar-btn primary" id="nav-generator" hidden>Open Generator</a>
+    <button id="btn-signout" class="topbar-btn" type="button">Sign out</button>
+  </div>
+</div>
+<nav class="tab-bar" id="nav" aria-label="CRM pages"></nav>
+
+<main id="main" hidden>
+  <div class="head">
+    <div><h2>Deals</h2><p id="hello">Mark each deal Signed, Lost or Still talking. One click saves.</p></div>
+    <form id="f-search" class="search" autocomplete="off" role="search">
+      <input id="q" type="search" maxlength="60" placeholder="Search customer or contract no. (3+ characters)" aria-label="Search deals">
+      <button class="btn primary" type="submit">Search</button>
+      <button class="btn" type="button" id="q-clear" hidden>Clear</button>
+    </form>
+  </div>
+  <p id="stale" class="stale" hidden></p>
+  <div id="notice" class="notice" role="alert" hidden></div>
+
+  <section class="card" id="sec-results" hidden><h3>Search results</h3><div id="results"></div></section>
+  <section class="card"><h3>My deals not updated for 30+ days<span class="count" id="c-mine">…</span></h3><div id="mine"></div></section>
+  <section class="card"><h3>Open deals<span class="count" id="c-recent">…</span></h3><div id="recent"></div></section>
+  <section class="card"><h3>My recent actions<small>Undo works for 7 days</small></h3><div id="mylog"></div></section>
+  <section class="card">
+    <h3>Log a deal not in the CRM<small>A sale with no contract in the CRM (parts, service…)</small></h3>
+    <button class="btn" type="button" id="lg-open">+ Log a deal</button>
+    <form id="f-log" autocomplete="off" hidden>
+      <div class="log-grid">
+        <div class="field"><label for="lg-cust">Customer *</label><input id="lg-cust" list="custlist" maxlength="120" placeholder="Pick an existing name if shown"><datalist id="custlist"></datalist></div>
+        <div class="field"><label for="lg-amt">Amount *</label><input id="lg-amt" inputmode="decimal" maxlength="20" placeholder="e.g. 1250.00"></div>
+        <div class="field"><label for="lg-cur">Currency</label><input id="lg-cur" maxlength="3" value="MYR"></div>
+        <div class="field"><label for="lg-date">Date (empty = today)</label><input id="lg-date" type="date"></div>
+        <div class="field"><label for="lg-item">What was sold</label><input id="lg-item" maxlength="200" placeholder="e.g. Anilox roller 400 LPI"></div>
+        <div class="field"><label for="lg-inv">Invoice no.</label><input id="lg-inv" maxlength="40"></div>
+      </div>
+      <div class="row"><button class="btn primary" type="submit" id="lg-save">Save</button><button class="btn" type="button" id="lg-cancel">Close</button></div>
+    </form>
+    <div id="lg-msg"></div>
+  </section>
+</main>
+
+<div id="blocked" class="blocked card" hidden><h3 id="blocked-title">Loading…</h3><p id="blocked-text"></p><div class="row" id="blocked-actions"></div></div>
+<div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+<script src="auth.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var NAV = [
+    { page: 'today', href: 'today.html', label: 'Today' },
+    { page: 'crm', href: 'crm.html', label: 'CRM' },
+    { page: 'deals', href: 'deals.html', label: 'Deals' },
+    { page: 'users', href: 'users.html', label: 'Users' },
+    { page: 'quickInquiry', href: 'quick-inquiry.html', label: 'Quick inquiry' }
+  ];
+  var H_KEY = 'sen_team_home';            // the kept list (auth.js removes it on sign out / turned off)
+  var SAVING_TEXT = 'Saving… (may take a few seconds)';
+  var UNSURE_TEXT = 'Not sure if it saved — click again (it will not be recorded twice).';
+  var WRITE_TIMEOUT_MS = 45000;
+  if (window.innerWidth < 700) { location.replace('team.html'); return; }   // phones use the phone page (same sign-in, same data)
+  var OUT_LABEL = { signed: 'Signed', lost: 'Lost', touched: 'Still talking' };
+  var ACT_LABEL = { signed: 'Signed', lost: 'Lost', touched: 'Still talking', logDeal: 'Logged deal', 'partly saved': 'Partly saved - ask Max' };
+
+  var uid = '', home = null, results = null, gone = {}, saveSeq = 0, saving = false, serverToday = '';
+  var rids = {};                          // contractNo|outcome -> requestId (a retry re-uses it, the server never saves twice)
+  var undoRids = {};                      // logId -> requestId of its Undo
+  var inflight = {};                    // contractNo -> { o, rid, unsure } a save still without a clear answer: only the same button may be clicked again
+  var signFor = null;                     // { no, box, date, err } the deal whose Signed form is open
+  var rowErr = {};                        // contractNo -> last failure text shown under that row
+
+  /* ---------- DOM helpers: text only, never HTML ---------- */
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; }
+  function add(p) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) p.appendChild(arguments[i]); return p; }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+  function btn(label, cls, onClick) { var b = el('button', 'btn ' + (cls || ''), label); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; }
+  function newRid() { var a = new Uint8Array(12); window.crypto.getRandomValues(a); return 'r' + Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function ridFor(k) { return rids[k] || (rids[k] = newRid()); }
+  function today() { if (serverToday) return serverToday; var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function klDate(iso) { var t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t + 8 * 3600000).toISOString().slice(0, 10); }
+  function fmtAmt(cur, amt) {   // an agent's own purchase comes with amount '' → "—"
+    if (amt === '' || amt === null || amt === undefined) return '—';
+    var n = Number(amt), s = isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(amt);
+    return (cur ? cur + ' ' : '') + s;
+  }
+  function actAmt(s) { s = String(s == null ? '' : s).trim(); return /\d/.test(s) ? s : '—'; }
+  function notice(text) { var n = $('notice'); n.textContent = text || ''; n.hidden = !text; }
+  var toastTimer = 0;
+  function toast(text, bad, logId) {
+    var t = clear($('toast')); t.className = 'toast' + (bad ? ' bad' : ''); t.appendChild(el('span', null, text)); t.hidden = false;
+    if (logId) t.appendChild(undoButton(logId, 'sm', null, function () { t.hidden = true; }));
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, bad ? 9000 : 7000);
+  }
+  function setStale(text) { var s = $('stale'); s.textContent = text || ''; s.hidden = !text; }
+  function agoText(ms) { var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'just now' : m === 1 ? '1 minute ago' : m < 60 ? m + ' minutes ago' : Math.round(m / 60) + ' hours ago'; }
+
+  /* ---------- backend: team_* through auth.js (sid in the URL) ---------- */
+  function isAuthErr(e) { return /^(AUTH_|BAD_TOKEN$)/.test((e && e.code) || ''); }
+  function api(action, data) {
+    return Auth.post(action, data || {}).then(function (j) {
+      if (!j || typeof j !== 'object') { var b = new Error('Unexpected reply from the server.'); b.code = 'BAD_RESPONSE'; throw b; }
+      if (j.ok === false || j.error) {   // contract format {ok:false,error,code} and the team_* format {error, partial, logId}
+        var err = new Error(Auth.message(j));
+        err.code = j.code || ''; err.partial = !!j.partial; err.logId = j.logId;
+        throw err;
+      }
+      return j;
+    });
+  }
+  // A save (team_mark / team_undo / team_logDeal). Only a clear refusal from the backend is "NOT saved" (h.fail). No answer in 45 s,
+  // no connection, or a reply that is not ours (Google error page, not JSON) is "not sure" (h.unsure): a retry re-uses the requestId.
+  // A success that arrives after "not sure" is still applied (h.ok).
+  function write(action, data, h) {
+    var settled = false, timedOut = false;
+    var t = setTimeout(function () { if (!settled) { timedOut = true; h.unsure(); } }, WRITE_TIMEOUT_MS);
+    api(action, data).then(function (j) { settled = true; clearTimeout(t); h.ok(j); }, function (e) {
+      settled = true; clearTimeout(t);
+      if (isAuthErr(e)) { h.auth(); return; }
+      if (e.code === 'NETWORK' || e.code === 'BAD_RESPONSE') { if (!timedOut) h.unsure(); return; }
+      h.fail(e);
+    });
+  }
+  function isRace(e) { return e.code === 'BUSY' || /Max just updated|Someone else is saving/i.test(e.message || ''); }
+  function failText(e) {
+    if (e.partial) return e.message + ' It is listed under "My recent actions".';
+    return 'NOT saved: ' + e.message + (/ask Max|try again/i.test(e.message) ? '' : ' Please try again.');
+  }
+  function undoText(e) { return e.partial ? e.message + ' Click Undo again to finish it.' : 'NOT undone: ' + e.message + (/ask Max|try again/i.test(e.message) ? '' : ' Please try again.'); }
+
+  /* ---------- the kept list: this tab only (sessionStorage), belongs to this user ---------- */
+  function store() { try { return sessionStorage; } catch (e) { return null; } }   // always this tab only, whatever "Remember me" was
+  function saveHome() { var s = store(); if (home && s) { try { s.setItem(H_KEY, JSON.stringify({ at: Date.now(), tag: uid, data: home })); } catch (e) {} } }
+  function forgetHome() { try { sessionStorage.removeItem(H_KEY); } catch (e) {} try { localStorage.removeItem(H_KEY); } catch (e) {} }
+  function okDeal(d) { return d && typeof d === 'object' && typeof d.contractNo === 'string'; }
+  function okAct(a) { return a && typeof a === 'object' && typeof a.logId === 'number'; }
+  function cachedHome() {
+    var s = store(), o; if (!s) return null;
+    try { o = JSON.parse(s.getItem(H_KEY) || 'null'); } catch (e) { forgetHome(); return null; }
+    if (!o) return null;
+    var dd = o.data;
+    if (!uid || o.tag !== uid || !(Number(o.at) > 0) || !dd || !Array.isArray(dd.mine) || !Array.isArray(dd.recent) || !Array.isArray(dd.actions) ||
+        !dd.mine.every(okDeal) || !dd.recent.every(okDeal) || !dd.actions.every(okAct)) { forgetHome(); return null; }
+    return o;
+  }
+
+  /* ---------- rendering ---------- */
+  function pendingText(no) { var f = inflight[no]; return f ? OUT_LABEL[f.o] + (f.unsure ? ' (not sure if saved)' : ' (saving…)') : ''; }
+  function statusPill(d) {
+    var p = pendingText(d.contractNo);
+    if (p) return el('span', 'pill saving', p);
+    var s = String(d.status || ''), k = s.toLowerCase();
+    return el('span', 'pill' + (k === 'closed (won)' ? ' won' : k === 'lost' ? ' lost' : /sent|quotation/.test(k) ? ' sent' : ''), s || '—');
+  }
+  function dealTable(box, list, emptyText) {
+    clear(box);
+    if (!list || !list.length) { box.appendChild(el('p', 'empty', emptyText)); return; }
+    var t = el('table'), th = el('thead'), hr = el('tr'), tb = el('tbody');
+    [['Contract no.'], ['Date'], ['Customer'], ['Item'], ['Amount', 'amt'], ['Status'], ['Days', 'days'], ['']].forEach(function (h) { hr.appendChild(el('th', h[1] || null, h[0])); });
+    add(t, add(th, hr), tb);
+    list.forEach(function (d) {
+      var f = inflight[d.contractNo];
+      var tr = el('tr', f ? 'pending' : null);
+      tr.dataset.no = d.contractNo;
+      add(tr, el('td', 'no', d.contractNo), el('td', 'date', d.date || ''), el('td', 'co', d.company || '(no name)'), el('td', 'item', d.item || ''),
+          el('td', 'amt', fmtAmt(d.currency, d.amount)));
+      var ts = el('td'); ts.appendChild(statusPill(d)); tr.appendChild(ts);
+      tr.appendChild(el('td', 'days' + (Number(d.days) >= 30 ? ' old' : ''), d.days == null ? '—' : d.days + (Number(d.days) === 1 ? ' day' : ' days')));
+      var ta = el('td', 'acts');
+      var bs = btn('Signed', 'sm signed', function () { openSign(d, box); });
+      var bl = btn('Lost', 'sm lost', function () { mark(d, 'lost'); });
+      var bt = btn('Still talking', 'sm talk', function () { mark(d, 'touched'); });
+      [[bs, 'signed'], [bl, 'lost'], [bt, 'touched']].forEach(function (x) {   // while not sure: only the same button (same requestId)
+        x[0].disabled = saving || (!!f && (!f.unsure || f.o !== x[1])); x[0].classList.add('deal-btn'); x[0].dataset.o = x[1];
+      });
+      bs.setAttribute('aria-label', 'Signed: ' + d.contractNo); bl.setAttribute('aria-label', 'Lost: ' + d.contractNo); bt.setAttribute('aria-label', 'Still talking: ' + d.contractNo);
+      add(ta, bs, bl, bt);
+      if (rowErr[d.contractNo]) ta.appendChild(add(el('div'), el('span', 'err-line', rowErr[d.contractNo])));
+      tr.appendChild(ta);
+      tb.appendChild(tr);
+      if (signFor && signFor.no === d.contractNo && signFor.box === box) tb.appendChild(signRow(d));
+    });
+    box.appendChild(t);
+  }
+  function signRow(d) {
+    var tr = el('tr', 'sign-ed'), td = el('td'); td.colSpan = 8;
+    var f = el('div', 'sign-form');
+    var lab = el('label', null, 'Signing date'); var inp = el('input'); inp.type = 'date'; inp.id = 'sd'; inp.max = today(); inp.value = signFor.date || today();
+    lab.htmlFor = 'sd';
+    inp.addEventListener('change', function () { signFor.date = inp.value; });
+    var yes = btn('Deposit received — Save', 'sm primary', function () { signFor.date = inp.value; mark(d, 'signed', { signedDate: inp.value, deposit: true }); });
+    var no = btn('No deposit yet — Save', 'sm', function () { signFor.date = inp.value; mark(d, 'signed', { signedDate: inp.value, deposit: false }); });
+    var cancel = btn('Cancel', 'sm', function () { signFor = null; renderAll(); });
+    yes.id = 'sd-yes'; no.id = 'sd-no';
+    [yes, no].forEach(function (b) { b.disabled = saving; });
+    add(f, el('span', 'act-label', 'Signed ' + d.contractNo + ':'), lab, inp, yes, no, cancel);
+    td.appendChild(f); tr.appendChild(td);
+    return tr;
+  }
+  function renderActions() {
+    var box = clear($('mylog')), acts = home ? home.actions : [];
+    if (!acts.length) { box.appendChild(el('p', 'empty', 'Nothing in the last 7 days.')); return; }
+    var t = el('table'), th = el('thead'), hr = el('tr'), tb = el('tbody');
+    [['What'], ['Customer'], ['Item'], ['Amount', 'amt'], ['Contract / ref'], ['Date'], ['']].forEach(function (h) { hr.appendChild(el('th', h[1] || null, h[0])); });
+    add(t, add(th, hr), tb);
+    acts.forEach(function (a) {
+      var tr = el('tr'); tr.dataset.log = String(a.logId);
+      var w = el('td'); w.appendChild(el('span', 'act-label', (ACT_LABEL[a.action] || a.action) + (a.undone ? ' (undone)' : ''))); tr.appendChild(w);
+      add(tr, el('td', 'co', a.company || ''), el('td', 'item', a.item || ''), el('td', 'amt', actAmt(a.amount)), el('td', 'no', a.contractNo || ''), el('td', 'date', klDate(a.time)));
+      var ta = el('td', 'acts'), err = el('div', 'err-line');
+      if (a.undone) ta.appendChild(el('span', 'undone', 'Undone'));
+      else ta.appendChild(undoButton(a.logId, 'sm', err));
+      ta.appendChild(err); tr.appendChild(ta);
+      tb.appendChild(tr);
+    });
+    box.appendChild(t);
+  }
+  function renderAll() {
+    if (home) {
+      $('hello').textContent = (home.name ? 'Hi ' + home.name + '. ' : '') + 'Mark each deal Signed, Lost or Still talking. One click saves.';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(home.today || '')) serverToday = home.today;
+      dealTable($('mine'), home.mine, 'Nothing waiting. Well done.');
+      $('c-mine').textContent = String(home.total > home.mine.length ? home.mine.length + ' of ' + home.total : home.mine.length);
+      dealTable($('recent'), home.recent, 'No open deals.');
+      $('c-recent').textContent = String(home.recent.length);
+      renderActions();
+    }
+    if (results) { $('sec-results').hidden = false; dealTable($('results'), results, 'No deal found.'); }
+    else $('sec-results').hidden = true;
+  }
+  function showLoading() { ['mine', 'recent', 'mylog'].forEach(function (id) { clear($(id)).appendChild(el('p', 'empty', 'Loading…')); }); }
+
+  /* ---------- load ---------- */
+  function loadAll() {
+    var c = cachedHome();
+    if (c && !home) {
+      try { home = c.data; renderAll(); setStale('Updated ' + agoText(c.at) + ' · refreshing…'); }
+      catch (x) { forgetHome(); home = null; setStale(''); }
+    }
+    if (!home) showLoading();
+    var sentAt = saveSeq;
+    return api('team_home').then(function (j) {
+      if (sentAt !== saveSeq) return loadAll();   // a save was confirmed after this request left: its answer is older → ask again
+      home = { name: j.name, today: j.today, total: j.total, mine: j.mine || [], recent: j.recent || [], actions: j.actions || [] };
+      gone = {}; saveHome(); renderAll(); setStale('');
+    }, function (e) {
+      if (isAuthErr(e)) return;
+      if (home) setStale('Could not refresh (' + e.message + '). Showing the copy from ' + agoText((cachedHome() || { at: Date.now() }).at) + '.');
+      else ['mine', 'recent', 'mylog'].forEach(function (id) { clear($(id)).appendChild(el('p', 'empty', 'Could not load: ' + e.message)); });
+    });
+  }
+  function loadMyLog() {
+    return api('team_recent').then(function (j) { if (!home) home = { name: '', today: '', total: 0, mine: [], recent: [], actions: [] }; home.actions = j.actions || []; saveHome(); renderActions(); }, function () {});
+  }
+
+  /* ---------- optimistic updates (ported from team.html v1.2.1) ---------- */
+  function eachCopy(no, fn) { [home ? home.mine : [], home ? home.recent : [], results || []].forEach(function (l) { l.forEach(function (d) { if (d.contractNo === no) fn(d); }); }); }
+  function lock(on) {
+    saving = on;
+    Array.prototype.forEach.call(document.querySelectorAll('.deal-btn, #sd-yes, #sd-no, #lg-save, .undo-btn'), function (b) {
+      if (!on && b.dataset.busy) return;
+      var tr = b.closest('tr[data-no]'), f = tr ? inflight[tr.dataset.no] : null;
+      b.disabled = on || (!!f && b.classList.contains('deal-btn') && (!f.unsure || f.o !== b.dataset.o));
+    });
+  }
+  function applySaved(d0, o, j) {
+    var no = d0.contractNo;
+    saveSeq++;
+    eachCopy(no, function (d) { if (o === 'touched') d.days = 0; else d.status = j.status || d.status; });
+    if (home) {
+      if (o !== 'touched') {
+        gone[no] = { deal: JSON.parse(JSON.stringify(d0)), mine: home.mine.some(function (d) { return d.contractNo === no; }) };
+        home.recent = home.recent.filter(function (d) { return d.contractNo !== no; });
+      }
+      home.mine = home.mine.filter(function (d) { return d.contractNo !== no; });   // Still talking also counts as an update
+      home.actions.unshift({ logId: j.logId, time: new Date().toISOString(), action: o, contractNo: no, company: d0.company || '', item: String(d0.item || '').slice(0, 80),
+                             amount: (d0.amount === '' || d0.amount == null) ? '' : (d0.currency ? d0.currency + ' ' : '') + String(d0.amount), undone: false });
+      saveHome();
+    }
+    renderAll();
+  }
+  function applyUndone(logId, j) {
+    saveSeq++;
+    if (!home) return;
+    var a = null; home.actions.forEach(function (x) { if (x.logId === logId) { x.undone = true; a = x; } });
+    var refetch = a && (a.action === 'signed' || a.action === 'lost') && !gone[a.contractNo];
+    if (a && (a.action === 'signed' || a.action === 'lost') && gone[a.contractNo]) {
+      var g = gone[a.contractNo], d = g.deal; delete gone[a.contractNo];
+      d.status = j.status || d.status;
+      home.recent.unshift(d); if (g.mine) home.mine.unshift(JSON.parse(JSON.stringify(d)));
+    }
+    eachCopy(j.contractNo, function (d) { if (j.status) d.status = j.status; });
+    saveHome(); renderAll();
+    if (refetch) loadAll();
+  }
+
+  /* ---------- actions ---------- */
+  function openSign(d, box) {
+    if (saving) return;
+    signFor = { no: d.contractNo, box: box, date: today() };
+    renderAll();
+    var i = $('sd'); if (i) i.focus();
+  }
+  function mark(d0, o, extra) {
+    var no = d0.contractNo, f0 = inflight[no];
+    if (saving || (f0 && (!f0.unsure || f0.o !== o))) return;
+    var key = no + '|' + o, rid = ridFor(key), data = { contractNo: no, outcome: o, requestId: rid };
+    if (o === 'signed') {
+      data.signedDate = extra.signedDate; data.deposit = extra.deposit;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(data.signedDate || '')) { rowErr[no] = 'Please enter the signing date.'; renderAll(); return; }
+      if (data.signedDate > today()) { rowErr[no] = 'The signing date cannot be in the future.'; renderAll(); return; }
+    }
+    delete rowErr[no];
+    if (o === 'signed') signFor = null;
+    inflight[no] = { o: o, rid: rid, unsure: false };   // the row shows "saving…"; nothing else in the lists is changed until the answer
+    lock(true); renderAll(); notice('');
+    var mine = function () { return inflight[no] && inflight[no].rid === rid; };   // false once this save was settled (e.g. a retry's answer came first)
+    write('team_mark', data, {
+      ok: function (j) {
+        if (!mine()) return;
+        delete inflight[no]; delete rids[key]; delete rowErr[no];
+        lock(false); applySaved(d0, o, j);
+        toast('Saved: ' + OUT_LABEL[o] + ' — ' + (d0.company || no) + '.' + notesText(j), false, j.logId);
+      },
+      unsure: function () {
+        if (!mine()) return;
+        inflight[no].unsure = true; rowErr[no] = UNSURE_TEXT;
+        lock(false); renderAll(); toast(no + ': ' + UNSURE_TEXT, true);
+      },
+      fail: function (e) {
+        if (!mine()) return;
+        delete inflight[no]; rowErr[no] = failText(e);   // only this deal's "saving" mark goes; search results and lists stay as they are
+        lock(false); renderAll(); toast(no + ': ' + failText(e), true);
+        if (e.partial) loadMyLog();
+        if (isRace(e)) loadAll();                      // BUSY / "Max just updated": fetch the deal as it is now
+      },
+      auth: function () { lock(false); }
+    });
+  }
+  function notesText(j) { return (j && j.notes && j.notes.length) ? ' Note: ' + j.notes.join('; ') + '.' : ''; }
+  function undoButton(logId, cls, errBox, onDone) {
+    var u = btn('Undo', (cls || '') + ' undo-btn'), rid = undoRids[logId] || (undoRids[logId] = newRid()), done = false;   // same requestId across re-renders
+    u.disabled = saving;
+    u.addEventListener('click', function () {
+      if (saving || done) return;
+      u.dataset.busy = '1'; u.disabled = true; lock(true); if (errBox) errBox.textContent = SAVING_TEXT;
+      var free = function () { delete u.dataset.busy; lock(false); u.disabled = done; };
+      write('team_undo', { logId: logId, requestId: rid }, {
+        ok: function (j) {
+          if (done) return;
+          done = true; free(); if (errBox) errBox.textContent = '';
+          applyUndone(logId, j); if (onDone) onDone(j);
+          toast('Undone.' + notesText(j));
+        },
+        unsure: function () { if (done) return; free(); if (errBox) errBox.textContent = UNSURE_TEXT; toast(UNSURE_TEXT, true); },
+        fail: function (e) {
+          if (done) return;
+          free(); if (errBox) errBox.textContent = undoText(e); toast(undoText(e), true);
+          if (e.partial) loadMyLog();
+        },
+        auth: free
+      });
+    });
+    return u;
+  }
+
+  /* ---------- search ---------- */
+  var searchSeq = 0, searchTimer = 0;
+  function doSearch() {
+    clearTimeout(searchTimer);
+    var q = $('q').value.trim();
+    $('q-clear').hidden = !q;
+    if (!q) { results = null; renderAll(); return; }
+    $('sec-results').hidden = false;
+    if (q.length < 3) { results = null; clear($('results')).appendChild(el('p', 'empty', 'Type at least 3 letters or digits.')); return; }
+    clear($('results')).appendChild(el('p', 'empty', 'Searching…'));
+    var seq = ++searchSeq;
+    api('team_search', { q: q }).then(function (j) {
+      if (seq !== searchSeq) return;
+      results = j.deals || []; renderAll();
+    }, function (e) {
+      if (seq !== searchSeq || isAuthErr(e)) return;
+      results = null; $('sec-results').hidden = false; clear($('results')).appendChild(el('p', 'empty', 'Search failed: ' + e.message));
+    });
+  }
+  $('f-search').addEventListener('submit', function (ev) { ev.preventDefault(); doSearch(); });
+  $('q').addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    var q = $('q').value.trim(); $('q-clear').hidden = !q;
+    if (!q) { searchSeq++; results = null; renderAll(); return; }
+    if (q.length >= 3) searchTimer = setTimeout(doSearch, 500);
+  });
+  $('q-clear').addEventListener('click', function () { $('q').value = ''; searchSeq++; results = null; $('q-clear').hidden = true; renderAll(); $('q').focus(); });
+
+  /* ---------- log a deal not in the CRM ---------- */
+  var logRid = newRid(), logDone = {}, custCache = {}, custTimer = 0;
+  function msg(text, kind) { var b = clear($('lg-msg')); if (text) b.appendChild(el('div', 'msg ' + (kind || ''), text)); return b.firstChild; }
+  function suggestCustomers() {
+    clearTimeout(custTimer);
+    var q = $('lg-cust').value.trim().toLowerCase(), k = q.slice(0, 3);
+    if (q.length < 3 || custCache[k]) { fillCust(custCache[k] || []); return; }
+    custTimer = setTimeout(function () {
+      api('team_search', { q: k }).then(function (j) {
+        var seen = {}, names = [];
+        (j.deals || []).forEach(function (d) { if (d.company && !seen[d.company]) { seen[d.company] = 1; names.push(d.company); } });
+        custCache[k] = names; fillCust(names);
+      }, function () {});
+    }, 700);
+  }
+  function fillCust(names) { var dl = clear($('custlist')); names.forEach(function (n) { var o = document.createElement('option'); o.value = n; dl.appendChild(o); }); }
+  function submitLog(ev) {
+    ev.preventDefault();
+    var data = { customer: $('lg-cust').value.trim(), amount: $('lg-amt').value.trim(), currency: ($('lg-cur').value.trim() || 'MYR').toUpperCase(),
+                 date: $('lg-date').value, item: $('lg-item').value.trim(), invoiceNo: $('lg-inv').value.trim(), requestId: logRid };
+    if (!data.customer) { msg('Please enter the customer.', 'bad'); return; }
+    if (!data.amount) { msg('Please enter the amount.', 'bad'); return; }
+    if (saving) return;
+    lock(true); msg(SAVING_TEXT);
+    var rid = logRid;
+    write('team_logDeal', data, {
+      ok: function (j) {
+        if (logDone[rid]) return;   // a retry with the same requestId already showed it
+        logDone[rid] = 1; lock(false);
+        if (logRid === rid) {         // the form still holds what was saved: empty it
+          logRid = newRid();
+          ['lg-cust', 'lg-amt', 'lg-date', 'lg-item', 'lg-inv'].forEach(function (id) { $(id).value = ''; });
+          $('lg-cur').value = 'MYR'; $('f-log').hidden = true; $('lg-open').hidden = false;
+        }
+        saveSeq++;
+        if (home) { home.actions.unshift({ logId: j.logId, time: new Date().toISOString(), action: 'logDeal', contractNo: j.id, company: data.customer, item: data.item, amount: data.currency + ' ' + data.amount, undone: false }); saveHome(); renderActions(); }
+        var n = msg('Saved (' + j.id + '). ', 'ok');
+        if (n && j.logId) { var err = el('span', 'err-line'); n.appendChild(undoButton(j.logId, 'sm', err, function () { msg('Undone.', 'ok'); })); n.appendChild(err); }
+      },
+      unsure: function () { if (logDone[rid]) return; lock(false); msg(UNSURE_TEXT, 'bad'); },
+      fail: function (e) { if (logDone[rid]) return; lock(false); msg(failText(e), 'bad'); if (e.partial) loadMyLog(); },
+      auth: function () { lock(false); }
+    });
+  }
+  // A change to the form is a different deal: it gets a new requestId (an unchanged retry keeps the old one).
+  $('f-log').addEventListener('input', function () { logRid = newRid(); });
+  $('lg-open').addEventListener('click', function () { $('f-log').hidden = false; $('lg-open').hidden = true; msg(''); $('lg-cust').focus(); });
+  $('lg-cancel').addEventListener('click', function () { $('f-log').hidden = true; $('lg-open').hidden = false; });
+  $('lg-cust').addEventListener('input', suggestCustomers);
+  $('f-log').addEventListener('submit', submitLog);
+
+  /* ---------- page start ---------- */
+  function buildNav(pages) {
+    var nav = clear($('nav'));
+    NAV.forEach(function (n) {
+      if (pages.indexOf(n.page) < 0) return;
+      var a = el('a', 'tab' + (n.page === 'deals' ? ' active' : ''), n.label); a.href = n.href;
+      if (n.page === 'deals') a.setAttribute('aria-current', 'page');
+      nav.appendChild(a);
+    });
+    $('nav-generator').hidden = pages.indexOf('generator') < 0;
+  }
+  function blocked(title, text, retry) {
+    $('main').hidden = true; $('blocked').hidden = false;
+    $('blocked-title').textContent = title; $('blocked-text').textContent = text || '';
+    var acts = clear($('blocked-actions'));
+    if (retry) acts.appendChild(btn('Try again', 'primary', function () { location.reload(); }));
+    var back = el('a', 'btn', 'Back to CRM'); back.href = 'crm.html'; acts.appendChild(back);
+  }
+  $('btn-signout').addEventListener('click', function () { this.disabled = true; home = null; results = null; Auth.logout(); });
+
+  Auth.require('deals').then(function (user) {
+    uid = String(user.uid || '');
+    $('who').textContent = user.email || user.name || '';
+    buildNav(Auth.pages());
+    $('main').hidden = false;
+    return loadAll();
+  }, function (e) {
+    if (isAuthErr(e)) return;   // auth.js is sending the visitor to sign in
+    if (e && e.code === 'FORBIDDEN') { buildNav(Auth.pages()); blocked('Not available for your account.', 'The Deals page is for Max and the sales team.'); return; }
+    blocked('Could not open Deals', (e && e.message) || '', true);
+  });
+})();
+</script>
+</body>
+</html>
