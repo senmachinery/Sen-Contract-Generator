@@ -436,8 +436,8 @@ def main():
                     check("%s %s: requests carry sid and never a token" % (tag, ident),
                           all(c["sid"] and not c["token"] and not c["sid_in_body"] for c in f.calls), str([c for c in f.calls if c["token"] or not c["sid"]][:2]))
                 nav = env.page.evaluate("[...document.querySelectorAll('[data-sen-nav]')].filter(a=>a.offsetParent).map(a=>a.dataset.senNav)")
-                want = {"admin": ["deals", "users"], "agent": []}.get(ident, [])
-                check("%s %s: top-bar links %s" % (tag, ident, want), nav == want, str(nav))
+                want = {"admin": ["deals", "users"], "agent": []}.get(ident, ["deals"])   # v2.76: an old-key device also sees Deals (it leads to sign-in)
+                check("%s %s: menu links %s" % (tag, ident, want), sorted(nav) == want, str(nav))
                 env.page.evaluate("document.querySelector('.tab[data-tab=\"snapshot\"]').click()")
                 env.page.wait_for_timeout(300)
                 env.page.screenshot(path=str(SHOTS / ("%s_%s_today.png" % (tag, ident))))
