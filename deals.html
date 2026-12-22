@@ -12,7 +12,7 @@
      Screens narrower than 700 px go to team.html. An agent's own purchase has no amount: shown as "—". The kept list (sen_team_home)
      is kept in sessionStorage only and is removed on sign out by auth.js. Everything on screen is set with
      textContent. Run the CSP hash step (tests/auth_f2_test.py --fix-csp) after editing an inline block. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-k3DMtUTfsIcLiGSQOKwdQJa1t/noCwyIZ4HQ+Gg/8S4='; style-src 'sha256-Ei3RdBNfd2wJBsQRCyA1c2xAR5AvcHMBpKV8ENbGxMk=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-k3DMtUTfsIcLiGSQOKwdQJa1t/noCwyIZ4HQ+Gg/8S4='; style-src 'sha256-FIsaUYgDuJFE6dOD0+MaVGUpYCQ7EWze5A3pn26Yw/E=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -97,7 +97,7 @@ tr.sign-ed td{background:var(--acc2);border-bottom:2px solid var(--ink)}
 .blocked{max-width:520px;margin:60px auto;text-align:center}
 input:focus-visible,.btn:focus-visible,.tab:focus-visible,.topbar-btn:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 @media (max-width:1100px){td.item{max-width:220px}.log-grid{grid-template-columns:1fr 1fr 1fr}}
-@media (max-width:760px){
+@media (max-width:979px){
   .topbar{padding:10px 14px;position:static}.topbar h1{font-size:16px}.version{display:none}.who-chip{max-width:150px}
   .tab-bar{padding:8px 12px;gap:6px;position:static}.tab{padding:6px 10px;font-size:13px}
   main{padding:14px 16px 60px}.head h2{font-size:22px}.search{max-width:none;min-width:0;width:100%}
@@ -110,7 +110,7 @@ input:focus-visible,.btn:focus-visible,.tab:focus-visible,.topbar-btn:focus-visi
   .sign-form{justify-content:flex-start}
   .log-grid{grid-template-columns:1fr}
 }
-@media screen and (max-width:1199px){body{zoom:1.15}}@media screen and (min-width:1200px){body{zoom:1.25}}@media screen and (min-width:1500px){body{zoom:1.35}}
+@media screen and (max-width:979px){body{zoom:1.15}}@media screen and (min-width:1200px){body{zoom:1.2}}@media screen and (min-width:1500px){body{zoom:1.35}}
 </style>
 </head>
 <body>
