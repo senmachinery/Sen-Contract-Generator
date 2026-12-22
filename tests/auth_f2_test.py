@@ -353,7 +353,7 @@ def deals_signed_asks_date_and_deposit(browser, base):
     env.page.wait_for_selector("#recent tr[data-no='26-3002']", state="detached")
     body = env.calls("team_mark")[0]["body"]
     assert body["outcome"] == "signed" and body["signedDate"] == TODAY and body["deposit"] is True, body
-    assert "—" in env.page.locator("#mylog tbody tr").first.inner_text(), "agent deal amount stays hidden in My recent actions"
+    assert "—" in env.page.locator("#mylog tbody tr").first.inner_text(), "an action without an amount shows a dash in My recent actions"
     # cancel closes the form without saving
     row(env, "recent", "26-3001").locator("button", has_text="Signed").click()
     env.page.wait_for_selector("#recent tr.sign-ed")

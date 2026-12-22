@@ -13,11 +13,14 @@
 html.sen-ro #f-doctype option[value="Agent Price List"], html.sen-ro #gx-doc button[data-v="Agent Price List"],
 html.sen-ro [onclick="saveCurrentMachineToSheetDB()"], html.sen-ro [onclick="saveCurrentMachineToSheetDB()"] + div,
 html.sen-ro label:has(> #import-json-input), html.sen-ro .img-pick-del { display:none !important; }
+#form-panel [inert] { opacity:.6; }
+[onclick="saveToSheets()"]:disabled, .gx-export .ink:disabled { opacity:.4 !important; cursor:not-allowed; }
 #sen-status-hint { display:none; }
 html.sen-ro #sen-status-hint { display:block; }
 </style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — Contract Generator v13.43</title>
+<title>Sen Labels — Contract Generator v13.44</title>
+<!-- v13.44: (2026-12-22) — (1) A Sales account can open an Agent Price List from the Library, see it and print it; the form is locked and Save Record is off for it (the backend refuses it too). (2) The auto-saved draft on this device is kept per account: another account signing in on the same browser is not offered it and does not overwrite it. A page without an account works as before. Contract paper, Excel and Word output unchanged. -->
 <!-- v13.43: ACCOUNT LOGIN (2026-12-22, plan 12 package F3) — (1) the page loads auth.js + auth-page.js: a signed-in account reaches the backend with its session (?sid=, fixed backend address in auth.js, never a token); a device with no session is sent to login.html, except that during the 24-30 Dec coexistence a device that still holds the old access key keeps working exactly as before (switch LEGACY_TOKEN_OK in auth-page.js). (2) Settings: the Web App URL box and the Access Token box are gone (the Sheet ID box stays); the dialog shows the signed-in account with Sign out. (3) A Sales account (html.sen-ro) does not get the Agent Price List doc type, "Save This Machine to DB", "Import JSON Files" in the Library or the image delete button in the Drive picker, and the Contract Status list offers only "Quotation Sent" (the status of a saved deal is changed on the Deals page; the backend keeps it). (4) With a session the answer of save / saveState is read: a refused save shows the backend's reason ("Not available for your account." when it gives none) instead of an unconfirmed save. (5) Content-Security-Policy (connect-src: script.google.com, script.googleusercontent.com, open.er-api.com for the daily exchange rate). Admin and Agent accounts, and old-key devices, see the page as before. Contract paper, Excel and Word output unchanged. -->
 <!-- v13.41: (2026-12-12) — default contract wording for NEW contracts: (1) the "right to modify specifications" remark ends "..., provided that such changes do not reduce the function or performance of the machines."; (2) the binding remark says the deposit is non-refundable "except where Sen Labels Machinery fails to supply the machines for reasons within its own control" (the no-deposit twin likewise); (3) new default remark "Governing Law and Disputes" (laws of Malaysia, AIAC arbitration in Kuala Lumpur, English), also a toggle in the remark presets; (4) Warranty: the text printed when the Warranty box is empty, and the period options, now read "<period> from the date of installation of each machine. If installation is delayed for reasons on the Buyer's side, the warranty starts sixty (60) days after the machine is ready for delivery." A saved contract keeps the remarks stored in it. A saved contract whose Warranty box holds the old "... from date of acceptance / delivery." text (or any other text) keeps it: the box gets that text as an extra option on load instead of going blank. The Price Validity box does the same for a saved validity text that is not one of its options (it used to go blank on load). A saved contract whose Warranty box is EMPTY now prints the new warranty sentence. -->
 <!-- v13.40: (2026-12-12) — wording fix in the bank-charges note under BANK DETAILS: the sentence now ends "free of any deductions". Nothing else changed. -->
@@ -588,7 +591,7 @@ function loadExtLib_(name) {
 
 <div id="topbar">
   <div>
-    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span style="font-size:10px;opacity:.6;font-weight:400">v13.43</span></h1>
+    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span style="font-size:10px;opacity:.6;font-weight:400">v13.44</span></h1>
     <div class="logo-sub">Sen Labels Machinery Sdn. Bhd. (809225H)</div>
   </div>
   <div class="topbar-actions">
@@ -634,6 +637,7 @@ function loadExtLib_(name) {
 <div id="main">
 
 <div id="form-panel">
+  <div id="apl-ro-note" style="display:none;margin:10px 12px;padding:9px 12px;background:#fff8e1;border:1px solid #ffe082;border-radius:8px;font-size:12.5px;color:#6d4c1b">Agent Price List: view and print only. Your account cannot change or save it.</div>
   <div class="tab-bar">
     <button class="tab-btn active" onclick="switchTab('basic')" title="Basic"><svg class="ic"><use href="#i-clipboard"></use></svg> Basic</button>
     <button class="tab-btn" onclick="switchTab('machine')" title="Machine"><svg class="ic"><use href="#i-cube"></use></svg> Machine</button>
@@ -1488,7 +1492,7 @@ document.addEventListener('DOMContentLoaded', () => {
   state.date = today;
   if (gsUrl) { updateGsStatus('ok','\u2713 Configured');   /* v13.31: textContent — a real check mark, not '&#10003;' */ }
   if (gsId)  document.getElementById('s-gs-id').value = gsId;
-  senApplyRole_(); SenPage.ready.then(senApplyRole_);   // v13.43
+  senApplyRole_(); SenPage.ready.then(() => { senApplyRole_(); aplSyncPanel(); });   // v13.43; v13.44: the price-list lock follows the confirmed role
   refreshConnectCard();   // v10.96: 没连 Sheets 就显示友好兜底卡
   loadFxRates();          // v11.1: 拉当日实时汇率(给「最低售价」折算用，失败有兜底)
   // v13.2: 旧后端代码框已移除；此元素不存在了，做存在性守卫（否则初始化在这行 null 崩、后面全不跑）
@@ -5136,6 +5140,7 @@ function _ensureSavedOption(id, v) {
 // The contract's content (saveState) is sent only after the read-back (myNo) has named the number this recordId holds.
 let _saveBusy = null, _saveLoud = false;
 async function saveToSheets(silent=false) {
+  if (aplReadOnly_()) { if (!silent) alert(APL_RO_MSG); return; }   // v13.44
   if (!silent) { if (_saveLoud) return; _saveLoud = true; }
   try {
     if (_saveBusy) {
@@ -7350,6 +7355,11 @@ function getAppsScriptCode() {
 let autosaveTimer = null;
 let autosaveDirty = false;
 const AUTOSAVE_KEY = 'sen_autosave_draft';
+function autosaveKey_() {   // v13.44: one draft per signed-in account ('' = account not known yet: nothing is written or offered); no account → the old key
+  if (SenPage.mode() !== 'session') return AUTOSAVE_KEY;
+  const u = Auth.user();
+  return u && u.uid ? AUTOSAVE_KEY + '_' + u.uid : '';
+}
 const AUTOSAVE_TAB = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);   // v13.37: this page load — marks the drafts it wrote
 const AUTOSAVE_INTERVAL_MS = 5000; // save 5 sec after last edit
 
@@ -7371,6 +7381,11 @@ function setAutosaveStatus(state) {
 }
 
 function markDirty() {
+  if (aplReadOnly_()) {   // v13.44: a view-only price list is not a draft
+    autosaveDirty = false; setAutosaveStatus('saved');
+    const t = document.getElementById('autosave-text'); if (t) t.textContent = 'View only';
+    return;
+  }
   autosaveDirty = true;
   setAutosaveStatus('dirty');
   if (autosaveTimer) clearTimeout(autosaveTimer);
@@ -7378,7 +7393,7 @@ function markDirty() {
 }
 
 async function performAutosave() {
-  if (!autosaveDirty) return;
+  if (!autosaveDirty || !autosaveKey_() || aplReadOnly_()) return;
   try {
     setAutosaveStatus('saving');
     saveCurrentMachineToState();
@@ -7387,7 +7402,7 @@ async function performAutosave() {
     (cleanState.machines || []).forEach(m => {
       m.images = []; (m.partGroups||[]).forEach(g => { g.images=[]; (g.items||[]).forEach(i=>i.images=[]); });
     });
-    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({
+    localStorage.setItem(autosaveKey_(), JSON.stringify({
       ts: new Date().toISOString(), contractNo: state.contractNo, state: cleanState, tab: AUTOSAVE_TAB,
       loadedNo: (_newRid && state.recordId === _newRid.rid) ? _newRid.no : _loadedContractNo   // v13.37: the number state.recordId belongs to (null = not known / never saved)
     }));
@@ -7401,7 +7416,7 @@ async function performAutosave() {
 
 function hasAutosaveDraft() {
   try {
-    const raw = localStorage.getItem(AUTOSAVE_KEY);
+    const raw = localStorage.getItem(autosaveKey_());
     if (!raw) return null;
     const d = JSON.parse(raw);
     return d && d.state ? d : null;
@@ -7413,7 +7428,7 @@ function restoreAutosaveDraft() {
   if (!d) return false;
   const when = new Date(d.ts).toLocaleString();
   if (!confirm(`Restore auto-saved draft?\n\nContract: ${d.contractNo || '(no number)'}\nSaved: ${when}\n\nClick OK to restore, Cancel to discard.`)) {
-    localStorage.removeItem(AUTOSAVE_KEY);
+    localStorage.removeItem(autosaveKey_());
     return false;
   }
   state = d.state;
@@ -7451,7 +7466,7 @@ const __origSaveStateJSON = window.saveStateJSON;
 if (typeof __origSaveStateJSON === 'function') {
   window.saveStateJSON = async function() {
     const r = await __origSaveStateJSON.apply(this, arguments);
-    localStorage.removeItem(AUTOSAVE_KEY);
+    localStorage.removeItem(autosaveKey_());
     setAutosaveStatus('saved');
     return r;
   };
@@ -7459,6 +7474,7 @@ if (typeof __origSaveStateJSON === 'function') {
 
 // ───── DUPLICATE AS NEW ─────────────────────────────────────
 function duplicateAsNew() {
+  if (aplReadOnly_()) { alert(APL_RO_MSG); return; }   // v13.44
   if (!state.contractNo && !state.company) {
     alert('Nothing to duplicate. Please open or create a contract first.');
     return;
@@ -8193,6 +8209,8 @@ const aplS = v => (v === null || v === undefined) ? '' : esc(String(v));   // v1
 const APL_NAVY = '#0e2546';
 const APL_COLS = ['Colours', 'Anilox (pcs)', 'Net Weight (kg)', 'Dimension L × W × H (mm)', 'KVA', 'KW', 'A', 'Price (USD)'];
 
+const APL_RO_MSG = 'Agent Price List: view and print only. Your account cannot change or save it.';
+function aplReadOnly_() { return SenPage.restricted() && state.docType === APL_DOCTYPE; }   // v13.44: Sales
 function aplActive() {
   return state.docType === APL_DOCTYPE && !!state.apl && Array.isArray(state.apl.models);
 }
@@ -8491,6 +8509,11 @@ function aplSyncPanel() {
   if (panel.parentElement) panel.parentElement.classList.toggle('apl-on', on);   // v13.21: editor lives in the Machine tab
   const hint = document.getElementById('apl-basic-hint'); if (hint) hint.style.display = on ? '' : 'none';
   if (on && _aplEditorFor !== (state.apl || null)) aplRenderEditor();
+  // v13.44: Sales — a price list is view-only: form fields and the doc-type switch are locked, Save Record is off
+  const ro = aplReadOnly_();
+  document.getElementById('apl-ro-note').style.display = ro ? '' : 'none';
+  document.querySelectorAll('#tab-basic, #tab-machine, #tab-price, #tab-extras, #gx-s4 .gx-body, #gx-doc').forEach(e => { e.inert = ro; });
+  document.querySelectorAll('[onclick="saveToSheets()"], .gx-export .ink').forEach(b => { b.disabled = ro; b.title = ro ? APL_RO_MSG : ''; });
 }
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('input', aplOnInput);
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.aplHide) aplOnInput(e); });   // v13.23: older Safari/iPad checkboxes may not fire 'input'

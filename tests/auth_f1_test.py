@@ -72,9 +72,7 @@ class Fake:
         self.user_sessions = {"u4": [dict(id="a1b2c3d4", dev="Chrome on Windows", iat=now - 600e3, exp=now + 30 * 86400e3),
                                      dict(id="e5f6a7b8", dev="Safari on iPhone " + XSS, iat=now - 86400e3, exp=now + 20 * 86400e3)],
                               "u1": [dict(id="99887766", dev="Chrome on Windows", iat=now - 3600e3, exp=now + 11 * 3600e3)]}
-        self.warning = None       # auth_users warning (B1 addition)
-        self.block_sales = False  # approve/preapprove as sales refused with BAD_REQUEST + warning unless ack
-        self.agents = {"manoel": dict(label="Manoel (Philippines)", scopeRep="Manoel", buyerCompanies=[], priceLists=[], kind="commission")}
+        self.agents = {"manoel": dict(label="Manoel (Philippines)", scopeRep="Manoel", buyerCompanies=["Old Stored Co"], priceLists=[], kind="commission")}
         self.log = [dict(id=1, time=now - 7200e3, by="system", action="auth_request", target="anise@example.com", detail="email"),
                     dict(id=2, time=now - 3600e3, by="system", action="auth_request", target="evil@example.com", detail=XSS)]
 
@@ -158,24 +156,19 @@ class Fake:
                     continue
                 d = dict(u); d["sessions"] = self.user_sessions.get(u["uid"], []) if u["status"] == "active" else []
                 out.append(d)
-            return dict(ok=True, users=out, **({"warning": self.warning} if self.warning else {}))
+            return dict(ok=True, users=out)
         if action == "auth_agents":
             return dict(ok=True, agents=self.agents)
         if action == "auth_agentPreview":
             a = self.agents.get(q.get("agentId"))
             if not a:
                 return dict(ok=False, code="NOT_FOUND", error="Not found.")
-            return dict(ok=True, customers=["PT Manila Labels", "Cebu Print " + XSS], contractCount=4, priceLists=a["priceLists"],
-                        maskedRows=[dict(contractNo="SC-26-0001", company="PT Manila Labels", status="Closed (Won)"),
-                                    dict(contractNo="SC-26-0002", company=XSS, status="Quotation")])
+            return dict(ok=True, customers=["PT Manila Labels", "Cebu Print " + XSS], contractCount=4, priceLists=a["priceLists"])
         if action == "auth_agentSet":
             if not b.get("scopeRep"):
                 return dict(ok=False, code="BAD_REQUEST", error="scopeRep is required.")
-            self.agents[b["agentId"]] = {k: b.get(k) for k in ("label", "scopeRep", "buyerCompanies", "priceLists", "kind")}
+            self.agents[b["agentId"]] = {k: b.get(k) for k in ("label", "scopeRep", "priceLists", "kind")}
             return dict(ok=True)
-        enabling_sales = action == "auth_enable" and self.users.get(b.get("uid"), {}).get("role") == "sales"
-        if (enabling_sales or (action in ("auth_approve", "auth_preapprove", "auth_update") and b.get("role") == "sales")) and self.block_sales and not b.get("ack"):
-            return dict(ok=False, code="BAD_REQUEST", error="Agent buyer companies are not complete.", warning=self.warning)
         if action in ("auth_approve", "auth_update"):
             u = self.users[b["uid"]]
             u.update(role=b["role"], reps=b.get("reps", []), agentId=b.get("agentId", ""))
@@ -575,12 +568,13 @@ def agent_identities_and_log(browser, base):
     assert not any(c["action"] == "auth_agentSet" for c in env.fake.calls)
     inputs = card.locator("input")
     inputs.nth(1).fill("Demo Agent (Korea)"); inputs.nth(2).fill("Demo Agent")
-    card.locator("textarea").first.fill("Demo Agent Co., Ltd.")
+    assert "Buyer companies" not in env.page.inner_text("#view") and "Old Stored Co" not in env.page.inner_text("#view"), "v1.2: old stored buyer companies are ignored"
+    card.locator("textarea").first.fill("SEN/Q/26-0001")
     card.locator("button", has_text="Create").click()
     env.page.wait_for_selector(".card h3:has-text('Demo Agent (Korea)')")
     s = [c for c in env.fake.calls if c["action"] == "auth_agentSet"][-1]["body"]
     assert s == {"action": "auth_agentSet", "agentId": "demo-agent", "label": "Demo Agent (Korea)", "scopeRep": "Demo Agent",
-                 "buyerCompanies": ["Demo Agent Co., Ltd."], "priceLists": [], "kind": "commission"}, s
+                 "priceLists": ["SEN/Q/26-0001"], "kind": "commission"}, s
     sung = env.page.locator(".card", has_text="Demo Agent (Korea)")
     sung.locator(".preview strong").wait_for()                       # fresh preview shown right after saving
     acts = [c["action"] for c in env.fake.calls]
@@ -744,77 +738,28 @@ def local_clock_does_not_end_session(browser, base):
     env.close()
 
 @test
-def warning_banner_masked_rows_and_ack(browser, base):
+def no_buyer_company_warning(browser, base):
+    """v1.2: Sales sees every contract, so nothing about buyer companies / rows without amount is shown, even if an older backend still sends it."""
     env = admin_env(browser, base)
     env.page.on("dialog", lambda d: d.accept())
-    env.fake.warning = dict(message="Some agent customers are not listed as buyer companies.", noBuyers=True,
-                            unlisted=[dict(company="PT Manila Labels", defaultRep="Manoel"), dict(company=XSS, defaultRep="Manoel")], unlistedCount=7)
+    env.fake.force["auth_users"] = [dict(env.fake.reply("GET", "auth_users", {"ses": env.fake.new_sid("u1")}, {}), warning=dict(message="old warning", noBuyers=True, unlisted=[], unlistedCount=0))]
     env.page.click("#btn-reload")
-    env.page.wait_for_selector("#warn .warn")
-    w = env.page.inner_text("#warn")
-    assert "Some agent customers are not listed" in w and "No agent identity has any buyer companies" in w
-    assert "PT Manila Labels — rep: Manoel" in w and XSS + " — rep: Manoel" in w and "…and 5 more" in w, w
-    assert env.page.evaluate("window.__xss") is None
-    shot(env, "users_warning_desktop.png")
-    # masked rows in the agent identity preview
-    env.page.locator("#warn button", has_text="Go to Agent identities").click()
-    env.page.locator(".card", has_text="Manoel (Philippines)").locator("button", has_text="Preview").click()
-    env.page.wait_for_selector(".card .preview li.masked")
-    assert env.page.locator(".card .preview li.masked").all_inner_texts() == ["SC-26-0001 · PT Manila Labels · Closed (Won)", "SC-26-0002 · " + XSS + " · Quotation"]
-    assert "Check the company spelling" in env.page.inner_text(".card .preview")
-    shot(env, "users_masked_rows_desktop.png")
-    # approve as Sales refused with a warning -> confirmed resend with ack:true
-    env.fake.block_sales = True
-    env.page.click("[data-view=pending]")
+    env.page.wait_for_timeout(500)
+    assert "old warning" not in env.page.inner_text("body") and env.page.locator(".warn").count() == 0
     row = env.page.locator(".user[data-uid=u2]")
     row.locator("button", has_text="Approve").click()
+    assert "every customer, contract and agent price list" in row.locator(".editor option").first.inner_text()
     row.locator(".checks label", has_text="Wilson").locator("input").check()
     row.locator(".editor button", has_text="Approve").click()
-    row.locator(".editor .warn").wait_for()
-    assert "PT Manila Labels — rep: Manoel" in row.locator(".editor .warn").inner_text()
-    shot(env, "users_ack_desktop.png")
-    row.locator(".editor button", has_text="I checked, approve anyway").click()
     expect(env.page.locator("#c-pending")).to_have_text("1")
-    apps = [c["body"] for c in env.fake.calls if c["action"] == "auth_approve"]
-    assert "ack" not in apps[0] and apps[-1] == {"action": "auth_approve", "uid": "u2", "role": "sales", "reps": ["Wilson"], "agentId": "", "ack": True}, apps
-    # pre-add as Sales: same flow
-    env.page.click("#btn-add")
-    box = env.page.locator("#add-box")
-    box.locator("input[type=email]").fill("ms.lee@example.com")
-    box.locator(".checks label", has_text="Kelvin").locator("input").check()
-    box.locator("button", has_text="Add").first.click()
-    box.locator(".warn").wait_for()
-    box.locator("button", has_text="I checked, add anyway").click()
-    env.page.wait_for_selector(".user[data-uid=u7]")
-    pres = [c["body"] for c in env.fake.calls if c["action"] == "auth_preapprove"]
-    assert len(pres) == 2 and "ack" not in pres[0] and pres[1].get("ack") is True, pres
-    env.close()
-
-@test
-def ack_on_change_role_and_turn_on(browser, base):
-    env = admin_env(browser, base)
-    env.page.on("dialog", lambda d: d.accept())
-    env.fake.warning = dict(message="Buyer companies are not complete.", unlisted=[dict(company="PT Manila Labels", defaultRep="Manoel")], unlistedCount=1)
-    env.fake.block_sales = True
-    env.page.click("[data-view=active]")
-    u4 = env.page.locator(".user[data-uid=u4]")
-    u4.locator("button", has_text="Change role").click()
-    u4.locator(".editor button", has_text="Save role").click()
-    u4.locator(".editor .warn").wait_for()
-    u4.locator(".editor button", has_text="I checked, save anyway").click()
-    env.page.wait_for_selector("#toast:has-text('Role updated.')")
-    ups = [c["body"] for c in env.fake.calls if c["action"] == "auth_update"]
-    assert len(ups) == 2 and "ack" not in ups[0] and ups[1].get("ack") is True, ups
     env.page.click("[data-view=disabled]")
-    u5 = env.page.locator(".user[data-uid=u5]")
-    u5.locator("button", has_text="Turn on again").click()
-    u5.locator(".warn").wait_for()
-    assert "PT Manila Labels — rep: Manoel" in u5.locator(".warn").inner_text()
-    shot(env, "users_ack_turn_on_desktop.png")
-    u5.locator("button", has_text="I checked, turn on anyway").click()
+    env.page.locator(".user[data-uid=u5]").locator("button", has_text="Turn on again").click()
     env.page.wait_for_selector("#toast:has-text('Access turned on.')")
-    ens = [c["body"] for c in env.fake.calls if c["action"] == "auth_enable"]
-    assert ens == [{"action": "auth_enable", "uid": "u5"}, {"action": "auth_enable", "uid": "u5", "ack": True}], ens
+    assert not any("ack" in c["body"] for c in env.fake.calls if c.get("body")), "no ack is ever sent"
+    env.page.click("[data-view=agents]")
+    env.page.locator(".card", has_text="Manoel (Philippines)").locator("button", has_text="Preview").click()
+    env.page.wait_for_selector(".card .preview strong")
+    assert "hidden from Sales" not in env.page.inner_text("#view") and "no amount" not in env.page.inner_text("#view")
     env.close()
 
 

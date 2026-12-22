@@ -44,6 +44,8 @@ def d(n):
 
 
 AGENT_CO = "Manila Print Co"
+APL = {"title": "AGENT PRICE", "intro": "", "models": [{"name": "Sen FX-TEST", "sub": "", "photo": "", "keyNums": [], "specs": [["Speed", "80 m/min"]], "std": ["Chiller"], "note": "",
+       "cols": ["Colours", "Price (USD)"], "rows": [["4", "65,432"]]}], "optional": [["UV dryer", "3,210"]], "avr": [], "avrNote": "", "terms": ["EXW Johor"], "signName": "Max", "signTitle": "", "signTel": ""}
 CONTRACTS = [
     dict(contractNo="SEN/SC/NR/26-9001", date=d(5), company="Acme Labels Sdn Bhd", machineTitle="New Sen FX-330 Flexo Printing Machine", currency="MYR", amount="185000", status="Quotation Sent", salesRep="Kelvin", signedDate=""),
     dict(contractNo="SEN/SC/NR/26-9002", date=d(40), company="Acme Labels Sdn Bhd", machineTitle="Refurbished Die Cutter", currency="MYR", amount="60000", status="Negotiating", salesRep="Kelvin", signedDate=""),
@@ -96,7 +98,7 @@ class Fake:
             st = json.loads(json.dumps(template_state))
             st.update(contractNo=c["contractNo"], company=c["company"], date=c["date"], status=c["status"], currency=c["currency"], recordId=rid, salesRep=c["salesRep"])
             if c["status"] == "Price List":
-                st["apl"] = {"models": []}
+                st.update(docType="Agent Price List", company="Agent Price List PH", apl=APL)
             self.states[c["contractNo"]] = st
 
     # who is calling
@@ -162,11 +164,6 @@ class Fake:
         if agent:   # Manoel's scope (same for old key and session)
             reps_co = {c["company"] for c in CUSTOMERS if c["defaultRep"] == "Manoel"}
             contracts = [c for c in contracts if c["company"] in reps_co]
-        if sales:
-            contracts = [c for c in contracts if c["status"] != "Price List"]
-            for c in contracts:
-                if c["company"] == AGENT_CO:
-                    c["amount"] = ""
         visible = {c["contractNo"] for c in contracts}
         if action == "crm_ping":
             return dict(ok=True, version="11.18-fake", schemas=[])
@@ -186,8 +183,6 @@ class Fake:
             fs = [f for f in FOLLOWUPS if (not q.get("customer") or f["customer"] == q["customer"])]
             if agent:
                 fs = [f for f in fs if f["contractNo"] in visible]
-            if sales:
-                fs = [dict(f, description=re.sub(r"(MYR|USD)\s*[\d,]+", "", f["description"])) for f in fs]
             return dict(ok=True, followups=fs)
         if action == "crm_getTasks":
             return dict(ok=True, tasks=TASKS)
@@ -216,7 +211,7 @@ class Fake:
         if action == "load":
             no = q.get("contractNo")
             st = self.states.get(no)
-            if not st or no not in visible or (sales and (st.get("apl") or st.get("company") == AGENT_CO)):
+            if not st or no not in visible:
                 return dict(ok=False, code="NOT_FOUND", error="Contract not found") if sales else dict(ok=False, error="Contract not found")
             st = json.loads(json.dumps(st))
             if sales:   # B2: cost / margin / profit / commission keys are DELETED (not zeroed)
@@ -632,13 +627,80 @@ def main():
                   late == want and late["admin"] and not late["ro"] and not any(":off" in x or ":hidden" in x for x in late["status"] + late["doctype"]), "%s vs %s" % (late, want))
             check("%s admin, profile arrives late: no page errors" % tag, not env.errors, "; ".join(env.errors[:3]))
             env.close()
-            # ---- Sales: agent price list / agent company contracts -> not found, no crash
-            f = Fake(template); env = Env(br, f, "sales")
-            env.page.goto(base_new + page + ("?classic=1" if page == "index.html" else ""))
-            env.page.wait_for_timeout(1500)
-            env.page.evaluate("no => { try { closeLibrary(); } catch (e) {} loadFromLibrary(no); }", "SEN/Q/NR/26-0100")
-            env.page.wait_for_timeout(2500)
-            check("%s sales: price list -> 'Could not load', no page errors" % tag, not env.errors and any("Could not load" in m for m in env.dialogs), str(env.dialogs[:2]))
+            # ---- Sales (v13.44): an agent price list opens from the Library, is shown and printed, and cannot be changed or saved
+            url = base_new + page + ("?classic=1" if page == "index.html" else "")
+            view = """() => { const vis = e => !!(e && e.offsetParent); const q = s => document.querySelector(s); return {
+              paper: document.getElementById('contract-paper').innerText, note: vis(document.getElementById('apl-ro-note')),
+              inert: ['#tab-basic', '#tab-machine', '#tab-price', '#tab-extras', '#gx-doc', '#gx-s4 .gx-body'].map(s => q(s)).filter(Boolean).map(e => e.inert),
+              save: [...document.querySelectorAll('[onclick="saveToSheets()"], .gx-export .ink')].map(b => b.disabled),
+              doctype: document.getElementById('f-doctype').value, draft: Object.keys(localStorage).filter(k => k.indexOf('sen_autosave_draft') === 0), dirty: autosaveDirty }; }"""
+            f = Fake(template); env = Env(br, f, "sales"); pg = env.page
+            pg.goto(url); pg.wait_for_timeout(1500)
+            pg.evaluate("openLibrary()"); pg.wait_for_timeout(900)
+            pg.locator(".lib-item", has_text="SEN/Q/NR/26-0100").click(); pg.wait_for_timeout(2500)
+            v = pg.evaluate(view)
+            check("%s sales: price list opens from the Library with its prices" % tag, "Sen FX-TEST" in v["paper"] and "65,432" in v["paper"] and "3,210" in v["paper"] and v["doctype"] == "Agent Price List" and not env.errors, str(env.errors[:2]) + v["paper"][:200])
+            check("%s sales: price list is view-only (form locked, Save off, note shown)" % tag, v["note"] and all(v["inert"]) and len(v["inert"]) >= 4 and all(v["save"]) and len(v["save"]) >= 1, str(v)[-300:])
+            pg.screenshot(path=str(SHOTS / ("%s_sales_price_list.png" % tag)))
+            n0, d0 = len(f.calls), len(env.dialogs)
+            pg.evaluate("window.__printed = 0; window.print = () => { window.__printed++; }; 0")
+            pg.evaluate("saveToSheets()"); pg.wait_for_timeout(300)
+            check("%s sales: Save called anyway -> short message, nothing sent" % tag, any("view and print only" in m for m in env.dialogs[d0:]) and len(f.calls) == n0, str(env.dialogs[d0:]))
+            d0 = len(env.dialogs); pg.evaluate("duplicateAsNew()")
+            check("%s sales: Duplicate cannot make a new price list" % tag, any("view and print only" in m for m in env.dialogs[d0:]) and pg.evaluate("state.contractNo") == "SEN/Q/NR/26-0100")
+            pg.evaluate("doPrint()"); pg.wait_for_timeout(600)
+            for _ in range(4):   # file-name / pre-export dialogs of the page
+                if pg.evaluate("window.__printed"):
+                    break
+                pg.evaluate("(() => { const b = [...document.querySelectorAll('button')].filter(x => x.offsetParent && /^\\W*(continue|print|print anyway|export anyway|continue anyway)/i.test(x.textContent.trim()) && !/doPrint/.test(x.getAttribute('onclick') || '') && !x.closest('.gx-export')); if (b.length) b[b.length - 1].click(); })()")
+                pg.wait_for_timeout(700)
+            check("%s sales: price list prints, print sends no save" % tag, pg.evaluate("window.__printed") == 1 and not any(c["action"] in ("save", "saveState") for c in f.calls), str([c["action"] for c in f.calls[n0:]]))
+            pg.wait_for_timeout(5500); v = pg.evaluate(view)
+            check("%s sales: viewing a price list writes no draft" % tag, v["draft"] == [] and not v["dirty"], str(v["draft"]))
+            pg.evaluate("newContract()"); pg.wait_for_timeout(800); v = pg.evaluate(view)
+            check("%s sales: New Contract afterwards is a normal, unlocked contract" % tag, v["doctype"] == "Sales Contract" and not any(v["inert"]) and not any(v["save"]) and not v["note"], str(v)[-300:])
+            check("%s sales: price list -> no page errors / CSP" % tag, not env.errors and not env.csp(), "; ".join(env.errors[:3]))
+            env.close()
+            for ident in ["admin", "legacy-admin"]:
+                f = Fake(template); env = Env(br, f, ident); pg = env.page
+                pg.goto(url); pg.wait_for_timeout(1500)
+                pg.evaluate("no => loadFromLibrary(no)", "SEN/Q/NR/26-0100"); pg.wait_for_timeout(2000); v = pg.evaluate(view)
+                check("%s %s: price list stays editable" % (tag, ident), "65,432" in v["paper"] and not any(v["inert"]) and not any(v["save"]) and not v["note"], str(v)[-300:])
+                env.close()
+            f = Fake(template); f.hold_me = True; env = Env(br, f, "admin", profile=False); pg = env.page
+            pg.goto(url); pg.wait_for_timeout(1500)
+            pg.evaluate("no => loadFromLibrary(no)", "SEN/Q/NR/26-0100"); pg.wait_for_timeout(2000); v1 = pg.evaluate(view)
+            f.release(); pg.wait_for_timeout(1000); v2 = pg.evaluate(view)
+            check("%s admin, profile arrives late: price list locked, then unlocked" % tag, all(v1["inert"]) and not any(v2["inert"]) and not any(v2["save"]), "%s / %s" % (v1["inert"], v2["inert"]))
+            env.close()
+            # ---- the auto-saved draft belongs to the account that wrote it (one browser, several accounts)
+            DRAFTS = "() => Object.keys(localStorage).filter(k => k.indexOf('sen_autosave_draft') === 0).sort().map(k => k + '=' + (JSON.parse(localStorage.getItem(k)).state.company || ''))"
+            signin = """a => { ['sessionStorage', 'localStorage'].forEach(s => ['sen_sid', 'sen_sid_exp', 'sen_user', 'sen_api_token'].forEach(k => window[s].removeItem(k)));
+              const st = window[a.role === 'admin' ? 'sessionStorage' : 'localStorage']; st.setItem('sen_sid', a.sid); st.setItem('sen_sid_exp', String(Date.now() + 3600e3)); st.setItem('sen_user', JSON.stringify(a.user)); }"""
+            def as_user(env, ident):
+                env.page.evaluate("typeof autosaveDirty !== 'undefined' && (autosaveDirty = false)"); env.page.evaluate(signin, dict(role=ident, sid={"admin": "SID-ADMIN", "sales": "SID-SALES"}[ident], user=USERS[ident]))
+                n = len(env.dialogs); env.page.goto(url); env.page.wait_for_timeout(2200)
+                return [m for m in env.dialogs[n:] if "auto-saved draft" in m], env.page.evaluate("state.company || ''")
+            def type_company(env, name):
+                env.page.evaluate("c => { document.getElementById('f-company').value = c; updatePreview(); performAutosave(); }", name); env.page.wait_for_timeout(300)
+            f = Fake(template); env = Env(br, f, "none", extra_ls={"sen_autosave_draft": json.dumps(dict(ts="2026-12-20T00:00:00Z", contractNo="OLD", state=dict(template, company="Unlabelled Co")))}); pg = env.page
+            pg.goto(url); pg.wait_for_timeout(1200)   # signed out: goes to login.html, where the session is put in place
+            asked, co = as_user(env, "admin")
+            check("%s draft: an old draft with no owner is not offered to a signed-in account, and stays" % tag, not asked and "sen_autosave_draft=Unlabelled Co" in pg.evaluate(DRAFTS), str(pg.evaluate(DRAFTS)))
+            type_company(env, "Max Secret Co")
+            asked, co = as_user(env, "sales")
+            check("%s draft: another account on the same browser is not offered it" % tag, not asked and co != "Max Secret Co" and any("Max Secret Co" in x for x in pg.evaluate(DRAFTS)), "%s %s" % (asked, co))
+            type_company(env, "Sales Own Co")
+            check("%s draft: the second account's draft does not overwrite the first" % tag, [x.split("=")[1] for x in pg.evaluate(DRAFTS)].count("Max Secret Co") == 1 and any("Sales Own Co" in x for x in pg.evaluate(DRAFTS)), str(pg.evaluate(DRAFTS)))
+            asked, co = as_user(env, "admin")
+            check("%s draft: the first account is offered its own draft again" % tag, len(asked) == 1 and co == "Max Secret Co", "%s %s" % (asked, co))
+            asked, co = as_user(env, "sales")
+            check("%s draft: the second account is offered its own draft" % tag, len(asked) == 1 and co == "Sales Own Co", "%s %s" % (asked, co))
+            env.close()
+            f = Fake(template); env = Env(br, f, "legacy-admin", extra_ls={"sen_autosave_draft": json.dumps(dict(ts="2026-12-20T00:00:00Z", contractNo="OLD", state=dict(template, company="Unlabelled Co")))}); pg = env.page
+            pg.goto(url); pg.wait_for_timeout(2200)
+            type_company(env, "Key Device Co")
+            check("%s draft: a page without an account works as before (same key)" % tag, any("auto-saved draft" in m for m in env.dialogs) and pg.evaluate(DRAFTS) == ["sen_autosave_draft=Key Device Co"], str(pg.evaluate(DRAFTS)))
             env.close()
             # ---- every reply FORBIDDEN
             f = Fake(template); f.forbid_all = True; env = Env(br, f, "sales")

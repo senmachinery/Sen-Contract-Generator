@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<!-- v1.2 (2026-12-22): Sales sees every contract and agent price list, so the buyer-company warning, the list of rows without amount and the Buyer companies box are gone. -->
 <!-- Sen Users v1.0 (2026-12-21): the CRM's Users tab for the admin (plan 12, sections 2 and 5.4). Approve / reject sign-up requests, choose the role (Sales with rep names, or Agent with an agent identity and its visible price lists), change role, turn off / on, sign out devices, add a person in advance, agent identities with preview, activity log. Everything on screen is set with textContent. Run tests/csp_hash.py after editing an inline block. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-//GwBe2IXG+u3KQsj8gUvh0YeqOBGnZF0aovNCdWtAo='; style-src 'sha256-ECw9yYa7/2zq1Y7iDm9k0LT2PN0CZ+mMscWujd4oS7U=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-651EbVayOkfzAOnDKtFlN38aKpu17gZ+qI6UsLzqDqs='; style-src 'sha256-dNzqDhO24HdEjpYwJW8JBfYJFIsRfWoLeHX8FC8yMTk=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -66,7 +67,6 @@ main{max-width:1180px;margin:0 auto;padding:22px 22px 60px}
 .pill.agent{background:var(--ok2);color:var(--ok)}
 .pill.pending{background:var(--warn2);color:var(--warn)}
 .pill.disabled{background:var(--soft);color:var(--mut)}
-.rowack{grid-column:1/-1}
 .pill.same-email{background:var(--bad2);color:var(--bad)}
 .actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .sessions{margin-top:6px}
@@ -90,10 +90,6 @@ main{max-width:1180px;margin:0 auto;padding:22px 22px 60px}
 .msg{font-size:13px;margin-top:6px}
 .note{border:1px solid var(--line2);border-radius:12px;background:#fff;padding:11px 14px;margin-top:8px;font-size:13px}
 .note ul{margin:6px 0 0 18px}
-.warn{border:1px solid var(--line2);background:linear-gradient(var(--red),var(--red)) 0 50%/3px calc(100% - 28px) no-repeat,#fff;border-radius:14px;padding:14px 16px;margin:0 0 14px;font-size:13.5px}
-.warn strong{display:block;font-size:15px;font-weight:600;color:var(--bad);margin-bottom:4px}
-.warn ul{margin:6px 0 8px 18px;max-height:220px;overflow:auto}
-.warn .btn{margin-top:8px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #eeeeeb;vertical-align:top;word-break:break-word}
 th{font-size:12px;font-weight:500;color:var(--mut);border-bottom-color:var(--line2)}
@@ -112,7 +108,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
 </head>
 <body>
 <div class="topbar">
-  <h1><span class="cx-logo" aria-hidden="true">S</span><span><span class="brand-sen">Sen</span>&nbsp;Labels CRM</span><span class="version">Users v1.1</span></h1>
+  <h1><span class="cx-logo" aria-hidden="true">S</span><span><span class="brand-sen">Sen</span>&nbsp;Labels CRM</span><span class="version">Users v1.2</span></h1>
   <div class="topbar-right">
     <span id="who" class="who-chip" title="Signed in"></span>
     <a href="generator.html" class="topbar-btn primary" id="nav-generator" hidden>Open Generator</a>
@@ -127,7 +123,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
     <div class="row"><button id="btn-add" class="btn primary" type="button">+ Add a person</button><button id="btn-reload" class="btn" type="button">Refresh</button></div>
   </div>
   <div id="add-box"></div>
-  <div id="warn"></div>
   <div class="subtabs" role="tablist">
     <button class="tab active" data-view="pending" type="button">Waiting for approval<span class="count" id="c-pending">0</span></button>
     <button class="tab" data-view="active" type="button">Active<span class="count" id="c-active">0</span></button>
@@ -154,7 +149,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
     { page: 'users', href: 'users.html', label: 'Users' },
     { page: 'quickInquiry', href: 'quick-inquiry.html', label: 'Quick inquiry' }
   ];
-  var S = { users: [], reps: [], agents: {}, view: 'pending', log: [], logLoaded: false, previewAfter: '', warning: null };
+  var S = { users: [], reps: [], agents: {}, view: 'pending', log: [], logLoaded: false, previewAfter: '' };
 
   /* ---------- DOM helpers: text only, never HTML ---------- */
   function el(tag, cls, text) {
@@ -210,14 +205,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
       call('GET', 'auth_agents', {})
     ]).then(function (res) {
       S.users = Array.isArray(res[0].users) ? res[0].users : [];
-      S.warning = isWarning(res[0].warning) ? res[0].warning : null;
       S.reps = (Array.isArray(res[1].reps) ? res[1].reps : []).filter(function (r) { return r && r.name && r.isActive !== false; });
       S.agents = (res[2].agents && typeof res[2].agents === 'object') ? res[2].agents : {};
       render();
     });
   }
   function reloadUsers() {
-    return call('GET', 'auth_users', {}).then(function (r) { S.users = Array.isArray(r.users) ? r.users : []; S.warning = isWarning(r.warning) ? r.warning : null; render(); });
+    return call('GET', 'auth_users', {}).then(function (r) { S.users = Array.isArray(r.users) ? r.users : []; render(); });
   }
 
   /* ---------- role editor (approve / pre-add / change role) ---------- */
@@ -226,7 +220,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
     initial = initial || {};
     var wrap = el('div');
     var fRole = el('div', 'field'); var lRole = el('label', null, 'Role'); var sel = el('select');
-    [['sales', 'Sales — sees all customers and floor prices; no agent deals, invoices, cost'], ['agent', 'Agent — sees only what the agent identity allows']].forEach(function (o) {
+    [['sales', 'Sales — sees every customer, contract and agent price list, and floor prices; no cost, profit or invoices'], ['agent', 'Agent — sees only what the agent identity allows']].forEach(function (o) {
       var op = el('option', null, o[1]); op.value = o[0]; sel.appendChild(op);
     });
     sel.value = initial.role === 'agent' ? 'agent' : 'sales';
@@ -279,7 +273,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
           prev.appendChild(ul);
         }
         prev.appendChild(el('div', 'msg', 'Price lists (read-only here): ' + (pls.length ? pls.join(', ') : 'none')));
-        appendMasked(prev, r);
       }, function (e) { if (seq === previewSeq) { clear(prev); prev.appendChild(el('span', 'msg bad', e.message)); } });
     }
     aSel.addEventListener('change', loadPreview);
@@ -303,51 +296,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
         return { role: 'agent', reps: [], agentId: aSel.value, canRecordInvoices: false };
       }
     };
-  }
-
-  /* ---------- backend warnings (agent buyer companies not complete) ---------- */
-  function isWarning(w) { return !!w && typeof w === 'object' && (typeof w.message === 'string' || Array.isArray(w.unlisted)); }
-  function warningNode(w, withLink) {
-    var box = el('div', 'warn');
-    box.setAttribute('role', 'alert');
-    box.appendChild(el('strong', null, 'Check before approving Sales'));
-    if (w.message) box.appendChild(el('div', null, String(w.message)));
-    if (w.noBuyers) box.appendChild(el('div', null, 'No agent identity has any buyer companies yet, so Sales could see amounts of deals sold to agents.'));
-    var list = Array.isArray(w.unlisted) ? w.unlisted : [];
-    if (list.length) {
-      box.appendChild(el('div', null, 'Companies of agent reps that are not in any agent identity\'s buyer companies:'));
-      var ul = el('ul');
-      list.slice(0, 100).forEach(function (x) { ul.appendChild(el('li', null, String((x && x.company) || '') + ' — rep: ' + String((x && x.defaultRep) || '—'))); });
-      var total = Number(w.unlistedCount) || list.length;
-      if (total > Math.min(list.length, 100)) ul.appendChild(el('li', null, '…and ' + (total - Math.min(list.length, 100)) + ' more'));
-      box.appendChild(ul);
-    }
-    box.appendChild(el('div', null, 'Add the missing buyer companies under "Agent identities".'));
-    if (withLink) box.appendChild(btn('Go to Agent identities', 'sm', function () { S.view = 'agents'; render(); }));
-    return box;
-  }
-  // A sales approval refused with a warning: show it and offer a confirmed resend with ack:true.
-  function ackPrompt(box, e, label, resend) {
-    clear(box);
-    var j = e && e.json;
-    if (!j || j.code !== 'BAD_REQUEST' || !isWarning(j.warning)) return;
-    box.appendChild(warningNode(j.warning, false));
-    var b = btn(label, 'danger', null);
-    b.addEventListener('click', function () {
-      if (!confirm('Sales may see amounts of deals sold to agents until the buyer companies are complete. ' + label + '?')) return;
-      resend(b);
-    });
-    box.appendChild(b);
-  }
-  // Contract rows whose amount Sales will not see, so Max can check the company spelling.
-  function appendMasked(prev, r) {
-    var rows = Array.isArray(r && r.maskedRows) ? r.maskedRows : [];
-    if (!rows.length) { prev.appendChild(el('div', 'msg', 'No contract rows will be hidden from Sales for this identity.')); return; }
-    prev.appendChild(el('div', 'msg', 'Sales will see no amount on these ' + rows.length + ' contract row(s). Check the company spelling:'));
-    var ul = el('ul');
-    rows.slice(0, 100).forEach(function (x) { ul.appendChild(el('li', 'masked', String((x && x.contractNo) || '') + ' · ' + String((x && x.company) || '') + ' · ' + String((x && x.status) || ''))); });
-    if (rows.length > 100) ul.appendChild(el('li', null, '…and ' + (rows.length - 100) + ' more'));
-    prev.appendChild(ul);
   }
 
   /* ---------- user list ---------- */
@@ -395,7 +343,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
 
     var act = el('div', 'actions');
     var slot = el('div'); slot.hidden = true; slot.className = 'editor';
-    var rowAck = el('div', 'rowack'); rowAck.hidden = true;   // warning + confirmed resend for "Turn on again"
     function openEditor(kind) {
       clear(slot); slot.hidden = false;
       var title = kind === 'approve' ? 'Approve ' + (u.name || u.email) : 'Change role of ' + (u.name || u.email);
@@ -406,21 +353,18 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
       var m = el('div', 'msg');
       var ok = btn(kind === 'approve' ? 'Approve' : 'Save role', 'primary', null);
       var cancel = btn('Cancel', '', function () { clear(slot); slot.hidden = true; });
-      var ackBox = el('div');
-      function send(v, ack, button) {
+      function send(v) {
         var body = { uid: u.uid, role: v.role, reps: v.reps, agentId: v.agentId };
         if (v.canRecordInvoices !== (u.canRecordInvoices === true)) body.canRecordInvoices = v.canRecordInvoices;   // only when it changes
-        if (ack) body.ack = true;
-        guarded(button, function () { return call('POST', kind === 'approve' ? 'auth_approve' : 'auth_update', body); })
-          .then(function () { toast(kind === 'approve' ? 'Approved ' + (u.name || u.email) + '.' : 'Role updated.'); return reloadUsers(); },
-                function (e) { ackPrompt(ackBox, e, kind === 'approve' ? 'I checked, approve anyway' : 'I checked, save anyway', function (b) { send(v, true, b); }); });
+        guarded(ok, function () { return call('POST', kind === 'approve' ? 'auth_approve' : 'auth_update', body); })
+          .then(function () { toast(kind === 'approve' ? 'Approved ' + (u.name || u.email) + '.' : 'Role updated.'); return reloadUsers(); }, function () {});
       }
       ok.addEventListener('click', function () {
         var v; try { v = ed.value(); } catch (e) { m.className = 'msg bad'; m.textContent = e.message; return; }
-        m.textContent = ''; clear(ackBox);
-        send(v, false, ok);
+        m.textContent = '';
+        send(v);
       });
-      add(slot, m, ackBox, add(el('div', 'row'), ok, cancel));
+      add(slot, m, add(el('div', 'row'), ok, cancel));
     }
 
     if (u.status === 'pending') {
@@ -452,19 +396,14 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
       }
     } else if (u.status === 'disabled') {
       var on = btn('Turn on again', '', null);
-      var enable = function (ack, button) {
-        var body = { uid: u.uid }; if (ack) body.ack = true;
-        guarded(button, function () { return call('POST', 'auth_enable', body); }).then(function () { toast('Access turned on.'); return reloadUsers(); },
-          function (e) { ackPrompt(rowAck, e, 'I checked, turn on anyway', function (b) { enable(true, b); }); rowAck.hidden = !rowAck.firstChild; });
-      };
       on.addEventListener('click', function () {
         if (!confirm('Turn access back on for ' + (u.name || u.email) + '?')) return;
-        clear(rowAck); rowAck.hidden = true; enable(false, on);
+        guarded(on, function () { return call('POST', 'auth_enable', { uid: u.uid }); }).then(function () { toast('Access turned on.'); return reloadUsers(); }, function () {});
       });
       act.appendChild(on);
     }
     if (u.status === 'active') c3.appendChild(sessionList(u));
-    add(row, c1, c2, c3, act, slot, rowAck);
+    add(row, c1, c2, c3, act, slot);
     return row;
   }
 
@@ -499,19 +438,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
       var email = ie.value.trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { m.className = 'msg bad'; m.textContent = 'Enter a valid email.'; return; }
       var v; try { v = ed.value(); } catch (e) { m.className = 'msg bad'; m.textContent = e.message; return; }
-      m.textContent = ''; clear(ackBox);
+      m.textContent = '';
       var body = { email: email, name: iname.value.trim(), role: v.role, reps: v.reps, agentId: v.agentId };
       if (v.canRecordInvoices) body.canRecordInvoices = true;
-      function send(ack, button) {
-        var b = ack ? Object.assign({ ack: true }, body) : body;
-        guarded(button, function () { return call('POST', 'auth_preapprove', b); })
-          .then(function () { clear(box); toast('Added ' + email + '.'); S.view = 'active'; return reloadUsers(); },
-                function (e) { ackPrompt(ackBox, e, 'I checked, add anyway', function (bt) { send(true, bt); }); });
-      }
-      send(false, ok);
+      guarded(ok, function () { return call('POST', 'auth_preapprove', body); })
+        .then(function () { clear(box); toast('Added ' + email + '.'); S.view = 'active'; return reloadUsers(); }, function () {});
     });
-    var ackBox = el('div');
-    add(card, g, ed.node, m, ackBox, add(el('div', 'row'), ok, cancel));
+    add(card, g, ed.node, m, add(el('div', 'row'), ok, cancel));
     box.appendChild(card);
     ie.focus();
   }
@@ -534,7 +467,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
     var iRep = field('Scope rep (customers whose rep is this name)', el('input')); iRep.type = 'text'; iRep.value = a.scopeRep || ''; iRep.maxLength = 60;
     var dl = el('datalist'); dl.id = 'reps-' + Math.random().toString(36).slice(2); S.reps.forEach(function (r) { var o = el('option'); o.value = r.name; dl.appendChild(o); }); iRep.setAttribute('list', dl.id); card.appendChild(dl);
     var iKind = field('Kind', el('input')); iKind.type = 'text'; iKind.value = a.kind || 'commission'; iKind.maxLength = 30;
-    var iBuy = field('Buyer companies (the agent\'s own companies, one per line)', el('textarea')); iBuy.value = (Array.isArray(a.buyerCompanies) ? a.buyerCompanies : []).join('\n');
     var iPl = field('Price lists it can see (contract numbers, one per line)', el('textarea')); iPl.value = (Array.isArray(a.priceLists) ? a.priceLists : []).join('\n');
     card.appendChild(g);
     var m = el('div', 'msg'); var prev = el('div', 'preview'); prev.hidden = true;
@@ -546,7 +478,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
       if (isNew && S.agents[agentId]) { m.className = 'msg bad'; m.textContent = 'This agent ID already exists.'; return; }
       if (!iRep.value.trim()) { m.className = 'msg bad'; m.textContent = 'Scope rep cannot be empty.'; return; }
       m.textContent = '';
-      var body = { agentId: agentId, label: iLabel.value.trim(), scopeRep: iRep.value.trim(), buyerCompanies: lines(iBuy.value), priceLists: lines(iPl.value), kind: iKind.value.trim() };
+      var body = { agentId: agentId, label: iLabel.value.trim(), scopeRep: iRep.value.trim(), priceLists: lines(iPl.value), kind: iKind.value.trim() };
       // After saving, read the identities back from the backend and show a fresh preview of the saved one.
       guarded(save, function () {
         return call('POST', 'auth_agentSet', body).then(function () { return call('GET', 'auth_agents', {}); });
@@ -566,7 +498,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
         prev.appendChild(el('strong', null, cust.length + ' customer(s), ' + (r.contractCount || 0) + ' contract(s), ' + pls.length + ' price list(s).'));
         if (cust.length) { var ul = el('ul'); cust.slice(0, 40).forEach(function (c) { ul.appendChild(el('li', null, c)); }); if (cust.length > 40) ul.appendChild(el('li', null, '…and ' + (cust.length - 40) + ' more')); prev.appendChild(ul); }
         if (pls.length) prev.appendChild(el('div', 'msg', 'Price lists: ' + pls.join(', ')));
-        appendMasked(prev, r);
       }, function (e) { clear(prev); prev.appendChild(el('span', 'msg bad', (e && e.message) || 'Preview failed.')); });
     });
     add(card, m, prev, add(el('div', 'row'), save, isNew ? null : pv));
@@ -617,8 +548,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
   /* ---------- page ---------- */
   function render() {
     counts();
-    var wb = clear($('warn'));
-    if (S.warning) wb.appendChild(warningNode(S.warning, true));
     Array.prototype.forEach.call(document.querySelectorAll('.subtabs .tab'), function (t) { t.classList.toggle('active', t.dataset.view === S.view); t.setAttribute('aria-selected', t.dataset.view === S.view ? 'true' : 'false'); });
     var view = clear($('view'));
     if (lastCustomersNote) view.appendChild(lastCustomersNote);

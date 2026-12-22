@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-P333nNDnM4yAj3NXF52W2LZqz+7ZE6RbvaWgp7iIKXg='; style-src 'sha256-Pzd78IyEnRnBGkW0M3AQu19pbr0HTmiGsuHhA7KcQBc=' https://fonts.googleapis.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-btNwU1OKWK8I3rEcJg1Mip2EqbDTkShK4kesc43yZ2s='; style-src 'sha256-Pzd78IyEnRnBGkW0M3AQu19pbr0HTmiGsuHhA7KcQBc=' https://fonts.googleapis.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
 <title>Sen Deals v1.4</title>
 <!-- Sen Deals v1.3.1 (2026-12-22, account login, plan 12 package F2): the phone page of the CRM's Deals tab. Signs in through auth.js
      (sid in the URL, from login.html); the old personal-link keys (sen_team_key / sen_team_url) and any #k=… in the address are removed.
@@ -13,7 +13,7 @@
      from the backend says "NOT saved" (that deal's mark is taken off; BUSY / "Max just updated" also refresh the lists once). No answer
      in 45 s, no connection or a reply that is not JSON says "not sure": the same choice can be saved again with the same requestId, and
      a success that arrives late is still applied. The kept list (sen_team_home) is in sessionStorage only, belongs to the signed-in user
-     and is removed by auth.js on sign out. An agent's own purchase has no amount ("—"). All text is set with textContent. -->
+     and is removed by auth.js on sign out. A deal without an amount shows "—". All text is set with textContent. -->
 <style>
   :root { --ink:#111214; --red:#ed262c; --bad:#cf1f25; --bad2:#fdecec; --green:#12753f; --green2:#e8f6ef; --bg:#f6f6f4; --soft:#f3f3f1; --line:#e4e4e0; --line2:#d3d3ce; --muted:#63656b; }
   * { box-sizing:border-box; }
@@ -218,7 +218,7 @@
   }
   function isRace(e) { return e.code === 'BUSY' || /Max just updated|Someone else is saving/i.test(e.message || ''); }
 
-  function fmtAmt(cur, amt) {   // v1.3: an agent's own purchase comes with amount '' → "—"
+  function fmtAmt(cur, amt) {   // no amount → "—"
     if (amt === '' || amt == null) return '—';
     var n = Number(amt), s = isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(amt);
     return (cur ? cur + ' ' : '') + s;
