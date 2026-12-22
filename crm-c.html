@@ -6,8 +6,9 @@
 <script src="auth.js"></script>
 <script src="auth-page.js" data-page="crm"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — CRM C v1.9</title>
-<!-- C v1.9: crm-c.html = crm.html v2.75 + C-calm neo-brutalist skin (built by Tools/crm-redesign/c/build_crm_c.py; visual only). -->
+<title>Sen Labels — CRM C v1.10</title>
+<!-- C v1.10: crm-c.html = crm.html v2.76 + C-calm neo-brutalist skin (built by Tools/crm-redesign/c/build_crm_c.py; visual only). -->
+<!-- v2.76: SIZE + DEALS (2026-12-22) — Deals is a red button in the main menu, also shown on an old-key device (it leads to sign-in); on desktop the page is 20% bigger and the menu wraps instead of being cut off. -->
 <!-- v2.75: ACCOUNT LOGIN (2026-12-22, plan 12 package F3) — (1) the page loads auth.js + auth-page.js: a signed-in account reaches the backend with its session (?sid=, fixed backend address in auth.js, never a token); a device with no session is sent to login.html, except that during the 24-30 Dec coexistence a device that still holds the old access key keeps working exactly as before (switch LEGACY_TOKEN_OK in auth-page.js). (2) Settings: the backend address box and the Access Token box are gone; the dialog shows the signed-in account with Sign out (or, on an old-key device, "Sign in with your account" / "Forget the old key"). (3) Top bar: Deals and Users links, shown only when the account's pages include them. (4) A Sales account (html.sen-ro) does not see the Invoices and Sales Reps tabs, the Won / Signed / Paid / Lost / Reopen / Close-status controls, the 12-machine Target mark / unmark buttons, the rep (agent) editors or the Add / Edit Rep buttons; the backend refuses those actions anyway and auth-page.js answers them FORBIDDEN without a request. Admin and Agent accounts see the page as before. (5) Content-Security-Policy (connect-src: script.google.com, script.googleusercontent.com, open.er-api.com for the daily exchange rate) and Subresource Integrity for the three.js modules of the 3D Factory tab (import map "integrity"). -->
 <!-- v2.75 note: crm-c.html is rebuilt from this file. -->
 <!-- v2.74: CHANGE (2026-12-20) — 12-machine Target counts UNITS with the boss's rule (same rule as the backend Sen Deals entry and the morning brief): only "New" (or "Latest Model") whole machines with an IF / FX / SMP / SPM / RIF / MAX model count — the 330 series, SMP-350, SPM-380 and MAX-450 now count; refurbished / used / demo / overhauled, parts, SRD-360, OS-380, SD-350 do not; a combined order counts its new machines ("2 Units New …", "… x2", one per "New …" item); For-items, under RM 50,000 (fixed rates) or an unknown currency never count. The one-click Close uses the same rule to decide "new machine". -->
@@ -828,10 +829,22 @@ body.cx #pw-overlay{background:var(--bg)}
 <!-- v2.52: client-side password gate removed — access is protected by the backend Access Token (token-gated), not a soft client-side password. Agents just enter their own token in Settings. -->
 <script>window.checkPW = function(){};</script>
 
+<style id="ui-size-css">
+/* v2.76: Deals is a big button in the main menu; desktop pages are 20% bigger (3D Factory keeps its own size). */
+.deals-tab{display:flex;align-items:center;gap:6px;align-self:center;background:#d42a2f;color:#fff;text-decoration:none;font-weight:800;font-size:15px;padding:8px 18px;border:2px solid #1a1a1a;border-radius:12px;box-shadow:3px 3px 0 #1a1a1a;white-space:nowrap}
+.deals-tab:hover{background:#b81f24}
+@media screen and (min-width:1200px){
+  body{zoom:1.2}
+  #tab-factory3d{zoom:.8333}
+  .tab-bar{flex-wrap:wrap;overflow-x:visible}
+  .customer-list{max-height:62vh}
+  .modal{max-height:75vh}
+}
+@media print{.deals-tab{display:none!important}}
+</style>
 <div class="topbar">
-  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">C v1.9 · base v2.75</span></h1>
+  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">C v1.10 · base v2.76</span></h1>
   <div class="topbar-right">
-    <a href="deals.html" class="topbar-btn" data-sen-nav="deals" style="display:none" title="Deals: mark your deals signed / lost">Deals</a>
     <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
     <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Account and connection">Connecting…</span>
     <a href="generator.html" class="topbar-btn primary"><svg class="ic"><use href="#i-doc"/></svg> Open Generator</a>
@@ -845,6 +858,7 @@ body.cx #pw-overlay{background:var(--bg)}
 
 <div class="tab-bar">
   <button class="tab active" data-tab="snapshot"><svg class="ic"><use href="#i-sun"/></svg> Today</button>
+  <a href="deals.html" class="deals-tab" data-sen-nav="deals" style="display:none" title="Deals: mark your deals Signed / Lost / Still talking">🤝 Deals</a>
   <button class="tab" data-tab="target"><span style="font-size:14px">🎯</span> Target <span class="count" id="target-count">—</span></button>
   <button class="tab" data-tab="crm"><svg class="ic"><use href="#i-users"/></svg> CRM <span class="count" id="crm-count">—</span></button>
   <button class="tab" data-tab="pipeline"><svg class="ic"><use href="#i-kanban"/></svg> Pipeline <span class="count" id="pipeline-count">—</span></button>

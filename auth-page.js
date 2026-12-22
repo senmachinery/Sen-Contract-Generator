@@ -138,7 +138,9 @@
     whenDom(function () {
       var els = global.document.querySelectorAll('[data-sen-nav]');
       for (var i = 0; i < els.length; i++) {
-        var on = mode === 'session' && pages.indexOf(els[i].getAttribute('data-sen-nav')) >= 0;
+        var nav = els[i].getAttribute('data-sen-nav');
+        // An old-key device also sees Deals: the link leads to sign-in.
+        var on = mode === 'session' ? pages.indexOf(nav) >= 0 : (mode === 'legacy' && nav === 'deals');
         els[i].style.display = on ? '' : 'none';
       }
     });
