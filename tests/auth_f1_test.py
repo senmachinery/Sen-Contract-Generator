@@ -134,7 +134,8 @@ class Fake:
                 return self.login_ok("u4")
             return dict(ok=False, code="AUTH_PENDING", pending=True, error="Waiting for approval.")
         # ---- everything below needs a session
-        sid = q.get("sid")
+        assert "sid" not in q, "sid is reserved by Google (HTTP 400)"
+        sid = q.get("ses")
         if "sid" in b:
             return dict(ok=False, code="BAD_REQUEST", error="sid belongs in the URL")
         uid = self.sessions.get(sid)
@@ -249,7 +250,7 @@ def check_wire(fake):
         if c["method"] == "POST":
             assert c["ctype"].startswith("text/plain"), c
         if c["action"] not in ("auth_nonce", "auth_login", "auth_emailStart", "auth_emailVerify"):
-            assert c["query"].get("sid"), c
+            assert c["query"].get("ses"), c
 
 
 TESTS = []

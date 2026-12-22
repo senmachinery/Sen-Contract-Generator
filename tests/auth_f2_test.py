@@ -132,7 +132,8 @@ class Fake:
             return dict(ok=False, code="CONFLICT", error="Do not send a token with a session.")
         if "sid" in b:
             return dict(ok=False, code="BAD_REQUEST", error="sid belongs in the URL")
-        me = self.users.get(q.get("sid"))
+        assert "sid" not in q, "sid is reserved by Google (HTTP 400)"
+        me = self.users.get(q.get("ses"))
         if not me:
             return dict(ok=False, code="AUTH_REQUIRED", error="Please sign in.")
         if action == "auth_me":
@@ -252,7 +253,7 @@ def check_wire(fake):
     for c in fake.calls:
         assert "token" not in c["query"] and "token" not in c["body"], c
         assert "sid" not in c["body"], c
-        assert c["query"].get("sid"), c
+        assert c["query"].get("ses"), c
         if c["method"] == "POST":
             assert c["ctype"].startswith("text/plain"), c
 

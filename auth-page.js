@@ -3,7 +3,7 @@
  *   <script src="auth.js"></script><script src="auth-page.js" data-page="crm"></script>
  * 1. Decides how this page reaches the backend:
  *      "session" - a signed-in account (sen_sid). Every fetch to the backend is sent through Auth.get / Auth.post:
- *                  the fixed backend URL, ?sid=..., never a token.
+ *                  the fixed backend URL, ?ses=..., never a token.
  *      "legacy"  - no session, but this device still holds the old access key (sen_api_token) and LEGACY_TOKEN_OK is true.
  *                  The page works exactly as before (the page itself adds the key).
  *      otherwise - the visitor is sent to login.html.
@@ -99,15 +99,15 @@
     var url = (typeof input === 'string') ? input : ((input && input.url) || '');
     var x = backendUrl(url);
     if (!x) return realFetch(input, init);
-    if (x.searchParams.has('sid')) {
-      // auth.js's own request (it always puts sid in the URL). A page-level wrapper may have added the old key: drop it.
+    if (x.searchParams.has('ses')) {
+      // auth.js's own request (it always puts ses in the URL). A page-level wrapper may have added the old key: drop it.
       x.searchParams.delete('token');
       return realFetch(x.toString(), dropBodyToken(init));
     }
-    // A page request: send it through auth.js (fixed backend URL, ?sid=..., error codes handled there).
+    // A page request: send it through auth.js (fixed backend URL, ?ses=..., error codes handled there).
     var method = String((init && init.method) || 'GET').toUpperCase();
     var data = {}, action;
-    x.searchParams.forEach(function (v, k) { if (k !== 'token' && k !== 'sid') data[k] = v; });
+    x.searchParams.forEach(function (v, k) { if (k !== 'token' && k !== 'sid' && k !== 'ses') data[k] = v; });
     if (method === 'GET') {
       action = data.action; delete data.action;
     } else {

@@ -6,7 +6,7 @@
  *   Auth.user(), Auth.pages(), Auth.logout(), Auth.message(json)
  * Rules (plan 12 sections 5.1, 5.8, 7):
  *   - the backend URL is fixed here; pages never offer a field to change it
- *   - the session id travels only as the URL parameter "sid"; a request never carries "token" as well
+ *   - the session id travels only as the URL parameter "ses" ("sid" is reserved by Google: HTTP 400); a request never carries "token" as well
  *   - sen_sid / sen_sid_exp / sen_user: admin -> sessionStorage only; sales / agent -> localStorage when
  *     "Remember me" was ticked, otherwise sessionStorage
  *   - a successful non-admin sign-in deletes the old sen_api_token key on this device
@@ -147,13 +147,13 @@
     var url, init = { method: method, cache: 'no-store', credentials: 'omit', redirect: 'follow' };
     if (method === 'GET') {
       var q = { action: action };
-      Object.keys(data).forEach(function (k) { if (k !== 'action' && k !== 'sid') q[k] = data[k]; });
-      if (sess) q.sid = sess.sid;
+      Object.keys(data).forEach(function (k) { if (k !== 'action' && k !== 'sid' && k !== 'ses') q[k] = data[k]; });
+      if (sess) q.ses = sess.sid;
       url = buildUrl(q);
     } else {
       var body = { action: action };
-      Object.keys(data).forEach(function (k) { if (k !== 'action' && k !== 'sid') body[k] = data[k]; });
-      url = buildUrl(sess ? { sid: sess.sid } : {});
+      Object.keys(data).forEach(function (k) { if (k !== 'action' && k !== 'sid' && k !== 'ses') body[k] = data[k]; });
+      url = buildUrl(sess ? { ses: sess.sid } : {});
       init.headers = { 'Content-Type': 'text/plain;charset=utf-8' };
       init.body = JSON.stringify(body);
     }

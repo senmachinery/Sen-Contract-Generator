@@ -102,7 +102,8 @@ class Fake:
     # who is calling
     def ident(self, q, b):
         tok = q.get("token") or b.get("token")
-        sid = q.get("sid")
+        assert "sid" not in q, "sid is reserved by Google (HTTP 400)"
+        sid = q.get("ses")
         if sid and tok:
             return "CONFLICT", None
         if sid:
