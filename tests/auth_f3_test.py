@@ -126,7 +126,7 @@ class Fake:
                 b = {}
         action = q.get("action") if request.method == "GET" else b.get("action")
         kind, role = self.ident(q, b)
-        self.calls.append(dict(method=request.method, action=action, kind=kind, role=role, token=("token" in q or "token" in b), sid=("sid" in q), sid_in_body=("sid" in b)))
+        self.calls.append(dict(method=request.method, action=action, kind=kind, role=role, token=("token" in q or "token" in b), sid=("ses" in q), sid_in_body=("sid" in b)))
         reply = self.reply(request.method, action, q, b, kind, role)
         send = lambda: route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps(reply))
         if action == "auth_me" and self.hold_me:
