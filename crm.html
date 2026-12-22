@@ -9,7 +9,8 @@
 <script src="auth.js"></script>
 <script src="auth-page.js" data-page="crm"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — CRM v2.76</title>
+<title>Sen Labels — CRM v2.77</title>
+<!-- v2.77: STYLE (2026-12-22) — clean light look; only the Deals button style changed in this file. -->
 <!-- v2.76: SIZE + DEALS (2026-12-22) — Deals is a red button in the main menu, also shown on an old-key device (it leads to sign-in); the page is 25-35% bigger on desktop and 15% on phones; the desktop menu wraps instead of being cut off. -->
 <!-- v2.75: ACCOUNT LOGIN (2026-12-22, plan 12 package F3) — (1) the page loads auth.js + auth-page.js: a signed-in account reaches the backend with its session (?sid=, fixed backend address in auth.js, never a token); a device with no session is sent to login.html, except that during the 24-30 Dec coexistence a device that still holds the old access key keeps working exactly as before (switch LEGACY_TOKEN_OK in auth-page.js). (2) Settings: the backend address box and the Access Token box are gone; the dialog shows the signed-in account with Sign out (or, on an old-key device, "Sign in with your account" / "Forget the old key"). (3) Top bar: Deals and Users links, shown only when the account's pages include them. (4) A Sales account (html.sen-ro) does not see the Invoices and Sales Reps tabs, the Won / Signed / Paid / Lost / Reopen / Close-status controls, the 12-machine Target mark / unmark buttons, the rep (agent) editors or the Add / Edit Rep buttons; the backend refuses those actions anyway and auth-page.js answers them FORBIDDEN without a request. Admin and Agent accounts see the page as before. (5) Content-Security-Policy (connect-src: script.google.com, script.googleusercontent.com, open.er-api.com for the daily exchange rate) and Subresource Integrity for the three.js modules of the 3D Factory tab (import map "integrity"). -->
 <!-- v2.75 note: crm-c.html is rebuilt from this file. -->
@@ -648,7 +649,7 @@ body{--z:1}
 @media print{.deals-tab{display:none!important}}
 </style>
 <div class="topbar">
-  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">v2.76</span></h1>
+  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">v2.77</span></h1>
   <div class="topbar-right">
     <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
     <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Account and connection">Connecting…</span>
