@@ -843,6 +843,7 @@ body{--z:1}
 <div class="topbar">
   <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">C v1.10 · base v2.76</span></h1>
   <div class="topbar-right">
+    <a href="invoices.html" class="topbar-btn" data-sen-nav="invoices" style="display:none" title="Invoice list: add the monthly AutoCount listing, link invoices to contracts">Invoice list</a>
     <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
     <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Account and connection">Connecting…</span>
     <a href="generator.html" class="topbar-btn primary"><svg class="ic"><use href="#i-doc"/></svg> Open Generator</a>
@@ -2250,7 +2251,7 @@ function renderCustomerDetail(c, followups) {
     const _items = [];
     let _totRM = 0;
     (INVOICES_STATE.invoices || []).forEach(i => {
-      if (i.status === 'Paid') return;
+      if (i.status === 'Paid' || i.status === 'Not recorded') return;   // Not recorded = from the invoice listing, payment unknown: not shown as owed
       if ((i.customer || '').trim().toLowerCase() !== _co) return;
       const total = Number(i.amount) || 0, paid = Number(i.paidAmount) || 0, vrm = Number(i.valueRM) || total;
       if (total <= 0) return;   // 跳过异常零额发票，避免显示负数
@@ -3445,17 +3446,18 @@ function detectMachineFamily(machineName) {
 // v2.23: aggregate invoice collection (RM-equivalent) for the dashboard
 function invoiceCollectionStats(cutoff) {
   const inv = (typeof INVOICES_STATE !== 'undefined' && INVOICES_STATE.invoices) ? INVOICES_STATE.invoices : [];
-  let invoicedRM = 0, collectedRM = 0, count = 0; const byCur = {};
+  let invoicedRM = 0, collectedRM = 0, unknownRM = 0, count = 0; const byCur = {};
   inv.forEach(i => {
     const d = String(i.date || '').slice(0, 10);
     if (cutoff && d && d < cutoff) return;
     count++;
     const amt = Number(i.amount) || 0, vrm = Number(i.valueRM) || amt, paid = Number(i.paidAmount) || 0;
     invoicedRM += vrm;
+    if (i.status === 'Not recorded') { unknownRM += vrm; return; }   // from the invoice listing: payment unknown, so neither collected nor outstanding
     collectedRM += amt > 0 ? vrm * (paid / amt) : 0;
     if (paid > 0) { const cur = i.currency || 'MYR'; byCur[cur] = (byCur[cur] || 0) + paid; }
   });
-  return { invoicedRM: invoicedRM, collectedRM: collectedRM, outstandingRM: invoicedRM - collectedRM, count: count, byCur: byCur };
+  return { invoicedRM: invoicedRM, collectedRM: collectedRM, outstandingRM: invoicedRM - collectedRM - unknownRM, unknownRM: unknownRM, count: count, byCur: byCur };
 }
 function renderDashboard() {
   const el = $('dashboard-content');
@@ -3507,7 +3509,7 @@ function renderDashboard() {
           <div><div class="stat-value" style="font-size:20px">RM ${Math.round(invStats.invoicedRM).toLocaleString()}</div><div class="stat-label">Invoiced</div></div>
           <div><div class="stat-value" style="font-size:20px;color:${invStats.outstandingRM > 0.5 ? '#c0392b' : 'var(--text-muted)'}">RM ${Math.round(invStats.outstandingRM).toLocaleString()}</div><div class="stat-label">Outstanding</div></div>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:8px">${invStats.count} invoices · collected by currency: ${formatMultiCurrency(invStats.byCur)}</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:8px">${invStats.count} invoices · collected by currency: ${formatMultiCurrency(invStats.byCur)}${invStats.unknownRM > 0.5 ? ' · payment not recorded: RM ' + Math.round(invStats.unknownRM).toLocaleString() : ''}</div>
       </div>
     </div>` : `
     <div class="dashboard-row"><div class="dashboard-section"><h3>💰 Collected (Invoices)</h3><div style="font-size:12px;color:var(--text-muted)"><span class="spinner"></span> Loading invoice data…</div></div></div>`;
@@ -6732,7 +6734,7 @@ function _invSummaryStrip() {
   const today = klMidnightMs_();   // v2.73: Malaysia's midnight (was the device's)
   let totOut = 0, overdue = 0, dueWk = 0;
   inv.forEach(i => {
-    if (i.status === 'Paid') return;
+    if (i.status === 'Paid' || i.status === 'Not recorded') return;
     const total = Number(i.amount) || 0, paid = Number(i.paidAmount) || 0;
     const vrm = Number(i.valueRM) || total;
     const outRM = total > 0 ? vrm * (total - paid) / total : vrm;
@@ -6763,7 +6765,7 @@ function renderInvoices() {
   const num = n => (Number(n) || 0).toLocaleString();
   const badge = i => {
     const od = invIsOverdue(i);
-    const color = i.status === 'Paid' ? 'var(--success,#2e7d32)' : (i.status === 'Partial' ? '#e67e00' : '#c0392b');   // v2.56: Partial=琥珀(原 var(--accent) 是导航蓝、语义错；绿→琥珀→红三档)
+    const color = i.status === 'Paid' ? 'var(--success,#2e7d32)' : (i.status === 'Partial' ? '#e67e00' : i.status === 'Not recorded' ? '#6b7280' : '#c0392b');   // v2.56: Partial=琥珀(原 var(--accent) 是导航蓝、语义错；绿→琥珀→红三档)
     const label = od ? (i.status === 'Unpaid' ? 'Overdue' : 'Partial · Overdue') : i.status;
     return '<span style="background:' + color + ';color:#fff;font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px">' + esc(label) + '</span>';
   };
@@ -6773,7 +6775,7 @@ function renderInvoices() {
       + '<div style="min-width:200px"><div style="font-weight:700;color:var(--primary)">' + esc(i.invoiceNo) + ' ' + badge(i) + '</div>'
       + '<div style="font-size:12px;color:var(--text-secondary)">' + esc(i.customer) + ' · ' + esc(i.category) + ' · ' + esc(i.date) + (i.contractNo ? ' · ' + esc(i.contractNo) : '') + '</div></div>'
       + '<div style="text-align:right;font-size:12px"><div style="font-weight:700">' + esc(i.currency) + ' ' + num(total) + '</div>'
-      + '<div style="color:var(--text-muted)">Paid ' + num(paid) + ' · Outstanding ' + num(out) + '</div></div>'
+      + '<div style="color:var(--text-muted)">' + (i.status === 'Not recorded' ? 'Payment not recorded' : 'Paid ' + num(paid) + ' · Outstanding ' + num(out)) + '</div></div>'
       + '<div><button class="btn btn-sm" onclick="recordInvoicePayment(' + jsArg(i.invoiceNo) + ')" ' + (i.status === 'Paid' ? 'disabled style="opacity:.5"' : 'style="background:var(--primary);color:#fff"') + '>+ Record Payment</button></div>'
       + '</div>';
   }).join('');

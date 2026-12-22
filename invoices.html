@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Sen Invoice list v1.0 (2026-12-22): AutoCount issues the invoices; here the monthly Excel listing is added to the CRM and linked to contracts.
+     Three parts: Add monthly file (choose file, check screen, Save), All invoices (search, filters, link by hand), By contract (invoiced against contract
+     amount, above, invoiced but contract still open). The file is read in the browser (invoice-import.js); its rows go to Invoice.js through auth.js.
+     For the admin and people with "Can record invoices" (users.html); the backend decides. Nothing is saved before the Save button, and the same file twice
+     changes nothing, so a retry is always safe. Every value is put on screen with textContent. After editing an inline block run tests/invoices_test.py --fix-csp. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-vhOKQF9xgHwRmzB0AhUBrLFikmJSIakIs+QyUH/1ZoQ='; style-src 'sha256-Zj0IwcbvB7NMxjRnWGluV0op/faLqtOeRZSlCuet+GQ=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Sen Labels CRM — Invoice list</title>
+<link rel="icon" type="image/png" href="icon-crm-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#f6f6f4;--ink:#111214;--mut:#63656b;--soft:#f3f3f1;--line:#e4e4e0;--line2:#d3d3ce;--red:#ed262c;--bad:#cf1f25;--bad2:#fdecec;--ok:#12753f;--ok2:#e8f6ef;--warn:#96590a;--warn2:#f8f0e2;--ff:"Geist","Segoe UI",system-ui,Arial,sans-serif}
+html,body{background:var(--bg)}
+body{font-family:var(--ff);color:var(--ink);font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+[hidden]{display:none!important}
+button,input,select{font-family:inherit;color:inherit;font-size:inherit}
+.topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 22px 6px;min-height:56px;background:#fff}
+.topbar h1{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:-.4px}
+.logo{width:32px;height:32px;flex:none;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;border-radius:9px}
+.topbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.who{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:5px 11px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);padding:6px 22px 10px;background:#fff}
+.tab{border:0;border-radius:10px;padding:8px 12px;color:var(--mut);font-weight:500;font-size:13.5px;text-decoration:none;white-space:nowrap;background:none;cursor:pointer}
+.tab:hover{color:var(--ink);background:var(--soft)}
+.tab.active{color:var(--ink);background:#ececea;font-weight:600}
+main{max-width:1240px;margin:0 auto;padding:22px 22px 60px}
+h2{font-size:26px;font-weight:700;letter-spacing:-.8px}
+.lead{color:var(--mut);margin-bottom:14px}
+.parts{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.parts .tab{border:1px solid var(--line2);background:#fff}
+.parts .tab.active{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn{background:#fff;color:var(--ink);border:1px solid var(--line2);border-radius:10px;padding:8px 14px;font-weight:600;font-size:13.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+.btn:hover{background:var(--soft);border-color:#bdbdb7}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#2c2e33}
+.btn.go{background:#d42027;border-color:#d42027;color:#fff;font-size:16px;padding:12px 22px}
+.btn.go:hover{background:#b81f24}
+.btn.sm{padding:4px 10px;font-size:12.5px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.card h3{font-size:16px;font-weight:600;letter-spacing:-.2px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:8px}
+.drop{border:1.5px dashed var(--line2);border-radius:18px;background:#fff;padding:44px 20px;text-align:center;margin-bottom:14px}
+.drop.over{border-color:var(--red);background:var(--bad2)}
+.drop h3{font-size:18px;font-weight:600;margin-bottom:4px}
+.drop p{color:var(--mut);margin-bottom:14px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.num{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 18px}
+.num b{display:block;font-size:32px;font-weight:700;letter-spacing:-1.2px;line-height:1.2;font-variant-numeric:tabular-nums}
+.num span{font-size:13px;color:var(--mut)}
+.num.look b{color:var(--bad)}
+.q{border-top:1px solid var(--line);padding:12px 0}
+.q .t{display:flex;gap:4px 16px;flex-wrap:wrap;align-items:baseline}
+.q .t b{font-weight:600}
+.q .why{color:var(--warn);font-size:13.5px;margin:2px 0 6px}
+.q label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}
+.q input{margin-top:4px;accent-color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;font-weight:500;color:var(--mut);white-space:nowrap}
+td.amt,th.amt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.nw{white-space:nowrap}
+td.co{font-weight:600}
+.scroll{overflow-x:auto}
+.mut{color:var(--mut)}
+.pill{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600;background:var(--soft);white-space:nowrap}
+.pill.warn{background:var(--warn2);color:var(--warn)}.pill.bad{background:var(--bad2);color:var(--bad)}.pill.ok{background:var(--ok2);color:var(--ok)}
+.w{color:var(--warn);font-size:12.5px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bar input[type=search],.bar select,.rate input{min-height:38px;border:1px solid var(--line2);border-radius:10px;background:#fff;padding:6px 11px}
+.bar input[type=search]{flex:1;min-width:220px}
+.rate{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
+.rate label{display:flex;gap:8px;align-items:center}
+.rate input{width:90px}
+.save{position:sticky;bottom:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;box-shadow:0 -10px 30px -18px rgba(0,0,0,.35)}
+.save .txt{flex:1;min-width:200px}
+.msg{border-radius:12px;padding:11px 14px;margin-bottom:14px;background:var(--bad2);color:var(--bad);font-weight:500}
+.msg.ok{background:var(--ok2);color:var(--ok)}
+.msg.wait{background:#ececea;color:var(--ink)}
+summary{cursor:pointer;font-weight:600;font-size:16px}
+details[open] summary{margin-bottom:8px}
+tr.link td{background:var(--soft)}
+.empty{color:var(--mut);padding:16px 4px}
+.blocked{max-width:520px;margin:60px auto;text-align:center}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media (max-width:760px){.nums{grid-template-columns:1fr 1fr}main{padding:16px 14px 60px}}
+@media screen and (min-width:1200px){body{zoom:1.15}}@media screen and (min-width:1500px){body{zoom:1.3}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1><span class="logo" aria-hidden="true">S</span>Sen Labels CRM</h1>
+  <div class="topbar-right"><span id="who" class="who"></span><button id="btn-signout" class="btn sm" type="button">Sign out</button></div>
+</div>
+<nav class="nav" id="nav" aria-label="CRM pages"></nav>
+
+<main id="main" hidden>
+  <h2>Invoice list</h2>
+  <p class="lead">This only records invoices already made in AutoCount. It does not issue an invoice and sends nothing to LHDN / MyInvois.</p>
+  <div class="parts" id="parts">
+    <button class="tab active" type="button" data-p="add">1. Add monthly file</button>
+    <button class="tab" type="button" data-p="list">2. All invoices</button>
+    <button class="tab" type="button" data-p="con">3. By contract</button>
+  </div>
+  <div id="msg" class="msg" role="alert" hidden></div>
+
+  <section id="p-add">
+    <div id="drop" class="drop">
+      <h3>Drop the monthly Excel file here</h3>
+      <p>The usual sales record listing (.xlsx), one sheet per month. You can use the same file again: invoices already recorded are skipped.</p>
+      <button class="btn primary" type="button" id="btn-file">Choose Excel file</button>
+      <input type="file" id="file" accept=".xlsx,.xls" hidden aria-label="Excel file">
+    </div>
+    <div id="check"></div>
+  </section>
+
+  <section id="p-list" hidden>
+    <div class="bar">
+      <input type="search" id="l-q" placeholder="Search invoice, customer, contract or PO" aria-label="Search invoices">
+      <select id="l-month" aria-label="Month"></select>
+      <select id="l-cat" aria-label="Type"><option value="">All types</option><option value="Parts/Consumables">Parts / service</option><option value="New Machine">New machine</option><option value="Refurb Machine">Refurbished machine</option></select>
+      <select id="l-link" aria-label="Contract link"><option value="">With or without a contract</option><option value="check">Contract to check</option><option value="linked">Linked to a contract</option><option value="po">Customer PO only</option></select>
+    </div>
+    <div class="card scroll" id="l-box"></div>
+  </section>
+
+  <section id="p-con" hidden>
+    <div class="bar">
+      <input type="search" id="c-q" placeholder="Search contract or customer" aria-label="Search contracts">
+      <select id="c-show" aria-label="Show"><option value="">All contracts with an invoice</option><option value="above">Invoiced above the contract amount</option><option value="open">Invoiced, contract still open</option></select>
+    </div>
+    <p class="lead" id="c-note" hidden>An invoice is recorded for these contracts, but the CRM still shows them as open. Nothing is changed here: Max decides which to close.</p>
+    <div class="card scroll" id="c-box"></div>
+  </section>
+</main>
+
+<div id="blocked" class="blocked card" hidden><h3 id="blocked-title"></h3><p id="blocked-text" class="sub"></p><a class="btn" href="crm.html">Back to CRM</a></div>
+
+<script src="auth.js"></script>
+<script src="invoice-import.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var NAV = [
+    { page: 'today', href: 'today.html', label: 'Today' },
+    { page: 'crm', href: 'crm.html', label: 'CRM' },
+    { page: 'deals', href: 'deals.html', label: 'Deals' },
+    { page: 'invoices', href: 'invoices.html', label: 'Invoice list' },
+    { page: 'users', href: 'users.html', label: 'Users' },
+    { page: 'quickInquiry', href: 'quick-inquiry.html', label: 'Quick inquiry' }
+  ];
+  var CAT = { 'Parts/Consumables': 'Parts / service', 'New Machine': 'New machine', 'Refurb Machine': 'Refurbished machine' };
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var LATER = 'Save without a contract for now (you can link it later under All invoices)';
+  var file = null;      // { name, rows, sheets, items, gone } the file being checked
+  var picks = {};       // invoice no. -> [contract numbers] chosen by the person
+  var accept = {};      // invoice no. -> true: take over the changed details
+  var list = null, totals = null, rates = {}, busy = false, seq = 0;
+
+  /* ---------- DOM helpers: text only, never HTML ---------- */
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; }
+  function add(p) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) p.appendChild(arguments[i]); return p; }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+  function btn(label, cls, fn) { var b = el('button', 'btn ' + (cls || ''), label); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  function each(nodes, fn) { Array.prototype.forEach.call(nodes, fn); }
+  function msg(text, kind) { var m = $('msg'); m.textContent = text || ''; m.className = 'msg ' + (kind || ''); m.hidden = !text; }
+  function money(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function amt(cur, n) { return cur + ' ' + money(n); }
+  function dmy(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (s || ''); }
+  function monthName(ym) { return MON[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4); }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function table(heads, rows) {   // heads: [text, class]; rows: arrays of [text or node, class]
+    var t = el('table'), hr = el('tr'), tb = el('tbody');
+    heads.forEach(function (h) { hr.appendChild(el('th', h[1], h[0])); });
+    rows.forEach(function (r) {
+      var tr = el('tr');
+      r.forEach(function (c) { var td = el('td', c[1]); if (c[0] && c[0].nodeType) td.appendChild(c[0]); else td.textContent = c[0] == null ? '' : String(c[0]); tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    return add(t, add(el('thead'), hr), tb);
+  }
+  function card(title, sub) { return add(el('div', 'card'), el('h3', null, title), sub ? el('p', 'sub', sub) : null); }
+
+  function api(method, action, data) {
+    return (method === 'GET' ? Auth.get(action, data) : Auth.post(action, data)).then(function (j) {
+      if (!j || j.ok !== true) { var e = new Error(Auth.message(j)); e.code = (j && j.code) || 'BAD_RESPONSE'; throw e; }
+      return j;
+    });
+  }
+  function isAuth(e) { return /^(AUTH_|BAD_TOKEN$)/.test((e && e.code) || ''); }
+
+  /* ---------- 1. add a file ---------- */
+  function takeFile(f) {
+    if (busy || !f) return;
+    var my = ++seq; file = null; picks = {}; accept = {}; clear($('check'));
+    msg('Reading ' + f.name + '…', 'wait');
+    f.arrayBuffer().then(InvoiceImport.read).then(function (r) {
+      if (my !== seq) return null;
+      file = { name: f.name, rows: r.rows, sheets: r.sheets };
+      msg('Checking ' + plural(r.rows.length, 'invoice', 'invoices') + ' against the CRM…', 'wait');
+      return Promise.all([api('POST', 'inv_check', { rows: r.rows }), api('GET', 'inv_list', {})]);
+    }).then(function (r) {
+      if (!r || my !== seq) return;
+      file.items = r[0].items; file.gone = r[0].gone || []; rates = r[1].rates || {};
+      msg(''); renderCheck();
+    }).catch(function (e) { if (my === seq && !isAuth(e)) { file = null; msg((e && e.message) || 'The file could not be read.'); } });
+  }
+  function by(state) { return file.items.filter(function (i) { return i.state === state; }); }
+  function head(i) {
+    return add(el('div', 't'), el('b', null, i.invoiceNo || '(no number)'), el('span', null, dmy(i.date)), el('span', null, i.customer), el('span', null, i.currency ? amt(i.currency, i.amount) : ''), el('span', 'mut', i.ref ? 'File says: ' + i.ref : ''));
+  }
+  function choices(i) {   // one contract (or several when the file names several), or later
+    var box = el('div'), type = (i.ref.match(/\d{2}-\d{3,5}/g) || []).length > 1 ? 'checkbox' : 'radio', cbs = [], none;
+    function opt(text, cls) { var l = el('label'), c = el('input'); c.type = type; c.name = 'pick-' + i.invoiceNo; box.appendChild(add(l, c, el('span', cls, text))); return c; }
+    function sync() {
+      var on = cbs.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+      if (on.length) picks[i.invoiceNo] = on; else delete picks[i.invoiceNo];
+      none.checked = !on.length;
+    }
+    i.options.forEach(function (o) {
+      var c = opt(o.contractNo + ' · ' + o.customer + ' · ' + amt(o.currency, o.amount) + ' · ' + (o.status || 'no status')); c.value = o.contractNo;
+      c.addEventListener('change', sync); cbs.push(c);
+    });
+    none = opt(LATER, 'mut'); none.checked = true;
+    none.addEventListener('change', function () { cbs.forEach(function (c) { c.checked = false; }); sync(); });
+    return box;
+  }
+  function renderCheck() {
+    var box = clear($('check')), isNew = by('new'), same = by('same'), chg = by('changed'), bad = by('bad'), c;
+    var look = isNew.filter(function (i) { return i.link === 'check'; }), fine = isNew.filter(function (i) { return i.link !== 'check'; }), warned = fine.filter(function (i) { return i.warnings; });
+    var nums = el('div', 'nums');
+    [[fine.length, 'New, ready to save'], [look.length + bad.length, 'New, please look', 'look'], [chg.length, 'Changed since last time'], [same.length, 'Already recorded, skipped']].forEach(function (n) {
+      nums.appendChild(add(el('div', 'num ' + (n[2] && n[0] ? n[2] : '')), el('b', null, n[0]), el('span', null, n[1])));
+    });
+    add(box, el('p', 'lead', file.name + ' · ' + plural(file.rows.length, 'invoice', 'invoices') + ' in ' + plural(file.sheets.length, 'sheet', 'sheets') + ' (' + file.sheets.join(', ') + ')'), nums);
+
+    if (bad.length) {
+      c = card('Could not be read (' + bad.length + ')', 'These lines are not saved. Correct them in the Excel file and add it again.');
+      bad.forEach(function (i) { c.appendChild(add(el('div', 'q'), head(i), el('div', 'why', i.note + ' (' + i.where + ')'))); });
+      box.appendChild(c);
+    }
+    if (look.length) {
+      c = card('Which contract? (' + look.length + ')', 'The contract number and the customer do not agree, or the number is not in the CRM. Choose one, or leave it for later.');
+      look.forEach(function (i) { var q = add(el('div', 'q'), head(i), el('div', 'why', i.note), choices(i)); q.dataset.inv = i.invoiceNo; c.appendChild(q); });
+      box.appendChild(c);
+    }
+    if (chg.length) {
+      c = card('Changed since last time (' + chg.length + ')', 'Tick the ones where the file is right. The others stay as they are in the CRM.');
+      chg.forEach(function (i) { c.appendChild(changedRow(i)); });
+      box.appendChild(c);
+    }
+    if (warned.length) {
+      box.appendChild(add(card('Linked, but the amounts do not agree (' + warned.length + ')', 'They will be saved. Max can look at them under By contract.'),
+        add(el('div', 'scroll'), table([['Invoice'], ['Customer'], ['Amount', 'amt'], ['Contract'], ['Why']], warned.map(function (i) {
+          return [[i.invoiceNo, 'nw'], [i.customer, 'co'], [amt(i.currency, i.amount), 'amt'], [i.contracts.join(', ')], [i.warnings.join(' '), 'w']];
+        })))));
+    }
+    if (fine.length) {
+      box.appendChild(add(el('details', 'card'), el('summary', null, 'New, ready to save (' + fine.length + ')'),
+        add(el('div', 'scroll'), table([['Date'], ['Invoice'], ['Customer'], ['Amount', 'amt'], ['Contract / PO']], fine.map(function (i) {
+          return [[dmy(i.date), 'nw'], [i.invoiceNo, 'nw'], [i.customer, 'co'], [amt(i.currency, i.amount), 'amt'], [i.contracts.length ? i.contracts.join(', ') : i.ref]];
+        })))));
+    }
+    if (file.gone.length) {
+      box.appendChild(add(card('In the CRM but not in this file (' + file.gone.length + ')', 'For the same months. Nothing is changed or removed. If one was cancelled in AutoCount, please tell Max.'),
+        el('p', null, file.gone.map(function (g) { return g.invoiceNo + ' ' + g.customer + ' ' + amt(g.currency, g.amount); }).join(' · '))));
+    }
+    if (!isNew.length && !chg.length) { box.appendChild(el('div', 'msg ok', bad.length ? 'Nothing new to save.' : 'Everything in this file is already recorded. Nothing to do.')); return; }
+
+    var cur = {}; isNew.concat(chg).forEach(function (i) { if (i.currency !== 'MYR') cur[i.currency] = 1; });
+    if (Object.keys(cur).length) {
+      var rb = el('div', 'rate');
+      Object.keys(cur).sort().forEach(function (k) { var i = el('input'); i.inputMode = 'decimal'; i.id = 'rate-' + k; i.value = rates[k] || ''; rb.appendChild(add(el('label'), el('span', null, '1 ' + k + ' = MYR'), i)); });
+      box.appendChild(add(card('Exchange rate', 'Only for Max\'s totals in ringgit. The rate used last time is filled in; change it if you know a better one.'), rb));
+    }
+    var s = btn('Save', 'go', save); s.id = 'btn-save';
+    box.appendChild(add(el('div', 'save'), add(el('div', 'txt'), el('b', null, 'Nothing is saved yet.'), el('div', 'mut', 'Payments are not in this file, so they will show as "Not recorded".')),
+      btn('Cancel', '', function () { if (busy) return; seq++; file = null; clear(box); msg(''); }), s));
+    saveText();
+  }
+  function changedRow(i) {
+    function show(x, v) { return (x.field === 'date' ? dmy(v) : v) || '(empty)'; }
+    var q = add(el('div', 'q'), head(i)), c = el('input'); q.dataset.inv = i.invoiceNo;
+    i.changes.forEach(function (x) { q.appendChild(el('div', 'why', x.name + ': in the CRM ' + show(x, x.was) + ', in the file ' + show(x, x.now))); });
+    if (i.note) q.appendChild(el('div', 'why', i.note));
+    c.type = 'checkbox'; c.addEventListener('change', function () { if (c.checked) accept[i.invoiceNo] = true; else delete accept[i.invoiceNo]; saveText(); });
+    q.appendChild(add(el('label'), c, el('span', null, 'Use what the file says')));
+    if (i.link === 'check') q.appendChild(choices(i));
+    return q;
+  }
+  function saveText() {
+    var b = $('btn-save'); if (!b) return;
+    var n = by('new').length, c = Object.keys(accept).length;
+    b.textContent = busy ? 'Saving…' : ['Save', n ? plural(n, 'new invoice', 'new invoices') : '', n && c ? 'and' : '', c ? plural(c, 'change', 'changes') : ''].filter(String).join(' ');
+    b.disabled = busy || (!n && !c);
+  }
+  function save() {
+    if (busy || !file) return;
+    var r = {}, stop = '';
+    each(document.querySelectorAll('[id^="rate-"]'), function (i) { var k = i.id.slice(5), n = Number(i.value.trim()); if (!(n > 0.3 && n < 20)) stop = 'Please enter how many ringgit 1 ' + k + ' is.'; r[k] = n; });
+    if (stop) { msg(stop); window.scrollTo(0, 0); return; }
+    busy = true; saveText(); msg('Saving… please wait.', 'wait');
+    api('POST', 'inv_save', { rows: file.rows, accept: Object.keys(accept), links: picks, rates: r }).then(function (j) {
+      busy = false; file = null;
+      var box = clear($('check'));
+      msg('Saved. ' + plural(j.added, 'new invoice', 'new invoices') + (j.changed ? ', ' + plural(j.changed, 'change', 'changes') : '') + '.' + (j.same ? ' ' + j.same + ' were already recorded.' : ''), 'ok');
+      add(box, add(el('div', 'bar'), btn('See all invoices', 'primary', function () { go('list'); }), btn('See by contract', '', function () { go('con'); })));
+      window.scrollTo(0, 0);
+    }, function (e) {
+      busy = false; saveText();
+      if (isAuth(e)) return;
+      msg(e.code === 'NETWORK' || e.code === 'BAD_RESPONSE' ? 'Not sure if it saved (no clear answer). Please press Save again: no invoice is recorded twice.' : 'Not saved: ' + e.message);
+      window.scrollTo(0, 0);
+    });
+  }
+
+  /* ---------- 2. all invoices ---------- */
+  function loadList() {
+    var my = ++seq; clear($('l-box')).appendChild(el('p', 'empty', 'Loading…'));
+    api('GET', 'inv_list', {}).then(function (r) {
+      if (my !== seq) return;
+      list = r.invoices.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.invoiceNo < b.invoiceNo ? 1 : -1; });
+      var m = $('l-month'), had = m.value, seen = {}, o = el('option', null, 'All months'); o.value = ''; clear(m).appendChild(o);
+      list.forEach(function (i) { var k = i.date.slice(0, 7); if (/^\d{4}-\d{2}$/.test(k) && !seen[k]) { seen[k] = 1; var p = el('option', null, monthName(k)); p.value = k; m.appendChild(p); } });
+      m.value = seen[had] ? had : '';
+      renderList();
+    }, function (e) { if (my === seq && !isAuth(e)) clear($('l-box')).appendChild(el('p', 'empty', 'Could not load: ' + e.message)); });
+  }
+  function renderList() {
+    if (!list) return;
+    var q = $('l-q').value.trim().toLowerCase(), m = $('l-month').value, c = $('l-cat').value, k = $('l-link').value, sum = {}, box = clear($('l-box'));
+    var rows = list.filter(function (i) {
+      return (!m || i.date.slice(0, 7) === m) && (!c || i.category === c) && (!k || (k === 'linked' ? i.contracts.length > 0 : i.link === k)) &&
+             (!q || [i.invoiceNo, i.customer, i.ref, i.contracts.join(' ')].join(' ').toLowerCase().indexOf(q) !== -1);
+    });
+    rows.forEach(function (i) { sum[i.currency] = (sum[i.currency] || 0) + i.amount; });
+    box.appendChild(el('p', 'sub', plural(rows.length, 'invoice', 'invoices') + Object.keys(sum).sort().map(function (x) { return ' · ' + amt(x, sum[x]); }).join('') + (rows.length > 300 ? ' · showing the latest 300, use the filters for the rest' : '')));
+    if (!rows.length) { box.appendChild(el('p', 'empty', 'No invoice found.')); return; }
+    box.appendChild(table([['Date'], ['Invoice'], ['Customer'], ['Type'], ['Amount', 'amt'], ['Contract / PO'], ['Payment'], ['']], rows.slice(0, 300).map(function (i) {
+      var con = add(el('div'), i.contracts.length ? el('div', null, i.contracts.join(', ')) : el('div', 'mut', i.ref || '—'), i.link === 'check' ? el('span', 'pill warn', 'Contract to check') : null);
+      var b = btn(i.contracts.length ? 'Change link' : 'Link', 'sm', function () { openLink(b, i); });
+      b.setAttribute('aria-label', 'Link ' + i.invoiceNo + ' to a contract');
+      return [[dmy(i.date), 'nw'], [i.invoiceNo, 'nw'], [i.customer, 'co'], [CAT[i.category] || i.category], [amt(i.currency, i.amount), 'amt'], [con], [el('span', i.payment === 'Paid' ? 'pill ok' : i.payment === 'Not recorded' ? 'mut' : 'pill', i.payment), 'nw'], [b]];
+    })));
+  }
+  function openLink(b, i) {   // a row under the invoice: search a contract, choose, save
+    var tr = b.closest('tr'), next = tr.nextSibling;
+    if (next && next.className === 'link') { next.remove(); return; }
+    var row = el('tr', 'link'), td = el('td'), chosen = i.contracts.slice(), inp = el('input'), st = el('div', 'bar'), out = el('div'), err = el('p', 'w'), my = 0, sv;
+    td.colSpan = 8; tr.after(add(row, td));
+    inp.type = 'search'; inp.placeholder = 'Contract no. or customer (3+ characters)'; inp.setAttribute('aria-label', 'Search contracts');
+    inp.value = i.link === 'po' ? i.customer : (/\d{2}-\d{3,5}/.exec(i.ref) || [i.customer])[0];
+    function drawChosen() {
+      clear(st).appendChild(el('span', 'mut', chosen.length ? 'Linked to:' : 'Not linked to a contract.'));
+      chosen.forEach(function (n) { var x = btn(n + '  ×', 'sm', function () { chosen = chosen.filter(function (y) { return y !== n; }); drawChosen(); }); x.title = 'Remove this link'; st.appendChild(x); });
+    }
+    function find() {
+      var q = inp.value.trim(), k = ++my;
+      if (q.length < 3) { clear(out).appendChild(el('p', 'empty', 'Type at least 3 letters or digits.')); return; }
+      clear(out).appendChild(el('p', 'empty', 'Searching…'));
+      api('GET', 'inv_find', { q: q }).then(function (r) {
+        if (k !== my) return;
+        clear(out);
+        if (!r.contracts.length) out.appendChild(el('p', 'empty', 'No contract found.'));
+        r.contracts.forEach(function (c) {
+          out.appendChild(add(el('div', 'bar'), btn('Choose', 'sm', function () { if (chosen.indexOf(c.contractNo) === -1) chosen.push(c.contractNo); drawChosen(); }),
+            el('span', null, c.contractNo + ' · ' + c.customer + ' · ' + amt(c.currency, c.amount) + ' · ' + (c.status || 'no status') + ' · ' + dmy(c.date))));
+        });
+        if (r.more) out.appendChild(el('p', 'mut', 'More were found: type more of the number or name.'));
+      }, function (e) { if (k === my && !isAuth(e)) clear(out).appendChild(el('p', 'w', e.message)); });
+    }
+    inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') find(); });
+    sv = btn('Save link', 'primary', function () {
+      sv.disabled = true; err.textContent = '';
+      api('POST', 'inv_link', { invoiceNo: i.invoiceNo, contracts: chosen }).then(function (r) {
+        i.contracts = r.contracts; i.link = r.contracts.length ? 'person' : 'check'; renderList();
+        msg(i.invoiceNo + (r.contracts.length ? ' is linked to ' + r.contracts.join(', ') + '.' : ' is no longer linked.'), 'ok');
+      }, function (e) { sv.disabled = false; if (!isAuth(e)) err.textContent = 'Not saved: ' + e.message; });
+    });
+    add(td, st, add(el('div', 'bar'), inp, btn('Search', '', find)), out, err, add(el('div', 'bar'), sv, btn('Close', '', function () { row.remove(); })));
+    drawChosen(); find();
+  }
+
+  /* ---------- 3. by contract ---------- */
+  function loadTotals() {
+    var my = ++seq; clear($('c-box')).appendChild(el('p', 'empty', 'Loading…'));
+    api('GET', 'inv_totals', {}).then(function (r) {
+      if (my !== seq) return;
+      totals = r.contracts.sort(function (a, b) { return a.contractNo < b.contractNo ? 1 : -1; });
+      each($('c-show').options, function (o) { o.textContent = o.textContent.replace(/ \(\d+\)$/, '') + ' (' + totals.filter(function (c) { return !o.value || c[o.value]; }).length + ')'; });
+      renderTotals();
+    }, function (e) { if (my === seq && !isAuth(e)) clear($('c-box')).appendChild(el('p', 'empty', 'Could not load: ' + e.message)); });
+  }
+  function renderTotals() {
+    if (!totals) return;
+    var q = $('c-q').value.trim().toLowerCase(), s = $('c-show').value, box = clear($('c-box')); $('c-note').hidden = s !== 'open';
+    var rows = totals.filter(function (c) { return (!s || c[s]) && (!q || (c.contractNo + ' ' + c.customer).toLowerCase().indexOf(q) !== -1); });
+    if (!rows.length) { box.appendChild(el('p', 'empty', 'Nothing here.')); return; }
+    box.appendChild(table([['Contract'], ['Customer'], ['Contract amount', 'amt'], ['Invoiced', 'amt'], ['Difference', 'amt'], ['Contract status'], ['Invoices']], rows.map(function (c) {
+      var diff = add(el('div'), el('div', null, c.amount > 0 && !c.shared && !c.otherCurrency ? money(c.difference) : '—'), c.above ? el('span', 'pill bad', 'Above the contract') : null,
+        c.shared ? el('div', 'w', 'Shared invoice, not split') : null, c.otherCurrency ? el('div', 'w', 'Different currency') : null, c.amount > 0 ? null : el('div', 'w', 'No contract amount'));
+      var inv = el('div'); c.invoices.forEach(function (i) { inv.appendChild(el('div', null, i.invoiceNo + ' · ' + dmy(i.date) + ' · ' + amt(i.currency, i.amount) + (i.shared ? ' (shared)' : ''))); });
+      return [[c.contractNo, 'nw'], [c.customer, 'co'], [amt(c.currency, c.amount), 'amt'], [amt(c.currency, c.invoiced), 'amt'], [diff, 'amt'], [el('span', 'pill' + (c.open ? ' warn' : ''), c.status || 'no status')], [inv]];
+    })));
+  }
+
+  /* ---------- page ---------- */
+  function go(p) {
+    if (busy) return;
+    ['add', 'list', 'con'].forEach(function (x) { $('p-' + x).hidden = x !== p; });
+    each($('parts').children, function (b) { b.classList.toggle('active', b.dataset.p === p); });
+    msg('');
+    if (p === 'list') loadList();
+    if (p === 'con') loadTotals();
+  }
+  each($('parts').children, function (b) { b.addEventListener('click', function () { go(b.dataset.p); }); });
+  $('btn-file').addEventListener('click', function () { $('file').click(); });
+  $('file').addEventListener('change', function () { var f = this.files[0]; takeFile(f); this.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); $('drop').classList.add('over'); }); });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+  document.addEventListener('drop', function (e) { e.preventDefault(); $('drop').classList.remove('over'); if (!$('p-add').hidden && e.dataTransfer) takeFile(e.dataTransfer.files[0]); });
+  $('l-q').addEventListener('input', renderList); $('c-q').addEventListener('input', renderTotals);
+  ['l-month', 'l-cat', 'l-link'].forEach(function (x) { $(x).addEventListener('change', renderList); }); $('c-show').addEventListener('change', renderTotals);
+  $('btn-signout').addEventListener('click', function () { this.disabled = true; Auth.logout(); });
+  window.addEventListener('beforeunload', function (e) { if (busy) e.preventDefault(); });
+
+  function blocked(title, text) { $('main').hidden = true; $('blocked').hidden = false; $('blocked-title').textContent = title; $('blocked-text').textContent = text; }
+  function buildNav(pages) {
+    var nav = clear($('nav'));
+    NAV.forEach(function (n) {
+      if (pages.indexOf(n.page) < 0) return;
+      var a = el('a', 'tab' + (n.page === 'invoices' ? ' active' : ''), n.label); a.href = n.href;
+      if (n.page === 'invoices') a.setAttribute('aria-current', 'page');
+      nav.appendChild(a);
+    });
+  }
+  Auth.require('invoices').then(function (u) { $('who').textContent = u.email || u.name || ''; buildNav(Auth.pages()); $('main').hidden = false; }, function (e) {
+    if (isAuth(e)) return;   // auth.js is sending the visitor to sign in
+    if (e && e.code === 'FORBIDDEN') { buildNav(Auth.pages()); blocked('Not available for your account.', 'Max can turn on "Can record invoices" for you on the Users page.'); return; }
+    blocked('Could not open the invoice list', ((e && e.message) || '') + ' Please reload the page.');
+  });
+})();
+</script>
+</body>
+</html>
