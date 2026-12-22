@@ -113,7 +113,7 @@ class Fake:
         elif no == "S26-1169" or self.saved:
             s = dict(state="same")
         elif no == "S26-1700":
-            s = dict(state="changed", changes=[dict(field="amount", name="Amount", was="MYR 12.50", now="MYR 13.00")])
+            s = dict(state="changed", changes=[dict(field="amount", name="Amount", was="MYR 12.50", now="MYR 13.00")], linked=[SC + "4001"], link="check", contracts=[], options=[C1], note="26-4070 is not in the CRM.")
         elif no == "S26-1800":
             s.update(link="number", contracts=[SC + "4001"], warnings=["Above the contract: MYR 1,200.00 invoiced in total, contract MYR 1,000.00."])
         elif no == "S26-1802":
@@ -217,7 +217,7 @@ def file_rows_are_read_exactly(browser, base):
     env.open()
     odd = listing([[datetime.datetime(2026, 11, 7), "S26-1810", "1,234.50", None, None, "ROSE", "05469"],     # a real Excel date, an amount typed as text, a leading zero
                    ["8/11/2026", "S26-1811", 7, None, None, "ROSE\nLABELS", None], ["31.02.2026", "S26-1812", 7, None, None, "ROSE", None],
-                   ["09.11.2026", "S26-1813", 7, 8, None, "ROSE", None], [None, None, 55, None, None, None, None], ["10.11.2026", "S26-1814", 0, None, None, "ROSE", None],
+                   ["09.11.2026", "S26-1813", 7, 8, None, "ROSE", None], [None, None, 55, None, None, None, None], ["10.11.2026", "S26-1814", 0, None, None, "ROSE", None], ["10.11.2026", "S26-1816", "1e3", None, None, "ROSE", None], ["10.11.2026", "S26-1817", "1,2,3", None, None, "ROSE", None],
                    ["11.01.2027", "S27-1815", 9, None, None, "ROSE", "PO: 1"]])
     env.give(book({"Nov'26": NOV, "Dec'26": odd, "Notes": [["nothing to see"]]}))
     env.page.wait_for_selector(".nums")
@@ -227,7 +227,7 @@ def file_rows_are_read_exactly(browser, base):
         ("S26-1800", "2026-11-02", "MYR", 1000, "ORCHID", SC + "4001"), ("S26-1801", "2026-11-03", "MYR", 318, "DAISY", "PO: 05636"), ("S26-1802", "2026-11-04", "USD", 41400, "VIOLET", SC + "4070"),
         ("S26-1803", "2026-11-05", "MYR", 500, "FERN", SC + "4050"), ("S26-1169", "2026-11-06", "MYR", 540, "OLD CUSTOMER", ""), ("IN/N/26-0091", "2026-11-30", "SGD", 10000, "TULIP (DP)", SC + "4060 & 26-4061"),
         ("S26-1810", "2026-11-07", "MYR", 1234.5, "ROSE", "05469"), ("S26-1811", "2026-11-08", "MYR", 7, "ROSE LABELS", ""), ("S26-1812", "", "MYR", 7, "ROSE", ""),
-        ("S26-1813", "2026-11-09", "MYR", 7, "ROSE", ""), ("S26-1814", "2026-11-10", "MYR", 0, "ROSE", ""), ("S27-1815", "2027-01-11", "MYR", 9, "ROSE", "PO: 1")], got
+        ("S26-1813", "2026-11-09", "MYR", 7, "ROSE", ""), ("S26-1814", "2026-11-10", "MYR", 0, "ROSE", ""), ("S26-1816", "2026-11-10", "MYR", 0, "ROSE", ""), ("S26-1817", "2026-11-10", "MYR", 0, "ROSE", ""), ("S27-1815", "2027-01-11", "MYR", 9, "ROSE", "PO: 1")], got
     assert [r.get("problem") for r in rows if r["invoiceNo"] == "S26-1813"] == ["Two amounts on one line."] and rows[0]["where"] == "Nov'26, row 5"
     assert "2 sheets" in env.page.inner_text("#check .lead"), "the sheet without a listing is not counted"
     env.close()
@@ -248,7 +248,9 @@ def check_screen_then_save(browser, base):
     q = env.page.locator('[data-inv="S26-1802"]')
     assert q.locator("input").nth(2).is_checked(), "default: leave it for later"
     q.get_by_text("4070(B)").click()
-    env.page.locator('[data-inv="S26-1700"] input').check()
+    ch = env.page.locator('[data-inv="S26-1700"]')
+    assert "Keep the present link: " + SC + "4001" in ch.inner_text() and ch.locator("input[type=radio]").last.is_checked()
+    ch.locator("input[type=checkbox]").check()
     assert env.page.inner_text("#btn-save") == "Save 5 new invoices and 1 change", env.page.inner_text("#btn-save")
     env.page.fill("#rate-USD", "")
     env.page.fill("#rate-SGD", "3.2")
@@ -367,10 +369,15 @@ def users_page_switch(browser, base):
 def crm_link_and_statistics(browser, base):
     for page in ("crm.html", "crm-c.html"):
         src = (ROOT / page).read_text(encoding="utf-8")
-        assert src.count('href="invoices.html"') == 1 and 'data-sen-nav="invoices" style="display:none"' in src
+        assert src.count('href="invoices.html"') == 2 and src.count('data-sen-nav="invoices" style="display:none"') == 2
+        assert not re.search(r"crm_addInvoice|crm_nextInvoiceNo|saveNewInvoice|inv-save-btn", src), "the old form that gave out numbers is gone"
     env = Env(browser, base, sid="S-ADMIN")
     env.page.goto(base + "/crm-c.html")
-    env.page.wait_for_selector('[data-sen-nav="invoices"]', state="visible")
+    env.page.wait_for_selector('.topbar [data-sen-nav="invoices"]', state="visible")
+    env.page.click('.tab[data-tab="invoices"]')
+    tab = env.page.locator("#tab-invoices")
+    assert tab.locator('a[href="invoices.html"]').is_visible() and "made in AutoCount" in tab.inner_text() and tab.locator("input, select").count() == 0
+    env.page.screenshot(path=str(SHOTS / "crm_invoices_tab.png"))
     r = env.page.evaluate("""() => { INVOICES_STATE.loaded = true; INVOICES_STATE.invoices = [
         { invoiceNo: 'A', date: '2026-11-01', customer: 'X', currency: 'MYR', amount: 100, valueRM: 100, paidAmount: 40, status: 'Partial' },
         { invoiceNo: 'B', date: '2026-11-01', customer: 'X', currency: 'MYR', amount: 900, valueRM: 900, paidAmount: 0, status: 'Not recorded' }];
@@ -382,8 +389,24 @@ def crm_link_and_statistics(browser, base):
     env = Env(browser, base, sid="S-SALES")
     env.page.goto(base + "/crm-c.html")
     env.page.wait_for_selector('[data-sen-nav="deals"]', state="visible")
-    assert env.page.locator('[data-sen-nav="invoices"]').is_hidden()
+    assert all(not x.is_visible() for x in env.page.locator('[data-sen-nav="invoices"]').all())
     env.ctx.close()
+
+
+@test
+def same_size_and_look_as_deals(browser, base):
+    want = {390: "1.15", 979: "1.15", 980: "1", 1199: "1", 1200: "1.2", 1366: "1.2", 1499: "1.2", 1500: "1.35", 1920: "1.35"}
+    look = "() => { const g = (q, p) => getComputedStyle(document.querySelector(q))[p]; return [g('body','zoom'), g('body','fontFamily'), g('body','fontSize'), g('body','backgroundColor'), g('.tab.active','backgroundColor'), g('.tab.active','color'), g('h2','fontSize'), g('main','maxWidth'), g('.card','borderRadius'), document.documentElement.scrollWidth <= innerWidth]; }"
+    for w, z in want.items():
+        env = Env(browser, base, size=(w, 900))
+        env.open()
+        mine = env.page.evaluate(look)
+        assert mine[0] == z and mine[-1], (w, mine)
+        if w >= 980:
+            env.page.goto(base + "/deals.html")
+            env.page.wait_for_selector("#main:not([hidden])")
+            assert env.page.evaluate(look)[:9] == mine[:9], (w, mine, env.page.evaluate(look))
+        env.close()
 
 
 @test

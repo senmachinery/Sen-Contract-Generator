@@ -94,7 +94,7 @@
     var out = y + '-' + two(mo) + '-' + two(d), t = Date.parse(out + 'T00:00:00Z');
     return y && !isNaN(t) && new Date(t).toISOString().slice(0, 10) === out ? out : '';
   }
-  function num(v) { if (typeof v === 'number') return v; var s = String(v == null ? '' : v).replace(/[,\s]/g, ''); return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; }
+  function num(v) { if (typeof v === 'number') return v; var s = String(v == null ? '' : v).trim(); return /^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(s) ? Number(s.replace(/,/g, '')) : NaN; }   // plain digits, thousands commas only where they belong
   function clean(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
 
   function header(c) {   // a title row "Date | Invoice | Amount (MYR) | ..." -> { date: 'A', invoice: 'B', ... } or null

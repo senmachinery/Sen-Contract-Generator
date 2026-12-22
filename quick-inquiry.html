@@ -9,12 +9,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="快速询盘">
-<meta name="theme-color" content="#0b5cab">
-<title>Sen 快速新增询盘 v1.4</title>
+<meta name="theme-color" content="#f6f6f4">
+<title>Sen 快速新增询盘 v1.5</title>
 <style>
   :root{
-    --blue:#0b5cab; --blue-dark:#084a8c; --bg:#eef2f7; --card:#fff;
-    --text:#1c2733; --muted:#6b7886; --line:#d7dee7; --ok:#1f9d55; --err:#d9534f;
+    --ink:#111214; --bg:#f6f6f4; --card:#fff; --red:#ed262c;
+    --text:#111214; --muted:#63656b; --line:#e4e4e0; --line2:#d3d3ce; --ok:#12753f; --err:#cf1f25;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0}
@@ -25,51 +25,52 @@
   }
   .wrap{max-width:480px;margin:0 auto}
   header{display:flex;align-items:center;justify-content:space-between;padding:16px 4px 10px}
-  header h1{font-size:19px;margin:0;font-weight:700}
-  .ver{font-size:11px;color:var(--muted);font-weight:600}
-  #conn{font-size:12px;padding:6px 10px;border-radius:8px;margin:0 4px 12px;background:#fff7e6;color:#8a6d00;border:1px solid #ffe2a8}
-  #conn.ok{background:#e9f8ef;color:#157347;border-color:#bfe9cf}
-  #conn.bad{background:#fdecea;color:#a4271f;border-color:#f5c2bd}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(20,40,70,.05)}
-  label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 6px}
+  header h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.2px;display:flex;align-items:center;gap:10px}
+  header h1::before{content:"S";width:30px;height:30px;border-radius:9px;background:var(--red);color:#fff;font-size:15px;font-weight:800;display:grid;place-items:center}
+  .ver{font-size:11px;color:var(--muted);font-weight:400}
+  #conn{font-size:12px;padding:7px 12px;border-radius:10px;margin:0 0 12px;background:#fff;color:var(--muted);border:1px solid var(--line)}
+  #conn.ok{color:var(--ok)}
+  #conn.bad{color:var(--err);border-color:var(--line2)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+  label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin:14px 0 6px}
   label.req::after{content:" *";color:var(--err)}
   input,select,textarea{
-    width:100%;font-size:16px;padding:12px 12px;border:1px solid var(--line);
-    border-radius:10px;background:#fbfcfe;color:var(--text);font-family:inherit;
+    width:100%;font-size:16px;padding:12px 12px;border:1px solid var(--line2);
+    border-radius:12px;background:#fff;color:var(--text);font-family:inherit;
   }
-  input:focus,select,textarea:focus{outline:none;border-color:var(--blue);background:#fff}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(17,18,20,.1)}
   textarea{min-height:72px;resize:vertical}
   .row{display:flex;gap:10px}
   .row>div{flex:1}
-  details{margin-top:14px;border-top:1px dashed var(--line);padding-top:6px}
-  summary{font-size:14px;font-weight:600;color:var(--blue);cursor:pointer;list-style:none;padding:6px 0}
+  details{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}
+  summary{font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;list-style:none;padding:6px 0}
   summary::-webkit-details-marker{display:none}
-  summary::before{content:"➕ ";font-size:12px}
-  details[open] summary::before{content:"➖ "}
+  summary::before{content:"+";display:inline-block;width:18px;font-weight:500}
+  details[open] summary::before{content:"\2212"}
   button{
-    width:100%;margin-top:20px;padding:16px;font-size:17px;font-weight:700;color:#fff;
-    background:var(--blue);border:none;border-radius:12px;cursor:pointer;
+    width:100%;margin-top:20px;padding:16px;font-size:16px;font-weight:600;color:#fff;
+    background:var(--ink);border:none;border-radius:12px;cursor:pointer;
   }
-  button:active{background:var(--blue-dark)}
+  button:active{background:#2c2e33}
   button:disabled{opacity:.55}
   #msg{margin-top:14px;font-size:14px;text-align:center;min-height:20px}
   #msg.ok{color:var(--ok);font-weight:600}
   #msg.err{color:var(--err);font-weight:600}
   .done{text-align:center;padding:30px 10px}
-  .done .big{font-size:48px}
+  .done .big{display:none}
   .done h2{margin:10px 0 4px;font-size:20px}
-  .done .no{font-family:monospace;font-size:18px;background:#eef4fb;color:var(--blue);padding:4px 10px;border-radius:8px;display:inline-block;margin:6px 0 18px}
-  .ghost{background:#fff;color:var(--blue);border:1.5px solid var(--blue)}
+  .done .no{font-family:monospace;font-size:18px;background:#f3f3f1;color:var(--ink);padding:4px 10px;border-radius:8px;display:inline-block;margin:6px 0 18px}
+  .ghost{background:#fff;color:var(--ink);border:1px solid var(--line2)}
   .hide{display:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>📝 快速新增询盘</h1>
-    <span class="ver">v1.4 · Sen</span>
+    <h1>快速新增询盘</h1>
+    <span class="ver">v1.5 · Sen</span>
   </header>
-  <div id="conn">⏳ 正在连接 CRM…</div>
+  <div id="conn">正在连接 CRM…</div>
 
 
   <!-- The form -->
@@ -153,7 +154,7 @@
       <h2>询盘已记录！</h2>
       <div class="no" id="doneNo"></div>
       <div id="doneSummary" style="font-size:14px;color:var(--muted);margin-bottom:18px"></div>
-      <button id="againBtn">➕ 再记一条</button>
+      <button id="againBtn">再记一条</button>
     </div>
   </div>
 </div>
@@ -214,19 +215,19 @@ function showConn(state, text) {
 }
 function checkConnection() {
   appsUrl = getUrl();
-  if (!appsUrl) { showSetup(true); showConn("bad", "⚠️ 还没设置 CRM 后端地址"); return; }
+  if (!appsUrl) { showSetup(true); showConn("bad", "还没设置 CRM 后端地址"); return; }
   showSetup(false);
-  showConn("", "⏳ 正在连接 CRM…");
+  showConn("", "正在连接 CRM…");
   apiGet("crm_ping").then(function (r) {
     if (r && r.ok) {
-      showConn("ok", "✅ 已连接 CRM" + (r.version ? "  v" + r.version : ""));
+      showConn("ok", "已连接 CRM" + (r.version ? "  v" + r.version : ""));
       showForm();
     } else {
-      showConn("bad", "❌ 连接失败：后端没有正常回应");
+      showConn("bad", "连接失败：后端没有正常回应");
       showSetup(true);
     }
   }).catch(function () {
-    showConn("bad", "❌ 连不上后端，请检查地址或网络");
+    showConn("bad", "连不上后端，请检查地址或网络");
     showSetup(true);
   });
 }
@@ -255,7 +256,7 @@ function applyPrefill() {
     if (advanced[k] && PREFILL[k]) openMore = true;
   });
   if (openMore) { var d = document.querySelector("#form details"); if (d) d.open = true; }
-  var msg = $("msg"); if (msg) { msg.className = ""; msg.textContent = "✅ 已为你预填，请核对后提交"; }
+  var msg = $("msg"); if (msg) { msg.className = ""; msg.textContent = "已为你预填，请核对后提交"; }
 }
 
 // ── View switching ──────────────────────────────────────────────────────────
@@ -298,7 +299,7 @@ function submitInquiry(ev) {
   var btn = $("submitBtn");
   btn.disabled = true;
   msg.className = "";
-  msg.textContent = "⏳ 正在提交…";
+  msg.textContent = "正在提交…";
 
   // 1) read tasks to compute the next INQ number, 2) post the new inquiry task
   apiGet("crm_getTasks").then(function (r) {
@@ -319,7 +320,7 @@ function submitInquiry(ev) {
     });
   }).catch(function (e) {
     msg.className = "err";
-    msg.textContent = "❌ 提交失败：" + (e && e.message ? e.message : "请重试") + "（数据未保存）";
+    msg.textContent = "提交失败：" + (e && e.message ? e.message : "请重试") + "（数据未保存）";
   }).then(function () { btn.disabled = false; });
 }
 

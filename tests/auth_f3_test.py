@@ -318,6 +318,12 @@ class Env:
         self.ctx.close()
 
 
+def cut_invoice_form(h):
+    # crm v2.78 (2026-12-22): the "Save Invoice" form was removed on purpose. Only the block between the heading and the filter buttons
+    # is left out of the comparison with the old page; tests/invoices_test.py checks what stands there now.
+    return re.sub(r'(Invoices</h3>).*?(<button class="qf-chip[^>]*data-inv-filter="all")', r"\1\2", h or "", count=1, flags=re.S)
+
+
 def norm(h):
     h = re.sub(r"updated \d\d:\d\d|\d\d:\d\d:\d\d|\d{1,2}:\d\d\s?(am|pm|AM|PM)", "", h)
     return h.replace("generator.html", "index.html")
@@ -421,11 +427,14 @@ def main():
             for ident, refkey in [("admin", "legacy-admin"), ("legacy-admin", "legacy-admin"), ("agent", "legacy-agent"), ("legacy-agent", "legacy-agent")]:
                 f = Fake(template); env = Env(br, f, ident)
                 got = crm_grab(env, base_new, page, shot="%s_%s" % (tag, ident))
+                assert "Save Invoice" in ref[refkey][0]["invoices"] and "Save Invoice" not in got["invoices"]
+                old_inv, got["invoices"] = cut_invoice_form(ref[refkey][0]["invoices"]), cut_invoice_form(got["invoices"])
+                ref_tabs = dict(ref[refkey][0], invoices=old_inv)
                 calls = sorted(c["action"] for c in f.calls if c["action"] not in ("auth_me",))
-                diff = [t for t in TABS if got[t] != ref[refkey][0][t]]
+                diff = [t for t in TABS if got[t] != ref_tabs[t]]
                 hint = ""
                 if diff:
-                    a, b = ref[refkey][0][diff[0]] or "", got[diff[0]] or ""
+                    a, b = ref_tabs[diff[0]] or "", got[diff[0]] or ""
                     i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b)))
                     hint = " first difference in %s: today=%r new=%r" % (diff[0], a[max(0, i - 80):i + 80], b[max(0, i - 80):i + 80])
                 check("%s %s: every tab identical to today's page (%s)" % (tag, ident, refkey), not diff, "differs: %s%s" % (diff, hint))

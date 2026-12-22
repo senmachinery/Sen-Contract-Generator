@@ -162,8 +162,8 @@
 
   // The account block shown in a page's Settings / Account dialog.
   function accountBox() {
-    var box = el('div', { 'class': 'sen-account', style: 'border:1px solid #d9cfb5;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:13px;line-height:1.5' });
-    var btnStyle = 'margin-top:8px;margin-right:6px;padding:6px 12px;border:1px solid #1a1a1a;border-radius:6px;background:#fff;color:#1a1a1a;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block';
+    var box = el('div', { 'class': 'sen-account', style: 'border:1px solid #e4e4e0;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.5' });
+    var btnStyle = 'margin-top:8px;margin-right:6px;padding:7px 12px;border:1px solid #d3d3ce;border-radius:9px;background:#fff;color:#111214;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block';
     if (mode === 'session') {
       var u = (A && A.user()) || {};
       box.appendChild(el('div', { style: 'font-weight:700' }, 'Signed in'));
@@ -195,15 +195,15 @@
   function block(msg) {
     whenDom(function () {
       if (global.document.getElementById('sen-block')) return;
-      var ov = el('div', { id: 'sen-block', role: 'alert', style: 'position:fixed;inset:0;z-index:2147483000;background:#fbf5e6;display:flex;align-items:center;justify-content:center;padding:16px;font-family:"Segoe UI",Arial,sans-serif;color:#1a1a1a' });
-      var card = el('div', { style: 'background:#fffdf8;border:2px solid #1a1a1a;border-radius:16px;box-shadow:4px 4px 0 #1a1a1a;padding:22px;max-width:420px;width:100%;text-align:center' });
-      card.appendChild(el('div', { style: 'font-size:18px;font-weight:800;margin-bottom:8px' }, msg));
+      var ov = el('div', { id: 'sen-block', role: 'alert', style: 'position:fixed;inset:0;z-index:2147483000;background:#f6f6f4;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Geist,"Segoe UI",Arial,sans-serif;color:#111214' });
+      var card = el('div', { style: 'background:#fff;border:1px solid #e4e4e0;border-radius:18px;padding:26px;max-width:420px;width:100%;text-align:center' });
+      card.appendChild(el('div', { style: 'font-size:18px;font-weight:600;margin-bottom:8px' }, msg));
       var row = el('div', { style: 'display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px' });
-      var bs = 'padding:8px 14px;border:2px solid #1a1a1a;border-radius:10px;background:#ffd23f;color:#1a1a1a;font-weight:700;font-size:13px;text-decoration:none;cursor:pointer';
+      var bs = 'padding:8px 14px;border:1px solid #111214;border-radius:10px;background:#111214;color:#ffffff;font-weight:600;font-size:13px;text-decoration:none;cursor:pointer';
       if (mode === 'session') {
         var home = A.homeFor(A.user(), pages);
         if (home && home !== currentRelative()) row.appendChild(el('a', { href: home, style: bs }, 'Go to my start page'));
-        var so = el('button', { type: 'button', style: bs.replace('#ffd23f', '#fff') }, 'Sign out');
+        var so = el('button', { type: 'button', style: bs.replace('background:#111214;color:#ffffff', 'background:#fff;color:#111214') }, 'Sign out');
         so.addEventListener('click', function () { signOut(); });
         row.appendChild(so);
       }
