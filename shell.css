@@ -37,7 +37,7 @@ body.p{margin:0;background:#f6f6f4;color:#111214;font:16px/1.45 "Geist","Segoe U
 .p-h a,.p-h button,.p-h span{font:inherit;font-size:15px;color:#63656b;background:none;border:0;padding:6px 0;white-space:nowrap}
 .p-h a,.p-h button{text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .p-c{background:#fff;border:1px solid #e4e4e0;border-radius:16px;overflow:hidden}
-.p-c>*+*{border-top:1px solid #e4e4e0}
+.p .p-c>*+*{border-top:1px solid #e4e4e0}
 .p-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;min-height:66px;background:none;border:0;font:inherit;color:inherit;text-align:left;text-decoration:none}
 a.p-row,button.p-row,button.p-tx{cursor:pointer}
 a.p-row:hover,button.p-row:hover{background:#fafaf8}

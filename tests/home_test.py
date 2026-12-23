@@ -189,6 +189,49 @@ def payments_and_months(br):
     e.end()
 
 
+@test
+def search_cases(br):
+    f = Fake(); e = Env(br, f, page="find.html?q=orchid"); t = e.text()
+    assert t.startswith("PT Orchid Duta Sarana Indonesia · customer of Max Mr Tan · 0812-555-0101 · orchid@example.com WhatsApp Call New quote"), t
+    assert "All 6" in e.text("#f-con") and "26-3059 · USD 45,700" in e.text("#f-con") and "S26-1511" in e.text("#f-inv") and "Paid" in e.text("#f-inv") and "Asked about the FX-450" in e.text("#f-fu") and "All 2" in e.text("#f-fu"), t
+    assert e.page.locator(".p-acts a").nth(0).get_attribute("href") == "https://wa.me/628125550101" and "customer=PT%20Orchid" in e.page.locator(".p-acts a").nth(2).get_attribute("href")
+    e.wide(); e.shot("find_phone.png", True)
+    e.tap(e.page.locator("#f-con button", has_text="All 6")); rows = e.page.locator("#f-con .p-row").all_inner_texts()
+    word = {n: next(r for r in rows if n in r).split("\n")[-1] for n in ("2921", "2714", "2715", "2716", "2717")}
+    assert word == {"2921": "Quoted", "2714": "Paid", "2715": "Lost", "2716": "On hold", "2717": "Signed"}, word
+    e.page.evaluate("window.open=(u,t)=>{window.__open=[u,t]}"); e.page.locator("#f-con .p-row", has_text="2921").click()
+    assert e.page.evaluate("window.__open") == ["generator.html?preview=SEN%2FSC%2FNR%2F26-2921", "_blank"]
+
+    def ask(q):
+        e.page.fill("#sh-q", q); e.page.wait_for_timeout(450); return e.text()
+    for q in ("p.t. ORCHID", "orchidduta", "duta  orchid", "PT. Orchid Duta Sarana", "26-2921", "2921", "sen/sc/nr/26-2921", "1511", "S26-1511", "s261511"):
+        assert ask(q).startswith("PT Orchid Duta Sarana"), (q, e.text())
+    for q in ("2887", "26-2887", "26-2887(b)", "tulip label", "TULIP LABEL SDN BHD", "S26-2204"):
+        assert ask(q).startswith("Tulip Label Sdn. Bhd."), (q, e.text())
+    assert "26-2887(B)" in (ask("2887(b)") and e.page.locator("#f-con .p-row").first.inner_text()), "the number that was typed stands first"
+    t = ask("3118"); assert t.startswith("2 matches") and "Rose Print" in t and "Daisy Sticker" in t and "Ceramic" in t and "Old line" not in t, t
+    e.shot("find_several_phone.png"); e.tap(e.page.locator(".p-row", has_text="Rose Print")); assert e.text().startswith("Rose Print") and "S26-2198" in e.text("#f-inv")
+    e.page.go_back(); e.page.wait_for_timeout(400); assert e.text().startswith("2 matches")
+    t = ask("lily label"); assert t.startswith("3 matches"), t                                   # PT … and … Sdn Bhd are not put together
+    t = ask("quiet"); assert t.startswith("Quiet Customer customer of Manoel") and "None yet." in t and "WhatsApp" not in t, t
+    assert ask("zzz").startswith("Nothing found") and ask("a").startswith("Type") is False
+    assert "Type a customer name" in ask("") and "onerror" in ask("26-3003")
+    e.end()
+
+
+@test
+def search_from_any_page_by_role(br):
+    for who, invoices in (("sales", False), ("agent", False), ("payer", True), ("admin", True)):
+        f = Fake(); e = Env(br, f, who, False); e.page.fill("#sh-q", "2204" if invoices else "tulip"); e.page.press("#sh-q", "Enter"); e.page.wait_for_url("**/find.html?q=*"); e.page.wait_for_selector("h1"); e.page.wait_for_timeout(500)
+        assert e.text().startswith("Tulip Label Sdn. Bhd.") and (e.page.locator("#f-inv").count() == 1) == invoices and ("inv_list" in {c["action"] for c in f.calls}) == invoices, (who, e.text())
+        if who == "payer":
+            assert e.page.locator("#f-inv a.p-b").get_attribute("href") == "invoices.html?pay=S26-2204"
+        e.wide(); e.shot("find_%s_desktop.png" % who); e.end()
+    f = Fake(); f.refused = {"inv_list", "crm_getFollowups"}; e = Env(br, f, "payer", page="find.html?q=orchid", wait="h1"); assert "Could not" not in e.text() and e.text().startswith("PT Orchid"); e.end()
+    f = Fake(); f.broken = {"customerDB"}; e = Env(br, f, page="find.html?q=orchid", wait="h1"); assert "Could not load the customer file: The system is busy" in e.text() and "26-2921" in e.text(); e.end()
+    f = Fake(); f.slow = {"customerDB": 3}; e = Env(br, f, page="find.html?q=orchid", wait=None); e.page.wait_for_selector("h1"); assert "Mr Tan" in e.text(); e.end()
+
+
 if __name__ == "__main__":
     fd.BASE, bad = f3.serve(f3.ROOT), 0
     with sync_playwright() as p:
