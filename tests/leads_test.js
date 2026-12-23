@@ -1,6 +1,6 @@
 // A website form that came after the radar looked is a new question: it must show as waiting, also when the same person was marked Replied or Not a lead before.
 // Run: node tests/leads_test.js
-const fs = require('fs'), path = require('path'), src = fs.readFileSync(path.join(__dirname, '..', 'crm.html'), 'utf8');
+const fs = require('fs'), path = require('path'), src = fs.readFileSync(path.join(__dirname, '..', 'day-list.js'), 'utf8');
 const body = src.slice(src.indexOf('function ldCards_()'), src.indexOf('function ldWaiting_()')), H = 3600e3, now = Date.now();
 const run = (list, marks, inqs) => new Function('LEADS', 'INQUIRIES_STATE', 'TASKS_STATE', 'localISO', 'daysAgo', body + ';return ldCards_();')(
   { list, marks, replied: {} }, { inquiries: inqs }, { loaded: true }, d => d.toISOString().slice(0, 10), s => Math.floor((now - Date.parse(s)) / 86400e3));

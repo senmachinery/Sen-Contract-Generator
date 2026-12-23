@@ -713,14 +713,16 @@ def main():
         # ================= Today =================
         f = Fake(template); env = Env(br, f, "legacy-admin", old=True)
         env.page.goto(base_old + "today.html"); env.page.wait_for_timeout(3000)
-        ref_today = norm(env.page.evaluate("document.getElementById('body').innerHTML")); ref_calls = sorted(c["action"] for c in f.calls)
+        # today v1.7 changed two things on purpose (tests/today_test.py): the My pipeline / Hot deals numbers and the "Chase now" panel. Everything else stays the same.
+        rest = "(()=>{const e=document.getElementById('body').cloneNode(true);e.querySelectorAll('.stats .st:nth-child(2),.stats .st:nth-child(3),.main>:first-child').forEach(x=>x.remove());return e.innerHTML})()"
+        ref_today = norm(env.page.evaluate(rest)); ref_calls = sorted(c["action"] for c in f.calls)
         env.close()
         for ident in ["admin", "legacy-admin"]:
             f = Fake(template); env = Env(br, f, ident)
             env.page.goto(base_new + "today.html"); env.page.wait_for_timeout(3000)
-            got = norm(env.page.evaluate("document.getElementById('body').innerHTML"))
-            check("today %s: same as today's page" % ident, got == ref_today)
-            check("today %s: same calls, no errors / CSP" % ident, sorted(c["action"] for c in f.calls if c["action"] != "auth_me") == ref_calls and not env.errors and not env.csp(), "; ".join(env.errors) + str(env.csp()))
+            got = norm(env.page.evaluate(rest))
+            check("today %s: same as today's page" % ident, got == ref_today and len(got) > 500)
+            check("today %s: same calls, no errors / CSP" % ident, sorted(c["action"] for c in f.calls if c["action"] != "auth_me") == sorted(ref_calls + ["crm_fuDay", "crm_getTasks", "crm_leads"]) and not env.errors and not env.csp(), "; ".join(env.errors) + str(env.csp()))
             env.page.screenshot(path=str(SHOTS / ("today_%s.png" % ident)))
             env.close()
         for ident in ["sales", "agent"]:

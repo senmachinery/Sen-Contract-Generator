@@ -3,8 +3,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com https://open.er-api.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <script src="auth.js"></script>
 <script src="auth-page.js" data-page="today"></script>
+<script src="day-list.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Sen Today v1.6</title>
+<title>Sen Today v1.7</title>
+<!-- Sen Today v1.7 (2026-12-23): My pipeline counts the BIGGEST open quote of each customer (was the latest: a small parts quote hid the machine), and the customer file says whose customer it is, the contract only when the file is empty. "Chase now" is replaced by "Follow up today" (the same card as in the CRM, day-list.js) and one line with the people waiting for an answer. -->
 <!-- Sen Today v1.5 (2026-12-22, account login, plan 12 package F3): loads auth.js + auth-page.js. A signed-in account reaches the backend with its session (fixed backend address, never a token); only accounts whose pages include "today" (Admin) may open it, others see "Not available for your account."; a device with no session goes to login.html, except an old-key device during the 24-30 Dec coexistence, which works as before. Content-Security-Policy added. Numbers and layout unchanged. -->
 <meta name="theme-color" content="#f6f6f4">
 <link rel="apple-touch-icon" href="icon-crm-180.png">
@@ -17,6 +19,7 @@
      v1.1: CRM links now open crm-c.html (C suite). v1.0 — standalone neo-brutalist home page (direction C). Read-only.
      Uses the SAME backend URL + access token as crm.html (localStorage keys sen_crm_apps_script_url / sen_api_token,
      same origin on GitHub Pages). Calls only crm_getAllContracts, customerDB, crm_getFollowups. -->
+<link rel="stylesheet" href="day-list.css">
 <style>
 /* Style A (2026-12-22): clean light company look. The markup below still carries inline colours of the old skin; the !important rules here replace them. */
 :root{--bg:#f6f6f4;--ink:#111214;--mut:#63656b;--line:#e4e4e0;--line2:#d3d3ce;--soft:#f3f3f1;--red:#ed262c;--red-d:#cf1f25;--wht:#fff;--ff:Geist,"Segoe UI",system-ui,sans-serif}
@@ -35,7 +38,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.8px;line-height:1.1}
 .btn:hover{background:var(--soft);border-color:#bdbdb7}
 .btn.y{background:var(--ink);border-color:var(--ink);color:#fff}
 .btn.y:hover{background:#2c2e33}
-.btn:focus-visible,a:focus-visible,.row:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.btn:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .me{width:36px;height:36px;border-radius:50%;background:var(--ink);display:grid;place-items:center;font-weight:600;font-size:13px;color:#fff;flex:none}
 .b{background:#fff!important;color:var(--ink)!important;border:1px solid var(--line);border-radius:20px;position:relative;min-width:0}
 .ready .b.anim{opacity:0;transform:translateY(12px);animation:pop .6s cubic-bezier(.2,.8,.2,1) forwards}
@@ -54,27 +57,12 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.8px;line-height:1.1}
 .main{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;margin-bottom:14px}
 .main>.pan:last-child{display:flex;flex-direction:column}
 .main>.pan:last-child .chart{flex:1;height:auto;min-height:260px}
-.mv{display:none}
 .pan{padding:22px}
 .ph{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;gap:10px}
 .ph h2{font-size:18px;font-weight:700;letter-spacing:-.4px}
 .ph a{display:inline-block;font-size:13px;color:var(--mut);text-decoration:none;white-space:nowrap;text-transform:lowercase}
 .ph a::first-letter{text-transform:uppercase}
 .ph a:hover{color:var(--ink)}
-.row{display:flex;align-items:center;gap:14px;padding:12px 8px;border-radius:12px;text-decoration:none;color:var(--ink)}
-.row+.row{border-top:1px solid #eeeeeb;border-radius:0}
-.ready .row.anim{opacity:0;transform:translateY(8px);animation:pop .5s cubic-bezier(.2,.8,.2,1) forwards}
-@media(hover:hover){.row{transition:background .15s}.row:hover{background:#fafaf8}}
-.age{width:54px;flex:none;background:none!important;color:var(--red-d)!important;text-align:center;font-weight:700;font-size:22px;letter-spacing:-1px;line-height:1.15;font-variant-numeric:tabular-nums}
-.age span{display:block;font-size:11px;font-weight:400;letter-spacing:0;color:var(--mut);text-transform:lowercase}
-.who{flex:1;min-width:0}
-.who>b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.who>span{font-size:13px;color:var(--mut);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.val{font-weight:600;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.wa{width:40px;height:40px;flex:none;border:1px solid var(--line);border-radius:12px;background:#fff;display:grid;place-items:center;transition:background .15s,border-color .15s}
-@media(hover:hover){.wa:hover{background:var(--soft);border-color:var(--line2)}}
-.wa svg{width:19px;height:19px;fill:#1fa855}
-.empty{font-size:13.5px;color:var(--mut);padding:22px;text-align:center}
 .chart{display:flex;align-items:flex-end;gap:12px;height:260px;padding:26px 4px 0}
 .col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:4px;height:100%;position:relative}
 .bar{width:44%;max-width:26px;border-radius:8px 8px 4px 4px;transform:scaleY(0);transform-origin:bottom;transition:transform .9s cubic-bezier(.2,.8,.2,1);will-change:transform}
@@ -101,6 +89,11 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.8px;line-height:1.1}
 .skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,#ffffffaa,transparent);animation:shim 1.3s infinite}
 @keyframes shim{to{transform:translateX(100%)}}
 .sk-n{height:44px;width:60%;margin-top:14px}.sk-k{height:14px;width:45%}.sk-row{height:62px;margin-bottom:10px;border-radius:12px}
+/* v1.7: the day's list, the people waiting */
+.day{min-width:0}.day #fu5{border-radius:20px}
+.wait{display:block;padding:18px;text-decoration:none;font-size:17px;color:var(--ink)}.wait b{font-weight:600}.wait i{display:block;font-style:normal;font-size:15px;text-decoration:underline;text-underline-offset:3px;margin-top:4px}.wait span{display:block;font-size:14px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111214;color:#fff;border-radius:12px;padding:12px 18px;font-size:15px;font-weight:500;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}
+#toast.show{opacity:1}#toast.error{background:#cf1f25}
 /* error */
 .err{padding:24px;margin-bottom:14px}
 .err h2{font-size:20px;font-weight:700;letter-spacing:-.4px;margin-bottom:6px}
@@ -116,9 +109,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.8px;line-height:1.1}
  .b{border-radius:18px}
  .main{grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:10px}
  .pan{padding:18px}
- .row{padding:12px 2px;gap:10px}.age{width:46px;font-size:20px}
  .main>.pan:last-child .chart{min-height:190px;gap:8px}
- .val{display:none}.mv{display:inline;font-weight:600;font-size:13px;color:var(--ink);margin-right:6px}
  .tiles{grid-template-columns:repeat(3,1fr)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.tick div{animation:none}}
@@ -130,6 +121,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.8px;line-height:1.1}
 <div id="body"></div>
 <div class="foot" id="foot"></div>
 </div>
+<div id="toast" role="status"></div>
 <script>
 'use strict';
 // ─── Same auth/API mechanism as crm.html (copied: apiGet / token keys) ───
@@ -272,21 +264,6 @@ const NO_CHASE = ['neha label'];
 function noChaseSet(){ const s = new Set(NO_CHASE); try { (JSON.parse(lsGet(FNL_NOCHASE_KEY) || '[]') || []).forEach(n => s.add(String(n).trim().toLowerCase())); } catch(e){} return s; }
 function excluded(co, set){ const l = String(co || '').trim().toLowerCase(); return set.has(l) || l.includes('citra label'); }
 const ckey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const WA_CC = { 'Malaysia':'60','Indonesia':'62','Philippines':'63','Singapore':'65','Thailand':'66','Vietnam':'84','South Korea':'82','Korea':'82','Japan':'81','China':'86','India':'91','Taiwan':'886','Hong Kong':'852','Australia':'61','Bangladesh':'880','Sri Lanka':'94','Myanmar':'95','Cambodia':'855','Brunei':'673','Pakistan':'92','UAE':'971','Saudi Arabia':'966','USA':'1','UK':'44' };
-function guessCountry(company, addr){
-  const blob = (addr || '') + ' ' + (company || '');
-  for (const k of Object.keys(WA_CC)) if (new RegExp('\\b' + k + '\\b', 'i').test(blob)) return k;
-  if (/^\s*(PT|CV|UD)\b\.?/i.test(company || '')) return 'Indonesia';
-  return 'Malaysia';
-}
-function waNumber(tel, country){   // same rule as crm.html v2.54
-  let d = String(tel || '').split(/[\/,;]/)[0].replace(/[^0-9+]/g, '');
-  if (!d) return '';
-  if (d.startsWith('+')) return d.slice(1);
-  if (d.startsWith('00')) return d.slice(2);
-  if (d.startsWith('0')) return (WA_CC[country] || '60') + d.slice(1);
-  return d;
-}
 // Local (MYT/browser) calendar date of a sheet date: ISO strings are UTC midnight-ish → convert; DD/MM/YYYY supported.
 function localDate(v){
   if (!v) return null;
@@ -331,9 +308,10 @@ function compute(cRes, custRes, fuRes){
   });
   const C = Object.values(seen).concat(blanks);
   C.forEach(c => { c.d = localDate(c.date); });
-  const defRep = {}, contact = {};
-  custs.forEach(x => { if (!x.company) return; defRep[x.company.trim().toLowerCase()] = x.defaultRep || ''; contact[ckey(x.company)] = { tel: x.tel || '', addr: x.addr || x.address || '' }; });
+  const defRep = {};
+  custs.forEach(x => { if (!x.company) return; const k = x.company.trim().toLowerCase(); defRep[k] = x.defaultRep || defRep[k] || ''; });
   const rep = c => repCanon(c.salesRep || defRep[c.company.toLowerCase()] || '');
+  const owner = c => repCanon(defRep[c.company.toLowerCase()] || c.salesRep || '');   // v1.7: whose customer = the customer file first
   const nc = noChaseSet();
 
   // 1) Signed this year — exactly the CRM Target tab's count: new-machine UNITS of the contracts MARKED signed this year (v1.4: the 2026-12-20 units rule).
@@ -348,22 +326,21 @@ function compute(cRes, custRes, fuRes){
   const lt = {};
   fus.forEach(f => { const d = localDate(f.date); if (!d || d > today) return; const k = ckey(f.customer); if (!lt[k] || d > lt[k]) lt[k] = d; });
 
-  // 3) My pipeline — Max's open quotes, last 12 months, latest quote per customer only
+  // 3) My pipeline — Max's open quotes, last 12 months, the biggest quote (in USD) per customer (v1.7; was the latest)
   const cut = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 365), by = {};   // v1.3: 365 calendar days back (same day as before; no daylight-saving hour on other devices)
   C.forEach(c => {
-    if (!OPEN.includes(c.status) || !c.d || c.d < cut || rep(c) !== 'Max' || excluded(c.company, nc)) return;
-    const k = c.company.toLowerCase(), p = by[k];
-    if (!p || c.d > p.d || (+c.d === +p.d && c.contractNo > p.contractNo)) by[k] = c;
+    if (!OPEN.includes(c.status) || !c.d || c.d < cut || owner(c) !== 'Max' || excluded(c.company, nc)) return;
+    const k = c.company.toLowerCase(), usd = toUSD(c.amount, c.currency) || 0, p = by[k];
+    if (!p) { by[k] = { co: c.company, m: c.machine, usd, d: c.d, last: c.d }; return; }
+    if (usd > p.usd || (usd === p.usd && c.d > p.d)) Object.assign(p, { m: c.machine, usd, d: c.d });
+    if (c.d > p.last) p.last = c.d;   // the newest quote still counts as a touch
   });
-  const rows = Object.values(by).map(c => {
-    const t = (lt[ckey(c.company)] && lt[ckey(c.company)] > c.d) ? lt[ckey(c.company)] : c.d;
-    const ct = contact[ckey(c.company)] || {};
-    return { co: c.company, m: c.machine, usd: toUSD(c.amount, c.currency) || 0, days: Math.round((today - t) / DAY),
-      wa: waNumber(ct.tel, guessCountry(c.company, ct.addr)) };
+  const rows = Object.values(by).map(p => {
+    const f = lt[ckey(p.co)], t = f && f > p.last ? f : p.last;
+    return { co: p.co, m: p.m, usd: p.usd, days: Math.round((today - t) / DAY) };
   });
   const pipeUSD = rows.reduce((a, r) => a + r.usd, 0);
   const hot = rows.filter(r => r.usd >= 100000 && r.days <= 30);
-  const chase = rows.filter(r => r.days >= 14).sort((a, b) => b.usd - a.usd).slice(0, 5);
 
   // 4) Quotes (Funnel definition: everything except Price List / Sales Contract)
   const Q = C.filter(c => c.status !== 'Price List' && c.status !== 'Sales Contract' && c.d);
@@ -374,7 +351,7 @@ function compute(cRes, custRes, fuRes){
     const ms = Q.filter(c => c.d.getFullYear() === y && c.d.getMonth() === mo);
     months.push({ lbl: md.toLocaleString('en-US', { month: 'short' }), q: ms.length, w: ms.filter(c => WON.includes(c.status) || c.signedDate).length });
   }
-  return { Y, signed: signed.reduce((n, s) => n + s.units, 0), pipeUSD, pipeCos: rows.length, hot: hot.length, chase, quotesMonth: qMonth.length,
+  return { Y, signed: signed.reduce((n, s) => n + s.units, 0), pipeUSD, pipeCos: rows.length, hot: hot.length, quotesMonth: qMonth.length,
     quotesMonthMine: qMonth.filter(c => rep(c) === 'Max').length, monthName: today.toLocaleString('en-US', { month: 'short' }),
     months, openDeals: C.filter(c => OPEN.includes(c.status)).length, customers: custs.length,
     quotesYTD: Q.filter(c => c.d.getFullYear() === Y).length };
@@ -383,20 +360,49 @@ function compute(cRes, custRes, fuRes){
 // ─── Render ───
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const $ = id => document.getElementById(id);
-const WA = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>';
-const OPEN_IC = '<svg viewBox="0 0 24 24" style="fill:none;stroke:#111;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>';
 const IC = {Pipeline:'<path d="M4 6h16M4 12h10M4 18h6"/>',Customers:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/>',Target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',Funnel:'<path d="M3 4h18l-7 9v7l-4-2v-5z"/>',Tasks:'<path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',Invoices:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/>',Inquiries:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',Reps:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',"3D Factory":'<path d="M12 2l9 5v10l-9 5-9-5V7zM12 22V12M21 7l-9 5-9-5"/>'};
 const TC = ['#ffd23f','#ff9ad5','#5b8cff','#4fe0a5','#fff','#ffd23f','#ff9ad5','#4fe0a5','#5b8cff'];
 const fmtK = u => '$' + (u >= 1e6 ? (u / 1e6).toFixed(2) + 'M' : Math.round(u / 1000) + 'k');
-const ageColor = d => d > 100 ? 'var(--red);color:#fff' : d > 70 ? 'var(--yel)' : 'var(--min)';
-const crmCustomer = co => 'crm-c.html?customer=' + encodeURIComponent(co);
+
+// ─── v1.7: "Follow up today" and the people waiting: the same code as the CRM (day-list.js); here only what belongs to this page ───
+const DAY_SLOT = '<div class="day"><div id="day-fu"></div><a class="b wait" id="day-wait" href="crm-c.html#inquiries"></a></div>';
+const escapeHtml = esc, jsArg = v => esc(JSON.stringify(v == null ? '' : String(v)));
+const localISO = d => { d = d || new Date(); return klISO_(d) || deviceISO_(d); };
+const toIsoDate = v => { const d = localDate(v); return d ? deviceISO_(d) : ''; };
+const daysAgo = v => { const d = localDate(v), t = localDate(klDay_()); return d ? Math.round((t - d) / DAY) : null; };
+async function apiPostStrict(action, data){   // as in crm.html: a reply with an error is a failure
+  const tok = getApiToken(), body = { action, ...data }; if (tok) body.token = tok;
+  const r = await fetch(SenPage.backendUrl, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } }), j = await r.json();
+  if (!j || j.error || j.ok === false) throw new Error((j && j.error) ? String(j.error) : 'Not saved (no reply from the server)');
+  return j;
+}
+let _toastT = null;
+function showToast(msg, type, ms){ const t = $('toast'); t.textContent = msg; t.className = 'show ' + (type || ''); clearTimeout(_toastT); _toastT = setTimeout(() => { t.className = ''; }, ms || 3000); }
+function fu5Box_(){ const s = $('day-fu'); if (!s) return null; const box = document.createElement('div'); box.id = 'fu5'; s.appendChild(box); return box; }
+function fu5Seen_(){}
+let _inqErr = false;   // the website inquiries (task list) could not be read: the number would be too low
+function ldShow_(){
+  const a = $('day-wait'); if (!a) return;
+  const L = LEADS.list, n = ldWaiting_().length, old = L && Date.now() - L.readAt > LD_OLD_MS, when = L ? fu5Time_(L.readAt) + ' on ' + new Date(L.readAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kuala_Lumpur' }) : '';
+  const bad = LEADS.err ? 'Could not load the people waiting: ' + LEADS.err : !LEADS.ok || !(TASKS_STATE.loaded || _inqErr) ? '' : !L ? 'The list of WhatsApp, Facebook, Instagram and e-mail is missing: only website inquiries are counted.' : old ? 'This list is old (read ' + when + '): newer messages are not here.' : _inqErr ? 'Website inquiries could not be read: there may be more.' : '';
+  const wait = !LEADS.err && (!LEADS.ok || !(TASKS_STATE.loaded || _inqErr));
+  a.innerHTML = (wait ? '<b>Checking who is waiting for an answer…</b>' : LEADS.err && !LEADS.ok ? '<b>People waiting for an answer</b>' : `<b>${n === 1 ? '1 person' : n + ' people'} waiting for an answer</b>`) + (bad ? `<span class="fu5-bad">${esc(bad)}</span>` : '') + '<i>Open Inquiries →</i>';
+}
+function dayShow_(){ if (FU5.at) fu5Render(); ldShow_(); }
+async function dayLoad_(){
+  fu5Load(); leadsLoad();
+  try { const r = await apiGet('crm_getTasks'); if (!r || !Array.isArray(r.tasks)) throw new Error('no tasks'); TASKS_STATE.tasks = r.tasks; TASKS_STATE.loaded = true; _inqErr = false; rebuildInquiriesFromTasks(); }
+  catch (e) { _inqErr = true; }
+  ldShow_();
+}
 
 function skeleton(){
   const st = ['var(--yel)','var(--blu)','var(--red)','var(--min)'].map(c => `<div class="b st" style="background:${c}"><div class="skel sk-k"></div><div class="skel sk-n"></div></div>`).join('');
   $('body').innerHTML = `<section class="stats">${st}</section>
-  <section class="main"><div class="b pan"><div class="ph"><h2>Chase now</h2></div>${'<div class="skel sk-row"></div>'.repeat(5)}</div>
+  <section class="main">${DAY_SLOT}
   <div class="b pan"><div class="ph"><h2>Quotes vs won</h2></div><div class="skel" style="flex:1;min-height:220px"></div></div></section>`;
   $('tk').innerHTML = '<span>★ LOADING LIVE CRM DATA…</span>'.repeat(8);
+  dayShow_();
 }
 
 function showError(kind, msg){
@@ -406,23 +412,17 @@ function showError(kind, msg){
     : kind === 'unauthorized'
     ? '<h2>Access token needed</h2><p>The CRM backend refused the request. Paste the access token when asked (same token as the CRM), or open the CRM to set it.</p><button class="btn y" onclick="load(true)">Try again</button> <a class="btn" href="crm-c.html">Open CRM</a>'
     : `<h2>Couldn’t load CRM data</h2><p>${esc(msg || 'Network error')} — check your connection and retry.</p><button class="btn y" onclick="load(true)">Retry</button> <a class="btn" href="crm-c.html">Open CRM</a>`;
-  $('body').innerHTML = `<div class="b err">${txt}</div>`;
+  $('body').innerHTML = `<div class="b err">${txt}</div>` + (kind === 'net' ? DAY_SLOT : '');
+  dayShow_();
   $('tk').innerHTML = '<span>★ OFFLINE</span>'.repeat(8);
 }
 
 function render(D){
   const pm = D.pipeUSD / 1e6;
-  const top = D.chase[0];
   const tk = `<span>★ ${D.signed} / ${TARGET_PER_YEAR} NEW MACHINES SIGNED ${D.Y}</span><span>★ $${pm.toFixed(2)}M MY PIPELINE</span><span>★ ${D.hot} HOT DEALS</span>` +
-    (top ? `<span>★ CHASE ${esc(top.co.toUpperCase())} · ${top.days} DAYS</span>` : '') + `<span>★ ${D.quotesMonth} QUOTES IN ${D.monthName.toUpperCase()}</span>`;
+    `<span>★ ${D.quotesMonth} QUOTES IN ${D.monthName.toUpperCase()}</span>`;
   $('tk').innerHTML = tk + tk + tk + tk;
   const blocks = Array.from({ length: TARGET_PER_YEAR }, (_, i) => `<i class="${i < D.signed ? 'on' : ''}" style="animation-delay:${.6 + i * .06}s"></i>`).join('');
-  const chase = D.chase.length ? D.chase.map((c, i) => {
-    const waBtn = c.wa
-      ? `<a class="wa" href="https://wa.me/${esc(c.wa)}" target="_blank" rel="noopener" title="WhatsApp" onclick="event.stopPropagation()">${WA}</a>`
-      : `<a class="wa nophone" href="${crmCustomer(c.co)}" title="No phone in CustomerDB — open CRM record" onclick="event.stopPropagation()">${OPEN_IC}</a>`;
-    return `<div class="row anim" role="link" tabindex="0" data-href="${crmCustomer(c.co)}" onclick="location.href=this.dataset.href" onkeydown="if(event.key==='Enter')location.href=this.dataset.href" style="cursor:pointer;animation-delay:${.55 + i * .09}s"><div class="age" style="background:${ageColor(c.days)}">${c.days}<span>DAYS</span></div><div class="who"><b>${esc(c.co)}</b><span><b class="mv">${fmtK(c.usd)}</b>${esc(c.m)}</span></div><div class="val">${fmtK(c.usd)}</div>${waBtn}</div>`;
-  }).join('') : '<div class="empty">Nothing waiting 14+ days. Nice.</div>';
   const mx = Math.max(1, ...D.months.map(m => m.q));
   const chart = D.months.map(m => `<div class="col" onclick="this.classList.toggle('on')"><span class="tip">${m.q} / ${m.w}</span><div class="bar q" style="height:${m.q / mx * 88}%"></div><div class="bar w" style="height:${Math.max(3, m.w / mx * 88)}%"></div></div>`).join('');
   const tiles = [['Pipeline', D.openDeals + ' open'], ['Customers', String(D.customers)], ['Target', D.signed + ' / ' + TARGET_PER_YEAR], ['Funnel', D.quotesYTD + ' quoted'], ['Tasks', 'to-do'], ['Invoices', 'billing'], ['Inquiries', 'leads'], ['Reps', 'team'], ['3D Factory', 'live']];
@@ -430,17 +430,18 @@ function render(D){
   $('body').innerHTML = `
 <section class="stats">
  <div class="b st anim hov" style="background:var(--yel);animation-delay:.05s"><div class="stk">GOAL ${TARGET_PER_YEAR}</div><div class="k">Signed ${D.Y}</div><div class="n"><span data-n="${D.signed}">0</span><small> / ${TARGET_PER_YEAR}</small></div><div class="blocks">${blocks}</div></div>
- <div class="b st anim hov" style="background:var(--blu);color:#fff;animation-delay:.13s"><div class="k">My pipeline</div><div class="n">$<span data-n="${pm.toFixed(2)}" data-d="2">0</span><small>M</small></div><div class="sub">${D.pipeCos} customers · latest quote each</div></div>
+ <div class="b st anim hov" style="background:var(--blu);color:#fff;animation-delay:.13s"><div class="k">My pipeline</div><div class="n">$<span data-n="${pm.toFixed(2)}" data-d="2">0</span><small>M</small></div><div class="sub">${D.pipeCos} customers · biggest quote each</div></div>
  <div class="b st anim hov" style="background:var(--red);color:#fff;animation-delay:.21s">${D.hot ? '<div class="stk">HOT!</div>' : ''}<div class="k">Hot deals</div><div class="n"><span data-n="${D.hot}">0</span></div><div class="sub">≥ $100k · touched ≤ 30 days</div></div>
  <div class="b st anim hov" style="background:var(--min);animation-delay:.29s"><div class="k">Quotes · ${esc(D.monthName)}</div><div class="n"><span data-n="${D.quotesMonth}">0</span></div><div class="sub">${D.quotesMonthMine} mine · all reps total</div></div>
 </section>
 <section class="main">
- <div class="b pan anim" style="animation-delay:.37s"><div class="stk" style="background:var(--pnk);right:auto;left:18px;transform:rotate(-5deg)">GO GO GO</div><div class="ph"><h2>Chase now</h2><a href="crm-c.html">ALL ${D.pipeCos} →</a></div>${chase}</div>
+ ${DAY_SLOT}
  <div class="b pan anim" style="animation-delay:.45s"><div class="ph"><h2>Quotes vs won</h2><a href="crm-c.html">FUNNEL →</a></div><div class="chart">${chart}</div><div class="ml">${D.months.map(m => `<span>${esc(m.lbl.toUpperCase())}</span>`).join('')}</div><div class="lgd"><span style="background:var(--blu);color:#fff">QUOTES</span><span style="background:var(--red);color:#fff">WON</span></div></div>
 </section>
 <section class="tiles">${tiles.map((t, i) => `<a class="b tile anim hov" href="crm-c.html" style="background:${TC[i]};animation-delay:${.6 + i * .06}s"><div class="ic"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg></div><b>${t[0]}</b><span>${esc(t[1])}</span></a>`).join('')}</section>`;
   const t = new Date();
-  $('foot').innerHTML = `Live CRM data · updated ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')} · Signed = new target machines marked signed this year (same as the CRM Target tab) · Pipeline = Max's open quotes, last 12 months, NEHA LABEL / Citra Label excluded · ≈USD at ${esc(fxNote_())} · Sen Today v1.3`;
+  $('foot').innerHTML = `Live CRM data · updated ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')} · Signed = new target machines marked signed this year (same as the CRM Target tab) · Pipeline = biggest open quote of each of Max's customers, last 12 months, NEHA LABEL / Citra Label excluded · ≈USD at ${esc(fxNote_())} · Sen Today v1.7`;
+  dayShow_();
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   setTimeout(() => {
     document.querySelectorAll('[data-n]').forEach(el => count(el, reduce));
@@ -459,6 +460,7 @@ async function load(){
   if (_loading) return; _loading = true;
   $('refresh').disabled = true;
   skeleton(); document.body.classList.remove('ready');
+  dayLoad_();   // v1.7: does not wait for the numbers
   try {
     const [c, cu, fu] = await Promise.all([
       apiGet('crm_getAllContracts'),

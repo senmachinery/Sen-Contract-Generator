@@ -1,0 +1,17 @@
+/* v2.79: "Follow up today" card (same look in the classic page and in style A) */
+#fu5{background:#fff;border:1px solid #e4e4e0;border-radius:16px;padding:18px;margin-bottom:16px;color:#111214;font-size:15px;line-height:1.5}
+.fu5-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fu5-h h2{font-size:19px;font-weight:700;letter-spacing:-.3px;margin:0}
+.fu5-m{color:#63656b;font-size:14px}
+.fu5-i{border-top:1px solid #eeeeeb;margin-top:14px;padding-top:14px}
+.fu5-l{font-weight:600;font-size:16px;overflow-wrap:anywhere}
+.fu5-d{background:#fafaf8;border:1px solid #eeeeeb;border-radius:10px;padding:10px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px}
+.fu5-warn,.fu5-bad{color:#cf1f25;font-weight:600;margin:6px 0}
+.fu5-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+#fu5 .fu5-b{font-family:inherit;font-weight:600;font-size:17px;background:#111214;color:#fff;border:1px solid #111214;border-radius:12px;min-height:48px;padding:0 34px;cursor:pointer}
+#fu5 .fu5-b:disabled{opacity:.55;cursor:default}
+.fu5-a{background:none;border:0;color:#111214;text-decoration:underline;text-underline-offset:3px;font-family:inherit;font-weight:500;font-size:15px;padding:10px 0;cursor:pointer}
+.fu5-ok{color:#12753f;font-weight:600}
+.fu5-sel{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #111214;border-radius:10px;padding:10px 12px;margin:8px 0}
+.fu5-st{font-size:14px;margin-top:6px}
+@media(max-width:900px){#fu5{padding:15px} #fu5 .fu5-b{width:100%}}
