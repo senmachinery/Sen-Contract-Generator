@@ -1,4 +1,4 @@
-/* Sen auth.js v1.0 (2026-12-21) - shared sign-in module for the account login (plan 12, section 5).
+/* Sen auth.js v1.1 (2026-12-24) - shared sign-in module for the account login (plan 12, section 5).
  * Every page that talks to the backend loads this file and calls:
  *   Auth.require(page)          -> Promise<user>; sends the visitor to login.html when there is no valid session
  *   Auth.get(action, params)    -> Promise<json>; adds sid to the URL, handles the AUTH_* / CONFLICT codes
@@ -25,10 +25,10 @@
   var REDIRECT_URI = OWN_HOST ? 'https://crm.senmachinery.com/login.html' : 'https://senmachinery.github.io/Sen-Contract-Generator/login.html';
   // The only folder whose pages may be returned to after sign-in.
   var APP_DIR = OWN_HOST ? '/' : '/Sen-Contract-Generator/';
-  // Where Sales lands after sign-in (F2). On a narrow screen deals.html itself moves on to team.html.
-  var SALES_HOME = 'deals.html';
+  // Where everybody lands after sign-in (2026-12-24): home.html shows what the account needs today.
+  var HOME = 'home.html';
 
-  var K_SID = 'sen_sid', K_EXP = 'sen_sid_exp', K_USER = 'sen_user';
+  var K_SID = 'sen_sid', K_EXP = 'sen_sid_exp', K_USER = 'sen_user', K_PAGES = 'sen_pages', Q_PREFIX = 'sen_q_';   // sen_pages: what the account may open, for the menu; sen_q_*: lists kept by shell.js
   var K_OLD_TOKEN = 'sen_api_token', K_TEAM_HOME = 'sen_team_home', K_TEAM_KEY = 'sen_team_key', K_TEAM_URL = 'sen_team_url', K_LOGIN_PENDING = 'sen_login_pending';
 
   var MESSAGES = {
@@ -57,7 +57,8 @@
   }
 
   function clearSession() {
-    delBoth(K_SID); delBoth(K_EXP); delBoth(K_USER); delBoth(K_TEAM_HOME);
+    delBoth(K_SID); delBoth(K_EXP); delBoth(K_USER); delBoth(K_PAGES); delBoth(K_TEAM_HOME);
+    try { Object.keys(global.sessionStorage).forEach(function (k) { if (k.indexOf(Q_PREFIX) === 0) global.sessionStorage.removeItem(k); }); } catch (e) {}
     state.user = null; state.pages = [];
   }
 
@@ -85,6 +86,18 @@
     sSet(store, K_USER, JSON.stringify(user || null));
     if (!user || user.role !== 'admin') delBoth(K_OLD_TOKEN);
     state.user = user || null;
+  }
+
+  function keepPages() {   // the menu can be drawn at once on the next page; the backend still decides
+    var s = readSession();
+    if (s) sSet(s.store, K_PAGES, JSON.stringify(state.pages));
+    try { global.document.dispatchEvent(new Event('sen-pages')); } catch (e) {}
+  }
+  function knownPages() {
+    if (state.pages.length) return state.pages.slice();
+    var s = readSession(), p = null;
+    try { p = s && JSON.parse(sGet(s.store, K_PAGES) || 'null'); } catch (e) {}
+    return Array.isArray(p) ? p : [];
   }
 
   /* ---------- navigation helpers ---------- */
@@ -205,6 +218,7 @@
         var s = readSession();
         if (s) sSet(s.store, K_USER, JSON.stringify(r.user));
         if (s && r.exp != null) sSet(s.store, K_EXP, String(r.exp));
+        keepPages();
       }
       return r;
     });
@@ -239,18 +253,11 @@
 
   // Used only by login.html: requests without a session and storing a fresh session.
   function loginRequest(action, body) { return request('POST', action, body || {}, { session: false, redirect: false }); }
-  function acceptLogin(r, remember) { saveSession(r.sid, r.exp, r.user, !!remember); state.pages = Array.isArray(r.pages) ? r.pages.slice() : []; }
-  function homeFor(user, pages) {
-    pages = pages || [];
-    if (user && user.role === 'sales') return SALES_HOME;
-    if (pages.indexOf('crm') >= 0) return 'crm.html';
-    if (pages.indexOf('generator') >= 0) return 'index.html';
-    if (pages.indexOf('team') >= 0) return 'team.html';
-    return 'crm.html';
-  }
+  function acceptLogin(r, remember) { saveSession(r.sid, r.exp, r.user, !!remember); state.pages = Array.isArray(r.pages) ? r.pages.slice() : []; keepPages(); }
+  function homeFor() { return HOME; }
 
   global.Auth = Object.freeze({
-    version: '1.0',
+    version: '1.1',
     config: Object.freeze({ backendUrl: BACKEND_URL, googleClientId: GOOGLE_CLIENT_ID, redirectUri: REDIRECT_URI }),
     require: requirePage,
     get: function (action, params) { return request('GET', action, params); },
@@ -258,6 +265,7 @@
     me: me,
     user: function () { if (!state.user) { var s = readSession(); state.user = s ? s.user : null; } return state.user; },
     pages: function () { return state.pages.slice(); },
+    knownPages: knownPages,
     logout: logout,
     message: message,
     hasSession: function () { return !!readSession(); },
