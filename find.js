@@ -27,11 +27,10 @@
     function group(co) { var k = key(co); if (!k) return null; if (!by[k]) { by[k] = { key: k, core: name(co).core, name: '', names: {}, file: null, con: [], inv: [], fu: [] }; list.push(by[k]); } by[k].names[co] = 1; return by[k]; }
     cust.forEach(function (c) { var g = group(String(c.company || '').trim()); if (g && (!g.file || (!g.file.tel && c.tel))) { g.file = Object.assign({}, g.file || {}, c); g.name = g.name || c.company; } });
     cons.forEach(function (c) { var g = group(String(c.company).trim()); if (g) { g.con.push(c); g.name = g.name || c.company; byNo[String(c.contractNo).trim()] = g; } });
-    // The invoice list uses short names: the linked contract says whose it is, else the same name, else the only customer whose name begins like it.
+    // The invoice list uses short names: the linked contract says whose it is, else the same name. Never a guess: a name that only begins alike stays a customer of its own.
     ((D.inv && D.inv.invoices) || []).forEach(function (i) {
-      var g = null, n = name(i.customer); (i.contracts || []).some(function (no) { return (g = byNo[no] || null); });
+      var g = null; (i.contracts || []).some(function (no) { return (g = byNo[no] || null); });
       if (!g) g = by[key(i.customer)];
-      if (!g && n.core.length >= 6) { var near = list.filter(function (x) { return x.core.indexOf(n.core) === 0 || (x.core.length >= 6 && n.core.indexOf(x.core) === 0); }); if (near.length === 1) g = near[0]; }
       g = g || group(String(i.customer || '').trim() || i.invoiceNo); if (!g) return; g.name = g.name || i.customer || i.invoiceNo; g.inv.push(i);
     });
     ((D.fu && D.fu.followups) || []).forEach(function (f) { var g = by[key(f.customer)] || byNo[String(f.contractNo || '').trim()]; if (g) g.fu.push(f); });

@@ -223,6 +223,25 @@ def search_cases(br):
 
 
 @test
+def invoice_of_a_similar_name_stays_its_own(br):   # never a guess: an invoice under the wrong customer is worse than a second match
+    f = Fake(); f.invoices = INVOICES + [inv("S26-9001", "TULIP LABEL INDUSTRIES PENANG", "MYR", 999, LASTM + "-20"), inv("S26-9002", "ORCHID", "MYR", 998, LASTM + "-20")]
+    e = Env(br, f, page="find.html?q=tulip%20label"); t = e.text(); assert t.startswith("2 matches") and "PENANG" in t, t
+    e.tap(e.page.locator(".p-row", has_text="Sdn. Bhd.").first); assert "S26-2204" in e.text("#f-inv") and "9001" not in e.text("#f-inv")
+    for q, who, mine in (("9001", "TULIP LABEL INDUSTRIES PENANG", "S26-9001"), ("9002", "ORCHID", "S26-9002"), ("1511", "PT Orchid Duta Sarana", "S26-1511")):
+        e.page.fill("#sh-q", q); e.page.wait_for_timeout(450); assert e.text().startswith(who) and mine in e.text("#f-inv"), (q, e.text())
+    e.end()
+
+
+@test
+def sign_in_returns_to_the_same_part(br):   # the session ended: sign-in goes back to the part of the CRM, and never writes a customer name from the # into the address
+    import urllib.parse
+    for at, back in (("crm-c.html#inquiries", "crm-c.html#inquiries"), ("crm-c.html#customer=PT%20Orchid", "crm-c.html"), ("find.html?q=2887", "find.html?q=2887")):
+        f = Fake(); e = Env(br, f); f.sessions.clear(); e.page.goto("about:blank"); e.page.goto(fd.BASE + at); e.page.wait_for_url("**/login.html?*")
+        got = urllib.parse.parse_qs(urllib.parse.urlparse(e.page.url).query)["next"][0]; assert got == back, (at, got)
+        e.ctx.close()
+
+
+@test
 def search_from_any_page_by_role(br):
     for who, invoices in (("sales", False), ("agent", False), ("payer", True), ("admin", True)):
         f = Fake(); e = Env(br, f, who, False); e.page.fill("#sh-q", "2204" if invoices else "tulip"); e.page.press("#sh-q", "Enter"); e.page.wait_for_url("**/find.html?q=*"); e.page.wait_for_selector("h1"); e.page.wait_for_timeout(500)

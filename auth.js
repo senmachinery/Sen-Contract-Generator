@@ -103,7 +103,7 @@
   /* ---------- navigation helpers ---------- */
   function currentRelative() {
     var p = global.location.pathname, name = p.substring(p.lastIndexOf('/') + 1) || 'index.html';
-    return name + global.location.search;
+    return name + global.location.search + (/^#[a-z]+$/.test(global.location.hash) ? global.location.hash : '');   // the part of the CRM (#inquiries), never a customer name
   }
 
   // Only a page of this app (one .html file directly in APP_DIR, not login) is accepted as the place to return to.
