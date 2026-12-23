@@ -84,9 +84,10 @@ class Fake:
     def __init__(self):
         self.calls, self.broken, self.saved = [], {}, False
         self.users = {
-            "S-ADMIN": dict(uid="u1", name="Max", email="senlabelsinternational@gmail.com", method="google", role="admin", reps=[], agentId="", readOnly=False, canRecordInvoices=True),
-            "S-CLERK": dict(uid="u4", name="Clerk", email="clerk@example.com", method="email", role="sales", reps=["Wilson"], agentId="", readOnly=False, canRecordInvoices=True),
-            "S-SALES": dict(uid="u5", name="Seller", email="seller@example.com", method="email", role="sales", reps=["Wilson"], agentId="", readOnly=False, canRecordInvoices=False)}
+            "S-ADMIN": dict(uid="u1", name="Max", email="senlabelsinternational@gmail.com", method="google", role="admin", reps=[], agentId="", readOnly=False, canRecordInvoices=True, canRecordPayments=True),
+            "S-CLERK": dict(uid="u4", name="Clerk", email="clerk@example.com", method="email", role="sales", reps=["Wilson"], agentId="", readOnly=False, canRecordInvoices=True, canRecordPayments=False),
+            "S-PAYER": dict(uid="u6", name="Payer", email="payer@example.com", method="email", role="sales", reps=[], agentId="", readOnly=False, canRecordInvoices=False, canRecordPayments=True),
+            "S-SALES": dict(uid="u5", name="Seller", email="seller@example.com", method="email", role="sales", reps=["Wilson"], agentId="", readOnly=False, canRecordInvoices=False, canRecordPayments=False)}
         self.invoices = [
             dict(invoiceNo="S26-1169", date="2026-11-06", customer="OLD CUSTOMER", category="Parts/Consumables", currency="MYR", amount=540, contracts=[], ref="", link="", payment="Paid"),
             dict(invoiceNo="S26-1700", date="2026-10-20", customer=XSS, category="Parts/Consumables", currency="MYR", amount=12.5, contracts=[], ref=XSS, link="check", payment="Not recorded"),
@@ -131,7 +132,7 @@ class Fake:
         if not me:
             return dict(ok=False, code="AUTH_REQUIRED", error="Please sign in.")
         if action == "auth_me":
-            pages = ["crm", "deals", "generator", "quickInquiry", "team"] + (["users", "today"] if me["role"] == "admin" else []) + (["invoices"] if me["canRecordInvoices"] else [])
+            pages = ["crm", "deals", "generator", "quickInquiry", "team"] + (["users", "today"] if me["role"] == "admin" else []) + (["invoices"] if me["canRecordInvoices"] or me["canRecordPayments"] else [])
             return dict(ok=True, user=me, exp=int(time.time() * 1000) + 3600000, pages=pages)
         if action == "auth_users":
             return dict(ok=True, users=[dict(u, status="active", created=1, approvedAt=1, lastLogin=1, sessions=[]) for u in self.users.values()])
@@ -141,11 +142,12 @@ class Fake:
             return dict(ok=True, reps=[dict(id="w", name="Wilson", isActive=True)])
         if action == "auth_update":
             u = next(x for x in self.users.values() if x["uid"] == b["uid"])
-            u["canRecordInvoices"] = b.get("canRecordInvoices", u["canRecordInvoices"])
+            for k in ("canRecordInvoices", "canRecordPayments"):
+                u[k] = b.get(k, u[k])
             return dict(ok=True, user=u)
         if not (action or "").startswith("inv_"):
             return dict(ok=True, contracts=[], customers=[], invoices=[], tasks=[], followups=[], stages=[], stuck=[], settings={}, records=[])
-        if not me["canRecordInvoices"]:
+        if not me["canRecordPayments"] if action in ("inv_pay", "inv_unpay") else not (me["canRecordInvoices"] or (me["canRecordPayments"] and action in ("inv_list", "inv_totals"))):
             return dict(ok=False, code="FORBIDDEN", error="Not available for your account.")
         if action == "inv_check":
             return dict(ok=True, items=[self.item(r) for r in b["rows"]], gone=[dict(invoiceNo="S26-1790", date="2026-11-01", customer="IRIS", currency="MYR", amount=5)])
@@ -154,7 +156,17 @@ class Fake:
             self.saved = True
             return dict(ok=True, added=n, changed=len(b["accept"]), same=len(b["rows"]) - n, notAccepted=0, notRead=0)
         if action == "inv_list":
-            return dict(ok=True, invoices=self.invoices, rates=dict(USD=4.7))
+            return dict(ok=True, invoices=[self.out(i, me) for i in self.invoices], rates=dict(USD=4.7))
+        if action in ("inv_pay", "inv_unpay"):
+            i = next(x for x in self.invoices if x["invoiceNo"] == b["invoiceNo"])
+            ps = i.setdefault("payments", [])
+            if action == "inv_unpay":
+                i["payments"] = [p for p in ps if p["id"] != b["paymentId"]]
+            elif not any(p["id"] == "p_" + b["requestId"] for p in ps):
+                ps.append(dict(id="p_" + b["requestId"], date=b["date"], amount=b["amount"], ref=b["ref"], by=me["name"], at="2026-12-22T04:00:00Z", short=b.get("shortBy", 0), reason=b.get("shortReason", "")))
+            got = sum(p["amount"] + p["short"] for p in i["payments"])
+            i["payment"] = "Paid" if got >= i["amount"] else "Partial" if got else "Not recorded"
+            return dict(ok=True, invoice=self.out(i, me))
         if action == "inv_find":
             return dict(ok=True, contracts=[C1, C2] if "4070" in q["q"] or "violet" in q["q"].lower() else [], more=False)
         if action == "inv_link":
@@ -165,6 +177,14 @@ class Fake:
                                                 invoices=[dict(invoiceNo="S26-1", date="2026-10-02", currency=c["currency"], amount=inv, shared=False)]), **k)
             return dict(ok=True, contracts=[row(C1, 41400), row(C2, 41400), row(dict(C1, contractNo=SC + "4050", customer="FERN", currency="SGD", amount=125), 0, otherCurrency=True)])
         return dict(ok=False, code="BAD_REQUEST", error="Unknown action")
+
+    def out(self, i, me):
+        i = dict(i)
+        ps = i.pop("payments", [])
+        if me["canRecordPayments"]:
+            paid = i["amount"] if i["payment"] == "Paid" and not ps else sum(p["amount"] for p in ps)
+            i.update(payments=ps, paid=paid, left=0 if i["payment"] == "Paid" else round(i["amount"] - paid, 2))
+        return i
 
     def last(self, action):
         return [c for c in self.calls if c["action"] == action][-1]
@@ -363,6 +383,153 @@ def users_page_switch(browser, base):
     env.page.wait_for_function("() => document.querySelector('.user[data-uid=\"u5\"]').innerText.includes('Can record invoices') && !document.querySelector('#can-inv')")
     assert env.fake.last("auth_update")["body"] == dict(action="auth_update", uid="u5", role="sales", reps=["Wilson"], agentId="", canRecordInvoices=True)
     env.close()
+
+
+@test
+def users_page_payment_switch(browser, base):
+    env = Env(browser, base, sid="S-ADMIN")
+    env.open("users.html")
+    env.page.click(".subtabs .tab[data-view=active]")
+    pill = lambda uid: "Can record payments" in env.page.locator('.user[data-uid="%s"] .pill' % uid).all_inner_texts()
+    assert pill("u6") and not pill("u4") and not pill("u5")
+    card = env.page.locator('.user[data-uid="u4"]')
+    card.get_by_text("Change role").click()
+    assert card.locator("#can-inv").is_checked() and not card.locator("#can-pay").is_checked(), "off by default, independent"
+    card.locator("#can-pay").check()
+    card.locator("#can-pay").scroll_into_view_if_needed()
+    env.page.screenshot(path=str(SHOTS / "users_payment_switch.png"))
+    card.get_by_text("Save role").click()
+    env.page.wait_for_function("() => !document.querySelector('#can-pay')")
+    assert env.fake.last("auth_update")["body"] == dict(action="auth_update", uid="u4", role="sales", reps=["Wilson"], agentId="", canRecordPayments=True)
+    card = env.page.locator('.user[data-uid="u6"]')              # no rep name: fine for the accountant, not for others
+    card.get_by_text("Change role").click()
+    card.get_by_text("Save role").click()
+    env.page.wait_for_function("() => !document.querySelector('#can-pay')")
+    assert env.fake.last("auth_update")["body"] == dict(action="auth_update", uid="u6", role="sales", reps=[], agentId="")
+    env.close()
+
+
+def boxes_fit(page):
+    return page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && [...document.querySelectorAll('tr.link input, tr.link .btn')].every(x => x.getBoundingClientRect().right <= innerWidth && x.getBoundingClientRect().height >= 36)")
+
+
+@test
+def record_payment(browser, base):
+    for name, size in (("desktop", (1366, 900)), ("phone", (390, 844))):
+        env = Env(browser, base, sid="S-PAYER", size=size)
+        env.open()
+        p = env.page
+        p.wait_for_selector("#l-box tbody tr")
+        assert p.is_hidden("[data-p=add]") and p.is_hidden("#p-add") and p.input_value("#l-pay") == "not"
+        assert p.locator("#l-box tbody tr").count() == 3 and p.inner_text("#l-sum") == "Not yet recorded as paid: MYR 111.50 · USD 41,400.00 (3 invoices)", p.inner_text("#l-sum")
+        assert "Not recorded" in p.inner_text("#l-box") and not re.search("Unpaid|Overdue|owes", p.inner_text("#main")) and p.get_by_role("button", name="Link").count() == 0
+        p.fill("#l-q", "daisy")
+        p.fill("#l-q", "")
+        env.fake.broken["inv_pay"] = ["abort-after-save"]
+        row = p.locator("#l-box tr", has_text="S26-1701").first
+        row.locator(".btn.pay").click()
+        ins = p.locator("tr.link input")
+        assert ins.nth(0).input_value() == "99.00" and ins.nth(1).input_value() == ins.nth(1).get_attribute("max") and boxes_fit(p)
+        ins.nth(1).fill("2026-12-05"); assert "Date in the bank: 5 Dec 2026" in p.inner_text("tr.link"); ins.nth(1).fill(ins.nth(1).get_attribute("max"))
+        ins.nth(0).fill("0"); p.click("tr.link .btn.go")
+        assert "above zero" in p.inner_text("tr.link") and env.fake.count("inv_pay") == 0
+        ins.nth(0).fill("99"); ins.nth(2).fill(XSS)
+        lists = env.fake.count("inv_list")
+        p.click("tr.link .btn.go")
+        p.wait_for_function("() => /Not sure/.test(document.querySelector('tr.link').innerText)")
+        p.click("tr.link .btn:has-text('Close')"); row.locator(".btn.pay").click()              # closed and opened: still the same payment
+        p.locator("tr.link input").nth(2).fill(XSS); p.click("tr.link .btn.go")
+        p.wait_for_selector("tr.done")
+        a, b = [c["body"] for c in env.fake.calls if c["action"] == "inv_pay"]
+        assert a == b and a["amount"] == 99 and a["currency"] == "MYR" and len(env.fake.invoices[3]["payments"]) == 1, (a, b)
+        assert "Paid" in p.inner_text("tr.done") and "MYR 99.00" in p.inner_text("tr.done") and p.locator("tr.done .btn.pay").count() == 0
+        assert p.locator("#l-box tbody tr").count() == 3 and env.fake.count("inv_list") == lists, "the list is not loaded again"
+        assert "(2 invoices)" in p.inner_text("#l-sum") and p.input_value("#l-pay") == "not"
+        # part payment, then short, then undo
+        row = p.locator("#l-box tr", has_text="IN/R/26-0090").first
+        row.locator(".btn.pay").click(); p.locator("tr.link input").nth(0).fill("41,380.00")
+        assert "Part payment. USD 20.00 stays open." in p.inner_text(".ask") and p.locator(".ask select").is_hidden()
+        p.get_by_text("Paid in full, short by USD 20.00").click()
+        p.locator("tr.link").scroll_into_view_if_needed(); p.screenshot(path=str(SHOTS / ("short_%s.png" % name)))
+        p.dblclick("tr.link .btn.go"); p.wait_for_function("() => /Closed, short by USD 20.00: Bank charges/.test(document.querySelector('#l-box').innerText)")
+        x = env.fake.last("inv_pay")["body"]
+        assert (x["shortBy"], x["shortReason"], "overBy" in x) == (20, "Bank charges", False) and env.fake.count("inv_pay") == 3, "a double tap sends once"
+        row.get_by_role("button", name="Undo").click(); p.click(".ask .btn:has-text('Yes, undo')")
+        assert "choose why" in p.inner_text(".ask") and env.fake.count("inv_unpay") == 0
+        p.select_option(".ask select", "Wrong invoice"); p.screenshot(path=str(SHOTS / ("undo_%s.png" % name))); p.click(".ask .btn:has-text('Yes, undo')")
+        p.wait_for_function("() => /41,400.00 \\(2|USD 41,400.00/.test(document.querySelector('#l-sum').innerText)")
+        assert env.fake.last("inv_unpay")["body"]["why"] == "Wrong invoice" and row.locator(".btn.pay").count() == 1
+        row.locator(".btn.pay").click(); p.locator("tr.link input").nth(0).fill("41500"); p.click("tr.link .btn.go")   # too much
+        assert "tick the box" in p.inner_text("tr.link") and env.fake.count("inv_pay") == 3
+        p.click(".ask input"); p.click("tr.link .btn.go"); p.wait_for_function("() => /USD 41,500.00/.test(document.querySelector('#l-box').innerText)")
+        assert env.fake.last("inv_pay")["body"]["overBy"] == 100
+        env.close()
+
+
+@test
+def one_after_another_in_a_long_list(browser, base):
+    for size in ((1366, 900), (390, 844)):
+        env = Env(browser, base, sid="S-PAYER", size=size)
+        env.fake.invoices = [dict(invoiceNo="S26-%d" % (2000 + n), date="2026-%02d-%02d" % (10 + n % 2, 1 + n % 28), customer="ROSE %d" % n, category="Parts/Consumables", currency="MYR", amount=10 + n, contracts=[], ref="", link="po", payment="Not recorded") for n in range(80)]
+        env.open()
+        p = env.page
+        p.wait_for_selector("#l-box tbody tr")
+        p.fill("#l-q", "rose"); p.select_option("#l-month", "2026-11")
+        order = p.locator("#l-box tbody tr").evaluate_all("l => l.map(r => /S26-[0-9]+/.exec(r.innerText)[0])")
+        assert len(order) == 40
+        for n in (15, 16):
+            row = p.locator("#l-box tr", has_text=order[n]).first
+            if n == 15:
+                row.locator(".btn.pay").click()
+            else:                                       # after a save the next button has the focus: Enter is enough
+                assert p.evaluate("document.activeElement.getAttribute('aria-label')") == "Record payment for " + order[n]
+                p.keyboard.press("Enter")
+            sv = p.locator("tr.link .btn.go"); sv.scroll_into_view_if_needed()
+            top = "n => [...document.querySelectorAll('#l-box tr')].find(r => r.innerText.includes(n)).getBoundingClientRect().top"
+            y, t, u = p.evaluate("scrollY"), p.evaluate(top, order[n]), p.evaluate(top, order[n + 1])
+            sv.focus(); p.keyboard.press("Enter")
+            p.wait_for_function("n => [...document.querySelectorAll('tr.done')].some(r => r.innerText.includes(n))", arg=order[n])
+            t2, u2 = p.evaluate(top, order[n]), p.evaluate(top, order[n + 1])
+            assert y > 200 and 0 <= t2 < size[1] and (abs(t2 - t) < 5 or abs(u2 - u) < 5), (size, y, t, t2, u, u2)   # the saved row or the one after it stays put, and the saved row is on screen
+        assert p.locator("#l-box tbody tr").evaluate_all("l => l.map(r => /S26-[0-9]+/.exec(r.innerText)[0])") == order, "same rows, same order"
+        assert p.input_value("#l-q") == "rose" and p.input_value("#l-month") == "2026-11" and env.fake.count("inv_list") == 1 and "(38 invoices)" in p.inner_text("#l-sum")
+        env.close()
+
+
+@test
+def payments_are_not_for_the_clerk(browser, base):
+    env = Env(browser, base)
+    env.open()
+    assert env.page.is_visible("#p-add")
+    env.page.click("[data-p=list]"); env.page.wait_for_selector("#l-box tbody tr")
+    assert env.page.locator(".btn.pay").count() == 0 and env.page.is_hidden("#l-sum") and "Paid" in env.page.inner_text("#l-box") and env.page.get_by_role("button", name="Undo").count() == 0
+    env.page.select_option("#l-pay", "not"); assert env.page.locator("#l-box tbody tr").count() == 3
+    env.page.select_option("#l-pay", "paid"); assert env.page.locator("#l-box tbody tr").count() == 1
+    env.page.click("[data-p=con]"); env.page.wait_for_selector("#c-box table"); assert "Received" not in env.page.inner_text("#c-box")
+    env.close()
+
+
+@test
+def customer_page_button(browser, base):
+    assert "'crm_updateInvoice'" not in (ROOT / "crm.html").read_text(encoding="utf-8") + (ROOT / "crm-c.html").read_text(encoding="utf-8")
+    show = """() => { INVOICES_STATE.loaded = true; INVOICES_STATE.invoices = [{ invoiceNo: 'S26-1701', date: '2026-10-21', customer: 'DAISY', currency: 'MYR', amount: 100, valueRM: 100, paidAmount: 1, status: 'Partial' }, { invoiceNo: 'Z', customer: 'DAISY', currency: 'MYR', amount: 100, valueRM: 100, paidAmount: 90, status: 'Paid' }];
+        const c = { company: 'DAISY', contracts: [], tel: '', country: '' }; STATE.customers = [c]; STATE.activeCustomer = 'DAISY'; renderCustomerDetail(c, []); return [document.querySelector('#customer-detail').innerHTML.includes('+ Payment'), document.querySelector('#customer-detail').innerHTML.includes('S26-1701'), invoiceCollectionStats('').outstandingRM]; }"""
+    for page in ("crm.html?classic=1", "crm-c.html"):
+        for sid, want in (("S-ADMIN", True), ("S-PAYER", True), ("S-CLERK", False), ("S-SALES", False)):
+            env = Env(browser, base, sid=sid)
+            env.page.goto(base + "/" + page); env.page.wait_for_selector('[data-sen-nav="deals"]', state="visible"); env.page.wait_for_timeout(400)
+            got = env.page.evaluate(show)
+            assert got == [want, True, 99], (page, sid, got)
+            if sid == "S-ADMIN":
+                env.page.evaluate("recordInvoicePayment('S26-1701')")
+                env.page.wait_for_selector("tr.link[data-pay]")
+                assert "S26-1701" in env.page.inner_text("tr.link") and env.page.input_value("#l-q") == "S26-1701" and "?" not in env.page.url
+            env.ctx.close()
+    env = Env(browser, base, sid=None)              # an old-key device
+    env.page.goto(base + "/privacy.html"); env.page.evaluate("localStorage.setItem('sen_api_token', 'x')")
+    env.page.goto(base + "/crm-c.html"); env.page.wait_for_function("typeof renderCustomerDetail === 'function'"); env.page.wait_for_timeout(400)
+    assert env.page.evaluate(show)[:2] == [False, True]
+    env.ctx.close()
 
 
 @test

@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<!-- v1.1 (2026-12-23): "Record payment" and Undo per invoice, filter "Not paid", received per contract, for the admin and people with "Can record payments" (users.html).
+     Needs backend v11.24. -->
 <!-- Sen Invoice list v1.0 (2026-12-22): AutoCount issues the invoices; here the monthly Excel listing is added to the CRM and linked to contracts.
      Three parts: Add monthly file (choose file, check screen, Save), All invoices (search, filters, link by hand), By contract (invoiced against contract
      amount, above, invoiced but contract still open). The file is read in the browser (invoice-import.js); its rows go to Invoice.js through auth.js.
      For the admin and people with "Can record invoices" (users.html); the backend decides. Nothing is saved before the Save button, and the same file twice
      changes nothing, so a retry is always safe. Every value is put on screen with textContent. After editing an inline block run tests/invoices_test.py --fix-csp. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xvYHBttb/vO5RUGAdUq2Qxq+XTCUc1ylykW1lZZsmH0='; style-src 'sha256-IF5jz2m6KBri3/QQjIWfKB/EvQ0UxhyvSBZg6wuZ9d8=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-h7VD06H/bq5KAvy9mbCMzcwYMVuJ5VkxXe02Gzi4MpY='; style-src 'sha256-rKCpoPAyLagOaDqEtBI6iSykvbwXt+WUtxA5W1+pfH4=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -89,11 +91,29 @@ td.co{font-weight:600}
 summary{cursor:pointer;font-weight:600;font-size:16px}
 details[open] summary{margin-bottom:8px}
 tr.link td,tbody tr.link:hover td{background:var(--soft)}
+.btn.pay{background:var(--ok);border-color:var(--ok);color:#fff;padding:7px 12px;font-size:13.5px}
+.btn.pay:hover{background:#0d5a30}
+td .btn+.btn{margin-top:6px}
+.pd{font-size:13px;margin-top:3px}
+.pd .btn{margin-left:6px}
+tr.done td,tbody tr.done:hover td{background:var(--ok2)}
+.sum{font-size:18px;font-weight:600;margin-bottom:10px}
+.form{display:flex;gap:12px 16px;flex-wrap:wrap;margin:10px 0}
+.form label{display:block;font-size:13px;color:var(--mut)}
+.form input,.form select{display:block;min-height:44px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink);padding:8px 12px;font-size:16px;margin-top:3px}
+.form .wide{flex:1;min-width:220px}.form .wide input{width:100%}
+.ask{background:var(--warn2);border-radius:12px;padding:10px 14px;margin:10px 0}
+.ask label{display:flex;gap:9px;align-items:flex-start;padding:4px 0;cursor:pointer}
+.ask input{margin-top:4px;width:18px;height:18px;flex:none}
+.ask select{min-height:38px;border:1px solid var(--line2);border-radius:10px;background:#fff;padding:6px 10px}
 .empty{color:var(--mut);padding:16px 4px}
 .blocked{max-width:520px;margin:60px auto;text-align:center}
 :focus-visible{outline:2px solid var(--red);outline-offset:2px}
 @media (max-width:979px){.topbar,.nav{position:static}.topbar{padding:10px 14px}.nav{padding:6px 12px 8px}}
-@media (max-width:760px){.nums{grid-template-columns:1fr 1fr}main{padding:16px 14px 60px}}
+@media (max-width:760px){.nums{grid-template-columns:1fr 1fr}main{padding:16px 14px 60px}
+#l-box thead{display:none}#l-box table,#l-box tbody,#l-box tr,#l-box td{display:block}
+#l-box tr{border-bottom:1px solid var(--line2);padding:12px 0}#l-box td{border:0;padding:2px 0;text-align:left;white-space:normal}
+#l-box td.amt{font-size:18px;font-weight:600}#l-box td .btn{min-height:42px;font-size:14.5px;margin:6px 8px 0 0}#l-box tr.link,#l-box tr.done{padding:12px;border-radius:12px}}
 @media screen and (max-width:979px){body{zoom:1.15}}@media screen and (min-width:1200px){body{zoom:1.2}}@media screen and (min-width:1500px){body{zoom:1.35}}
 </style>
 </head>
@@ -130,7 +150,9 @@ tr.link td,tbody tr.link:hover td{background:var(--soft)}
       <select id="l-month" aria-label="Month"></select>
       <select id="l-cat" aria-label="Type"><option value="">All types</option><option value="Parts/Consumables">Parts / service</option><option value="New Machine">New machine</option><option value="Refurb Machine">Refurbished machine</option></select>
       <select id="l-link" aria-label="Contract link"><option value="">With or without a contract</option><option value="check">Contract to check</option><option value="linked">Linked to a contract</option><option value="po">Customer PO only</option></select>
+      <select id="l-pay" aria-label="Payment"><option value="">Paid or not</option><option value="not">Not paid</option><option value="paid">Paid</option></select>
     </div>
+    <p class="sum" id="l-sum" role="status" hidden></p>
     <div class="card scroll" id="l-box"></div>
   </section>
 
@@ -167,6 +189,8 @@ tr.link td,tbody tr.link:hover td{background:var(--soft)}
   var picks = {};       // invoice no. -> [contract numbers] chosen by the person
   var accept = {};      // invoice no. -> true: take over the changed details
   var list = null, totals = null, rates = {}, busy = false, seq = 0;
+  var may = { rec: false, pay: false }, paying = 0;   // what this account may do (the backend decides again)
+  var openFor = '';     // ?pay=<invoice no.> from the customer page
 
   /* ---------- DOM helpers: text only, never HTML ---------- */
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; }
@@ -183,18 +207,19 @@ tr.link td,tbody tr.link:hover td{background:var(--soft)}
   function table(heads, rows) {   // heads: [text, class]; rows: arrays of [text or node, class]
     var t = el('table'), hr = el('tr'), tb = el('tbody');
     heads.forEach(function (h) { hr.appendChild(el('th', h[1], h[0])); });
-    rows.forEach(function (r) {
-      var tr = el('tr');
-      r.forEach(function (c) { var td = el('td', c[1]); if (c[0] && c[0].nodeType) td.appendChild(c[0]); else td.textContent = c[0] == null ? '' : String(c[0]); tr.appendChild(td); });
-      tb.appendChild(tr);
-    });
+    rows.forEach(function (r) { tb.appendChild(r.nodeType ? r : line(r)); });
     return add(t, add(el('thead'), hr), tb);
+  }
+  function line(r) {
+    var tr = el('tr');
+    r.forEach(function (c) { var td = el('td', c[1]); if (c[0] && c[0].nodeType) td.appendChild(c[0]); else td.textContent = c[0] == null ? '' : String(c[0]); tr.appendChild(td); });
+    return tr;
   }
   function card(title, sub) { return add(el('div', 'card'), el('h3', null, title), sub ? el('p', 'sub', sub) : null); }
 
   function api(method, action, data) {
     return (method === 'GET' ? Auth.get(action, data) : Auth.post(action, data)).then(function (j) {
-      if (!j || j.ok !== true) { var e = new Error(Auth.message(j)); e.code = (j && j.code) || 'BAD_RESPONSE'; throw e; }
+      if (!j || j.ok !== true) { var e = new Error(Auth.message(j)); e.code = (j && j.code) || 'BAD_RESPONSE'; e.json = j; throw e; }
       return j;
     });
   }
@@ -334,25 +359,138 @@ tr.link td,tbody tr.link:hover td{background:var(--soft)}
       var m = $('l-month'), had = m.value, seen = {}, o = el('option', null, 'All months'); o.value = ''; clear(m).appendChild(o);
       list.forEach(function (i) { var k = i.date.slice(0, 7); if (/^\d{4}-\d{2}$/.test(k) && !seen[k]) { seen[k] = 1; var p = el('option', null, monthName(k)); p.value = k; m.appendChild(p); } });
       m.value = seen[had] ? had : '';
+      if (openFor) { $('l-q').value = openFor; $('l-pay').value = ''; }
       renderList();
+      if (openFor) list.forEach(function (i) { if (i.invoiceNo === openFor && i.tr && i.tr.isConnected && may.pay && notPaid(i)) openPay(i); });
+      openFor = '';
     }, function (e) { if (my === seq && !isAuth(e)) clear($('l-box')).appendChild(el('p', 'empty', 'Could not load: ' + e.message)); });
   }
   function renderList() {
     if (!list) return;
-    var q = $('l-q').value.trim().toLowerCase(), m = $('l-month').value, c = $('l-cat').value, k = $('l-link').value, sum = {}, box = clear($('l-box'));
-    var rows = list.filter(function (i) {
+    var q = $('l-q').value.trim().toLowerCase(), m = $('l-month').value, c = $('l-cat').value, k = $('l-link').value, y = $('l-pay').value, sum = {}, box = clear($('l-box'));
+    shown = list.filter(function (i) {
       return (!m || i.date.slice(0, 7) === m) && (!c || i.category === c) && (!k || (k === 'linked' ? i.contracts.length > 0 : i.link === k)) &&
              (!q || [i.invoiceNo, i.customer, i.ref, i.contracts.join(' ')].join(' ').toLowerCase().indexOf(q) !== -1);
     });
+    var rows = shown.filter(function (i) { return !y || (y === 'not' ? notPaid(i) : i.payment === 'Paid'); });
+    drawSum();
     rows.forEach(function (i) { sum[i.currency] = (sum[i.currency] || 0) + i.amount; });
     box.appendChild(el('p', 'sub', plural(rows.length, 'invoice', 'invoices') + Object.keys(sum).sort().map(function (x) { return ' · ' + amt(x, sum[x]); }).join('') + (rows.length > 300 ? ' · showing the latest 300, use the filters for the rest' : '')));
     if (!rows.length) { box.appendChild(el('p', 'empty', 'No invoice found.')); return; }
-    box.appendChild(table([['Date'], ['Invoice'], ['Customer'], ['Type'], ['Amount', 'amt'], ['Contract / PO'], ['Payment'], ['']], rows.slice(0, 300).map(function (i) {
-      var con = add(el('div'), i.contracts.length ? el('div', null, i.contracts.join(', ')) : el('div', 'mut', i.ref || '—'), i.link === 'check' ? el('span', 'pill warn', 'Contract to check') : null);
-      var b = btn(i.contracts.length ? 'Change link' : 'Link', 'sm', function () { openLink(b, i); });
-      b.setAttribute('aria-label', 'Link ' + i.invoiceNo + ' to a contract');
-      return [[dmy(i.date), 'nw'], [i.invoiceNo, 'nw'], [i.customer, 'co'], [CAT[i.category] || i.category], [amt(i.currency, i.amount), 'amt'], [con], [el('span', i.payment === 'Paid' ? 'pill ok' : i.payment === 'Not recorded' ? 'mut' : 'pill', i.payment), 'nw'], [b]];
-    })));
+    box.appendChild(table([['Date'], ['Invoice'], ['Customer'], ['Type'], ['Amount', 'amt'], ['Contract / PO'], ['Payment'], ['']], rows.slice(0, 300).map(invLine)));
+  }
+  function invLine(i) {   // the row of one invoice; i.tr = where it is now, so that a payment changes this row only
+    var con = add(el('div'), i.contracts.length ? el('div', null, i.contracts.join(', ')) : el('div', 'mut', i.ref || '—'), i.link === 'check' ? el('span', 'pill warn', 'Contract to check') : null);
+    var act = el('div'), b;
+    if (may.pay && notPaid(i)) act.appendChild(b = btn('Record payment', 'pay', function () { openPay(i); })).setAttribute('aria-label', 'Record payment for ' + i.invoiceNo);
+    if (may.rec) act.appendChild(b = btn(i.contracts.length ? 'Change link' : 'Link', 'sm', function () { openLink(this, i); })).setAttribute('aria-label', 'Link ' + i.invoiceNo + ' to a contract');
+    return i.tr = line([[dmy(i.date), 'nw'], [i.invoiceNo, 'nw'], [i.customer, 'co'], [CAT[i.category] || i.category], [amt(i.currency, i.amount), 'amt'], [con], [payCell(i)], [act]]);
+  }
+
+  /* ---------- payments (v1.1) ---------- */
+  var shown = [];   // the invoices the search and the other filters leave, paid or not
+  var SHORT = ['Bank charges', 'Exchange difference', 'Discount agreed', 'Other (written in the reference)'];
+  var UNDO = ['Wrong invoice', 'Wrong amount or date', 'Entered twice', 'Payment came back', 'Other'];
+  function notPaid(i) { return i.amount > 0 && i.payment !== 'Paid'; }
+  function cents(n) { return Math.round(n * 100) / 100; }
+  function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }); }
+  function newId() { var a = new Uint8Array(12); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function choose(items, first) { var s = el('select'), o; if (first) { o = el('option', null, first); o.value = ''; s.appendChild(o); } items.forEach(function (x) { s.appendChild(el('option', null, x)); }); return s; }
+  function drawSum() {   // what is not yet recorded as paid, per currency
+    var s = {}, n = 0; $('l-sum').hidden = !may.pay;
+    shown.forEach(function (i) { if (notPaid(i)) { n++; s[i.currency] = (s[i.currency] || 0) + i.left; } });
+    $('l-sum').textContent = n ? 'Not yet recorded as paid: ' + Object.keys(s).sort().map(function (x) { return amt(x, s[x]); }).join(' · ') + ' (' + plural(n, 'invoice', 'invoices') + ')' : 'Every invoice here is recorded as paid.';
+  }
+  function payCell(i) {
+    var d = el('div'), st = i.amount <= 0 ? 'Credit note' : i.payment === 'Paid' || i.payment === 'Partial' ? i.payment : 'Not recorded';
+    d.appendChild(el('span', st === 'Paid' ? 'pill ok' : st === 'Partial' ? 'pill warn' : 'mut', st));
+    (i.payments || []).forEach(function (p) {
+      var x = el('div', 'pd', [dmy(p.date), amt(i.currency, p.amount), p.ref].filter(String).join(' · '));
+      if (p.at && p.by) x.title = 'Recorded by ' + p.by + ', ' + new Date(p.at).toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'short', timeStyle: 'short' });
+      if (p.short) x.appendChild(el('div', 'mut', 'Closed, short by ' + amt(i.currency, p.short) + ': ' + p.reason));
+      if (p.id && may.pay) x.appendChild(btn('Undo', 'sm', function () { askUndo(x, i, p); })).setAttribute('aria-label', 'Undo the payment of ' + amt(i.currency, p.amount) + ' for ' + i.invoiceNo);
+      d.appendChild(x);
+    });
+    if (i.payments && i.payment === 'Partial') d.appendChild(el('div', 'pd', 'Not recorded yet: ' + amt(i.currency, i.left)));
+    return d;
+  }
+  function fresh(i, now, done) {   // the backend's answer goes into this row; nothing else on the page moves
+    ['date', 'customer', 'currency', 'amount', 'payment', 'paid', 'left', 'payments'].forEach(function (k) { i[k] = now[k]; });
+    var old = i.tr, f = old && old.nextSibling;
+    if (old && old.isConnected) { if (done && f && f.className === 'link') f.remove(); old.replaceWith(invLine(i)); if (done) i.tr.className = 'done'; }
+    drawSum();
+  }
+  function send(action, body, fail, ok) {
+    paying++;
+    api('POST', action, body).then(function (r) { paying--; ok(r); }, function (e) {
+      paying--;
+      if (isAuth(e)) return;
+      fail(e, e.code === 'NETWORK' || e.code === 'BAD_RESPONSE' ? 'Not sure if it saved (no clear answer). Please press the button again: nothing is recorded twice.' : e.message);
+    });
+  }
+  function askUndo(x, i, p) {
+    var why = choose(UNDO, 'Why?'), err = el('div', 'w'), yes, box = el('div', 'ask');
+    if (x.querySelector('.ask')) return;
+    why.setAttribute('aria-label', 'Why is this payment undone');
+    yes = btn('Yes, undo', 'sm primary', function () {
+      if (!why.value) { err.textContent = 'Please choose why.'; return; }
+      yes.disabled = true; err.textContent = 'Undoing…';
+      send('inv_unpay', { invoiceNo: i.invoiceNo, paymentId: p.id, why: why.value }, function (e, t) { yes.disabled = false; err.textContent = t; if (!err.isConnected) msg(i.invoiceNo + ': ' + t); }, function (r) { fresh(i, r.invoice); });
+    });
+    x.appendChild(add(box, el('div', null, 'Undo this payment of ' + amt(i.currency, p.amount) + '?'), why, yes, btn('Keep it', 'sm', function () { box.remove(); }), err));
+  }
+  function openPay(i) {
+    var next = i.tr.nextSibling;
+    if (next && next.className === 'link') { var same = next.dataset.pay; next.remove(); if (same) return; }
+    var tr = el('tr', 'link'), td = el('td'), f = el('div', 'form'), a = el('input'), d = el('input'), ref = el('input'), ask = el('div', 'ask'), err = el('p', 'w'), sv, tick = null, full = null, why = null, asked = '';
+    tr.dataset.pay = '1'; td.colSpan = 8;
+    i.rid = i.rid || newId();   // kept until an answer comes: closing and opening the form again is still the same payment
+    function field(text, input, cls) { return add(el('label', cls), el('span', null, text), input); }
+    a.inputMode = 'decimal'; a.value = i.left.toFixed(2); a.autocomplete = 'off';
+    d.type = 'date'; d.max = d.value = today();
+    function sayDate() { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.value), s = d.previousSibling; s.textContent = 'Date in the bank' + (m ? ': ' + Number(m[3]) + ' ' + MON[m[2] - 1] + ' ' + m[1] : ''); }   // the date box itself may show the month first
+    ref.maxLength = 160; ref.autocomplete = 'off';
+    function num() { var s = a.value.replace(/,/g, '').trim(); return /^\d+(\.\d{1,2})?$/.test(s) ? Number(s) : NaN; }
+    function option(type, text) { var l = el('label'), c = el('input'); c.type = type; if (type === 'radio') c.name = 'pay-' + i.invoiceNo; ask.appendChild(add(l, c, el('span', null, text))); return c; }
+    function check() {   // more or less than what is open: one plain question under the fields
+      var n = num(), diff = cents(n - i.left), key = n > 0 && diff ? i.left + '|' + diff : '';
+      if (key === asked) return;
+      asked = key; tick = full = why = null; clear(ask).hidden = !key;
+      if (!key) return;
+      if (diff > 0) { tick = option('checkbox', 'Yes, the customer paid ' + amt(i.currency, diff) + ' more than is open on this invoice.'); return; }
+      option('radio', 'Part payment. ' + amt(i.currency, -diff) + ' stays open.').checked = true;
+      full = option('radio', 'Paid in full, short by ' + amt(i.currency, -diff) + '. Nothing more will come.');
+      why = choose(SHORT); why.setAttribute('aria-label', 'Why less came in'); why.hidden = true; ask.appendChild(why);
+      each(ask.querySelectorAll('input'), function (r) { r.addEventListener('change', function () { why.hidden = !full.checked; }); });
+    }
+    function save() {
+      var n = num(), b = { invoiceNo: i.invoiceNo, currency: i.currency, amount: n, date: d.value, ref: ref.value.trim(), requestId: i.rid }, diff = cents(n - i.left);
+      if (sv.disabled) return;
+      check();
+      err.textContent = !(n > 0) ? 'Please enter an amount above zero with at most two decimals.' : !d.value ? 'Please enter the date in the bank.' : d.value > today() ? 'The date in the bank cannot be in the future.' :
+        tick && !tick.checked ? 'Please tick the box if the customer really paid more.' : full && full.checked && /^Other/.test(why.value) && !b.ref ? 'Please write the reason in the reference.' : '';
+      if (err.textContent) return;
+      if (tick) b.overBy = diff;
+      if (full && full.checked) { b.shortBy = -diff; b.shortReason = why.value; }
+      sv.disabled = true; sv.textContent = 'Saving…';
+      send('inv_pay', b, function (e, t) {
+        if (e.code === 'ALREADY_SAVED') i.rid = newId();
+        if (e.json && e.json.invoice) { fresh(i, e.json.invoice); if (tr.isConnected) i.tr.after(tr); check(); }
+        sv.disabled = false; sv.textContent = 'Save'; err.textContent = t;
+        if (!tr.isConnected) msg(i.invoiceNo + ': ' + t);
+      }, function (r) {
+        var free = document.activeElement === document.body || tr.contains(document.activeElement), n, nx = null;
+        i.rid = ''; fresh(i, r.invoice, true);
+        for (n = i.tr.nextSibling; free && n && !nx; n = n.nextSibling) nx = n.querySelector('.btn.pay');
+        if (nx) nx.focus({ preventScroll: true });   // the next invoice is one key away; the list does not move
+      });
+    }
+    sv = btn('Save', 'go', save);
+    add(f, field('Amount in ' + i.currency, a), field('Date in the bank', d), field('Bank reference or note (optional)', ref, 'wide'));
+    add(td, el('b', null, 'Payment for ' + i.invoiceNo + ' · ' + i.customer), f, ask, err, add(el('div', 'bar'), sv, btn('Close', '', function () { tr.remove(); })));
+    ask.hidden = true; a.addEventListener('input', check); d.addEventListener('input', sayDate); sayDate();
+    [a, d, ref].forEach(function (x) { x.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') save(); }); });
+    i.tr.after(add(tr, td)); a.focus({ preventScroll: true }); a.select();
   }
   function openLink(b, i) {   // a row under the invoice: search a contract, choose, save
     var tr = b.closest('tr'), next = tr.nextSibling;
@@ -407,17 +545,18 @@ tr.link td,tbody tr.link:hover td{background:var(--soft)}
     var q = $('c-q').value.trim().toLowerCase(), s = $('c-show').value, box = clear($('c-box')); $('c-note').hidden = s !== 'open';
     var rows = totals.filter(function (c) { return (!s || c[s]) && (!q || (c.contractNo + ' ' + c.customer).toLowerCase().indexOf(q) !== -1); });
     if (!rows.length) { box.appendChild(el('p', 'empty', 'Nothing here.')); return; }
-    box.appendChild(table([['Contract'], ['Customer'], ['Contract amount', 'amt'], ['Invoiced', 'amt'], ['Difference', 'amt'], ['Contract status'], ['Invoices']], rows.map(function (c) {
+    box.appendChild(table([['Contract'], ['Customer'], ['Contract amount', 'amt'], ['Invoiced', 'amt']].concat(may.pay ? [['Received', 'amt']] : [], [['Difference', 'amt'], ['Contract status'], ['Invoices']]), rows.map(function (c) {
       var diff = add(el('div'), el('div', null, c.amount > 0 && !c.shared && !c.otherCurrency ? money(c.difference) : '—'), c.above ? el('span', 'pill bad', 'Above the contract') : null,
         c.shared ? el('div', 'w', 'Shared invoice, not split') : null, c.otherCurrency ? el('div', 'w', 'Different currency') : null, c.amount > 0 ? null : el('div', 'w', 'No contract amount'));
       var inv = el('div'); c.invoices.forEach(function (i) { inv.appendChild(el('div', null, i.invoiceNo + ' · ' + dmy(i.date) + ' · ' + amt(i.currency, i.amount) + (i.shared ? ' (shared)' : ''))); });
-      return [[c.contractNo, 'nw'], [c.customer, 'co'], [amt(c.currency, c.amount), 'amt'], [amt(c.currency, c.invoiced), 'amt'], [diff, 'amt'], [el('span', 'pill' + (c.open ? ' warn' : ''), c.status || 'no status')], [inv]];
+      var got = may.pay ? [[add(el('div'), el('div', null, c.shared || c.otherCurrency ? '—' : c.received ? amt(c.currency, c.received) : 'Not recorded'), c.receivedShared ? el('div', 'w', 'Part payment of a shared invoice, not split') : null), 'amt']] : [];
+      return [[c.contractNo, 'nw'], [c.customer, 'co'], [amt(c.currency, c.amount), 'amt'], [amt(c.currency, c.invoiced), 'amt']].concat(got, [[diff, 'amt'], [el('span', 'pill' + (c.open ? ' warn' : ''), c.status || 'no status')], [inv]]);
     })));
   }
 
   /* ---------- page ---------- */
   function go(p) {
-    if (busy) return;
+    if (busy || paying) return;
     ['add', 'list', 'con'].forEach(function (x) { $('p-' + x).hidden = x !== p; });
     each($('parts').children, function (b) { b.classList.toggle('active', b.dataset.p === p); });
     msg('');
@@ -431,9 +570,9 @@ tr.link td,tbody tr.link:hover td{background:var(--soft)}
   document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) $('drop').classList.remove('over'); });
   document.addEventListener('drop', function (e) { e.preventDefault(); $('drop').classList.remove('over'); if (!$('p-add').hidden && e.dataTransfer) takeFile(e.dataTransfer.files[0]); });
   $('l-q').addEventListener('input', renderList); $('c-q').addEventListener('input', renderTotals);
-  ['l-month', 'l-cat', 'l-link'].forEach(function (x) { $(x).addEventListener('change', renderList); }); $('c-show').addEventListener('change', renderTotals);
+  ['l-month', 'l-cat', 'l-link', 'l-pay'].forEach(function (x) { $(x).addEventListener('change', renderList); }); $('c-show').addEventListener('change', renderTotals);
   $('btn-signout').addEventListener('click', function () { this.disabled = true; Auth.logout(); });
-  window.addEventListener('beforeunload', function (e) { if (busy) e.preventDefault(); });
+  window.addEventListener('beforeunload', function (e) { if (busy || paying) e.preventDefault(); });
 
   function blocked(title, text) { $('main').hidden = true; $('blocked').hidden = false; $('blocked-title').textContent = title; $('blocked-text').textContent = text; }
   function buildNav(pages) {
@@ -445,9 +584,15 @@ tr.link td,tbody tr.link:hover td{background:var(--soft)}
       nav.appendChild(a);
     });
   }
-  Auth.require('invoices').then(function (u) { $('who').textContent = u.email || u.name || ''; buildNav(Auth.pages()); $('main').hidden = false; }, function (e) {
+  Auth.require('invoices').then(function (u) { $('who').textContent = u.email || u.name || ''; buildNav(Auth.pages());
+    may.rec = u.canRecordInvoices === true; may.pay = u.canRecordPayments === true;
+    var add1 = document.querySelector('#parts [data-p=add]'), want = new URLSearchParams(location.search).get('pay');
+    if (want) { openFor = want.slice(0, 40); history.replaceState(null, '', location.pathname); }
+    if (!may.rec) { add1.hidden = true; $('l-pay').value = 'not'; each($('parts').children, function (b) { b.textContent = b.textContent.replace(/^\d\. /, ''); }); }   // the accountant starts with what is not recorded as paid
+    if (!may.rec || openFor) go('list');
+    $('main').hidden = false; }, function (e) {
     if (isAuth(e)) return;   // auth.js is sending the visitor to sign in
-    if (e && e.code === 'FORBIDDEN') { buildNav(Auth.pages()); blocked('Not available for your account.', 'Max can turn on "Can record invoices" for you on the Users page.'); return; }
+    if (e && e.code === 'FORBIDDEN') { buildNav(Auth.pages()); blocked('Not available for your account.', 'Max can turn on "Can record invoices" or "Can record payments" for you on the Users page.'); return; }
     blocked('Could not open the invoice list', ((e && e.message) || '') + ' Please reload the page.');
   });
 })();

@@ -9,7 +9,8 @@
 <script src="auth.js"></script>
 <script src="auth-page.js" data-page="crm"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — CRM v2.80</title>
+<title>Sen Labels — CRM v2.81</title>
+<!-- v2.81: PAYMENTS (2026-12-23) — "+ Payment" on the customer page shows only for accounts that may record payments and opens the form on the Invoice list page (inv_pay); crm_updateInvoice is no longer used. Needs backend v11.24. -->
 <!-- v2.80: TIDY (2026-12-23) — tabs: Today, Deals, Customers, Inquiries, Invoices, More (Target, Dashboard, Funnel, Sales Reps). Pipeline, Tasks, Follow-up Packs and 3D Factory are gone from the screen (their data stays). Inquiries: everyone waiting on every channel in one list, Replied / Not a lead with Undo, catalogue downloads apart. Needs backend v11.23. -->
 <!-- v2.79: COPY = FOLLOWED UP (2026-12-23) — Today tab, admin only: "Follow up today" card with the day's customers (crm_fuDay). One tap on Copy copies the message and records one follow-up (crm_fuCopy), with Undo. The Copy button in Follow-up scripts does the same. Phone numbers and list exports record nothing. Needs backend v11.22. -->
 <!-- v2.78: INVOICES (2026-12-22) — AutoCount makes the invoices: the "Save Invoice" form (it gave out its own numbers) is gone, a link opens the new Invoice list page (invoices.html); invoices imported there with payment "Not recorded" count as invoiced, not as owed. The list and payment recording stay. -->
@@ -655,7 +656,7 @@ body .tab-bar .tab #inquiries-count{display:inline-block;font-size:13px}
 @media(max-width:900px){#fu5{padding:15px} #fu5 .fu5-b{width:100%}}
 </style>
 <div class="topbar">
-  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">v2.80</span></h1>
+  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">v2.81</span></h1>
   <div class="topbar-right">
     <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
     <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Account and connection">Connecting…</span>
@@ -1908,7 +1909,7 @@ function renderCustomerDetail(c, followups) {
         <div style="font-weight:700;color:#9a3412">💰 Outstanding ≈ RM${Math.round(_totRM).toLocaleString()} (${_items.length} invoices)</div>
         ${_items.map(o => `<div style="font-size:12px;margin-top:5px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
           <span>${escapeHtml(o.i.invoiceNo)} · owes ${escapeHtml(o.i.currency || '')} ${(o.out).toLocaleString()}${o.i.dueDate ? (' · due ' + escapeHtml(o.i.dueDate) + (o.i.dueDate < today ? ' ⚠️ overdue' : '')) : ''}</span>
-          <button class="btn btn-sm" onclick="recordInvoicePayment(${jsArg(o.i.invoiceNo)})" style="background:var(--primary);color:#fff;font-size:11px;padding:2px 8px">+ Payment</button>
+          ${mayRecordPayments_() ? `<button class="btn btn-sm" onclick="recordInvoicePayment(${jsArg(o.i.invoiceNo)})" style="background:var(--primary);color:#fff;font-size:11px;padding:2px 8px">+ Payment</button>` : ''}
         </div>`).join('')}
       </div>`;
     }
@@ -2637,7 +2638,7 @@ function detectMachineFamily(machineName) {
 // v2.23: aggregate invoice collection (RM-equivalent) for the dashboard
 function invoiceCollectionStats(cutoff) {
   const inv = (typeof INVOICES_STATE !== 'undefined' && INVOICES_STATE.invoices) ? INVOICES_STATE.invoices : [];
-  let invoicedRM = 0, collectedRM = 0, unknownRM = 0, count = 0; const byCur = {};
+  let invoicedRM = 0, collectedRM = 0, unknownRM = 0, settledRM = 0, count = 0; const byCur = {};
   inv.forEach(i => {
     const d = String(i.date || '').slice(0, 10);
     if (cutoff && d && d < cutoff) return;
@@ -2646,9 +2647,10 @@ function invoiceCollectionStats(cutoff) {
     invoicedRM += vrm;
     if (i.status === 'Not recorded') { unknownRM += vrm; return; }   // from the invoice listing: payment unknown, so neither collected nor outstanding
     collectedRM += amt > 0 ? vrm * (paid / amt) : 0;
+    if (i.status === 'Paid' && amt > 0) settledRM += vrm * (1 - paid / amt);   // v2.81: closed although short (bank charges) or paid too much: not outstanding
     if (paid > 0) { const cur = i.currency || 'MYR'; byCur[cur] = (byCur[cur] || 0) + paid; }
   });
-  return { invoicedRM: invoicedRM, collectedRM: collectedRM, outstandingRM: invoicedRM - collectedRM - unknownRM, unknownRM: unknownRM, count: count, byCur: byCur };
+  return { invoicedRM: invoicedRM, collectedRM: collectedRM, outstandingRM: invoicedRM - collectedRM - unknownRM - settledRM, unknownRM: unknownRM, count: count, byCur: byCur };
 }
 function renderDashboard() {
   const el = $('dashboard-content');
@@ -5526,22 +5528,9 @@ async function loadInvoices() {
 }
 
 
-async function recordInvoicePayment(invoiceNo) {
-  const amtStr = prompt('Record payment — amount (' + invoiceNo + '):');
-  if (amtStr === null) return;
-  const amount = parseFloat(amtStr);
-  if (!(amount > 0)) { showToast('Invalid amount', 'error'); return; }
-  try {
-    const r = await apiPost('crm_updateInvoice', { invoiceNo: invoiceNo, updates: { addPayment: { date: localISO(), amount: amount, method: '', ref: '' } } });
-    if (r && r.ok) {
-      showToast('Payment recorded, status: ' + r.status, 'success');
-      await loadInvoices();
-      // v2.34: 若正开着某客户详情，刷新它的未收款块
-      if (STATE.activeCustomer) { const _c = STATE.customers.find(x => x.company === STATE.activeCustomer); if (_c) renderCustomerDetail(_c, STATE.followups[_c.company] || []); }
-    }
-    else showToast('Failed: ' + ((r && r.error) || 'unknown'), 'error');
-  } catch (e) { showToast('Failed: ' + (e.message || e), 'error'); }
-}
+// v2.81: a signed-in account with the permission only (an old-key device cannot record payments); the form itself is on the Invoice list page
+function mayRecordPayments_() { const u = SenPage.mode() === 'session' && Auth.user(); return !!u && u.canRecordPayments === true; }
+function recordInvoicePayment(invoiceNo) { location.href = 'invoices.html?pay=' + encodeURIComponent(invoiceNo); }
 // ===== end INVOICES MODULE =====
 
 </script>

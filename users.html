@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <!-- v1.2 (2026-12-22): Sales sees every contract and agent price list, so the buyer-company warning, the list of rows without amount and the Buyer companies box are gone. -->
+<!-- v1.3 (2026-12-23): "Can record payments" beside "Can record invoices" (needs backend v11.24). -->
 <!-- Sen Users v1.0 (2026-12-21): the CRM's Users tab for the admin (plan 12, sections 2 and 5.4). Approve / reject sign-up requests, choose the role (Sales with rep names, or Agent with an agent identity and its visible price lists), change role, turn off / on, sign out devices, add a person in advance, agent identities with preview, activity log. Everything on screen is set with textContent. Run tests/csp_hash.py after editing an inline block. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-651EbVayOkfzAOnDKtFlN38aKpu17gZ+qI6UsLzqDqs='; style-src 'sha256-dNzqDhO24HdEjpYwJW8JBfYJFIsRfWoLeHX8FC8yMTk=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Xa/eOhyr3LUjXPdAYTf+CR6PhgvjdKBObjCb6OvM/SA='; style-src 'sha256-dNzqDhO24HdEjpYwJW8JBfYJFIsRfWoLeHX8FC8yMTk=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -108,7 +109,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
 </head>
 <body>
 <div class="topbar">
-  <h1><span class="cx-logo" aria-hidden="true">S</span><span><span class="brand-sen">Sen</span>&nbsp;Labels CRM</span><span class="version">Users v1.2</span></h1>
+  <h1><span class="cx-logo" aria-hidden="true">S</span><span><span class="brand-sen">Sen</span>&nbsp;Labels CRM</span><span class="version">Users v1.3</span></h1>
   <div class="topbar-right">
     <span id="who" class="who-chip" title="Signed in"></span>
     <a href="generator.html" class="topbar-btn primary" id="nav-generator" hidden>Open Generator</a>
@@ -239,6 +240,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
     fReps.appendChild(checks);
     var invL = el('label', 'row'); var invCb = el('input'); invCb.type = 'checkbox'; invCb.id = 'can-inv'; invCb.checked = initial.role === 'sales' && initial.canRecordInvoices === true;
     add(fReps, add(invL, invCb, el('span', null, 'Can record invoices — opens the Invoice list page: every contract\'s number, customer, amount and status (agent orders too), never cost.')));
+    var payL = el('label', 'row'); var payCb = el('input'); payCb.type = 'checkbox'; payCb.id = 'can-pay'; payCb.checked = initial.role === 'sales' && initial.canRecordPayments === true;
+    add(fReps, add(payL, payCb, el('span', null, 'Can record payments — only for the person who sees the bank account: marks invoices as paid on the Invoice list page, and can undo it. Needs no rep name.')));
 
     // Agent: only which agent identity. Its content (scope, price lists) is changed under "Agent identities".
     var fAgent = el('div', 'field');
@@ -288,12 +291,12 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
       value: function () {
         if (sel.value === 'sales') {
           var reps = Array.prototype.filter.call(checks.querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; });
-          if (!reps.length) throw new Error('Tick at least one rep name.');
-          return { role: 'sales', reps: reps, agentId: '', canRecordInvoices: invCb.checked };
+          if (!reps.length && !payCb.checked) throw new Error('Tick at least one rep name.');
+          return { role: 'sales', reps: reps, agentId: '', canRecordInvoices: invCb.checked, canRecordPayments: payCb.checked };
         }
         if (!aSel.value) throw new Error('Choose an agent identity.');
         if (previewedId !== aSel.value || !confCb.checked) throw new Error('Check the preview first, then tick "I have checked what this agent will see".');
-        return { role: 'agent', reps: [], agentId: aSel.value, canRecordInvoices: false };
+        return { role: 'agent', reps: [], agentId: aSel.value, canRecordInvoices: false, canRecordPayments: false };
       }
     };
   }
@@ -331,6 +334,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
     var rv = el('div', 'val'); rv.appendChild(el('span', 'pill ' + (u.role || u.status || ''), u.status === 'pending' ? 'Waiting' : roleLabel(u)));
     if (u.role === 'sales' && Array.isArray(u.reps) && u.reps.length) rv.appendChild(el('span', null, 'Reps: ' + u.reps.join(', ')));
     if (u.role === 'sales' && u.canRecordInvoices === true) rv.appendChild(el('span', 'pill', 'Can record invoices'));
+    if (u.role === 'sales' && u.canRecordPayments === true) rv.appendChild(el('span', 'pill', 'Can record payments'));
     if (u.role === 'agent') { var a = S.agents[u.agentId]; rv.appendChild(el('span', null, 'Agent: ' + ((a && a.label) || u.agentId || '—'))); }
     if (u.readOnly) rv.appendChild(el('span', 'pill', 'Read-only'));
     var em = String(u.email || '').toLowerCase();
@@ -356,6 +360,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
       function send(v) {
         var body = { uid: u.uid, role: v.role, reps: v.reps, agentId: v.agentId };
         if (v.canRecordInvoices !== (u.canRecordInvoices === true)) body.canRecordInvoices = v.canRecordInvoices;   // only when it changes
+        if (v.canRecordPayments !== (u.canRecordPayments === true)) body.canRecordPayments = v.canRecordPayments;
         guarded(ok, function () { return call('POST', kind === 'approve' ? 'auth_approve' : 'auth_update', body); })
           .then(function () { toast(kind === 'approve' ? 'Approved ' + (u.name || u.email) + '.' : 'Role updated.'); return reloadUsers(); }, function () {});
       }
@@ -441,6 +446,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
       m.textContent = '';
       var body = { email: email, name: iname.value.trim(), role: v.role, reps: v.reps, agentId: v.agentId };
       if (v.canRecordInvoices) body.canRecordInvoices = true;
+      if (v.canRecordPayments) body.canRecordPayments = true;
       guarded(ok, function () { return call('POST', 'auth_preapprove', body); })
         .then(function () { clear(box); toast('Added ' + email + '.'); S.view = 'active'; return reloadUsers(); }, function () {});
     });
