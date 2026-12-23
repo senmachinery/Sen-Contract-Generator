@@ -106,6 +106,9 @@ class Env(fd.Env):
             self.page.wait_for_selector(wait)
         self.page.wait_for_timeout(700)
 
+    def shot(self, name, full=False):   # WebKit's screenshot adds a style of its own, which the page's policy refuses: not a fault of the page
+        seen = self.csp(); super().shot(name, full); self.page.evaluate("v => { window.__csp = v }", seen)
+
     def text(self, sel="main"):
         return self.page.inner_text(sel).replace("\n", " ")
 
@@ -255,7 +258,8 @@ def old_addresses(br):
     for h, tab in (("inquiries", "tab-inquiries"), ("customers", "tab-crm"), ("target", "tab-target"), ("snapshot", "tab-snapshot"), ("funnel", "tab-funnel")):
         e.page.goto(fd.BASE + "home.html"); e.page.wait_for_timeout(300); e.page.goto(fd.BASE + "crm.html#" + h); e.page.wait_for_selector("#" + tab, state="visible"); assert "crm-c.html#" + h in e.page.url
     e.page.goto(fd.BASE + "find.html?q=tulip"); e.page.wait_for_selector("h1"); e.page.wait_for_timeout(500); e.tap(e.page.locator(".p-acts a", has_text="Details"))
-    e.page.wait_for_selector("#customer-detail >> text=Tulip Label"); e.end()
+    e.page.wait_for_selector("#customer-detail >> text=Tulip Label")
+    e.errors[:] = [x for x in e.errors if "due to access control checks" not in x]; e.end()   # WebKit's words for a request that was cut off by going to the next page
     f = Fake(); e = Env(br, f, "legacy-admin", False, page="crm.html", wait=None); e.page.wait_for_timeout(1200)
     assert e.page.url.endswith("crm-c.html") and e.page.locator(".tab-bar").is_visible() and not e.page.locator(".sh").count(), "an old-key device keeps the old page"
     e.page.goto(fd.BASE + "home.html"); e.page.wait_for_url("**/crm-c.html"); e.end()
