@@ -61,7 +61,7 @@ class Fake(f3.Fake):
 
 
 class Env(f3.Env):
-    def __init__(self, br, fake, ident="admin", phone=True, page="crm-c.html"):
+    def __init__(self, br, fake, ident="admin", phone=True, page="crm-c.html#snapshot"):
         f3.DESKTOP, keep = (PHONE if phone else {"viewport": {"width": 1440, "height": 900}}), f3.DESKTOP
         try:
             super().__init__(br, fake, ident)
@@ -252,7 +252,7 @@ def phone_numbers_and_lists_record_nothing(br):
 @test
 def classic_page_and_desktop(br):
     e = Env(br, Fake(), phone=False); e.page.evaluate("scrollTo(0,0)"); e.shot("crm_card_desktop.png"); e.end()
-    f = Fake(); e = Env(br, f, page="crm.html?classic=1"); e.tap(e.row(1).locator("button")); assert "Followed up" in e.row(1).inner_text(); e.end()
+    f = Fake(); e = Env(br, f, page="crm.html?classic=1#snapshot"); e.tap(e.row(1).locator("button")); assert "Followed up" in e.row(1).inner_text(); e.end()
 
 
 if __name__ == "__main__":

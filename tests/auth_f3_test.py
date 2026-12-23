@@ -333,7 +333,7 @@ def check(name, ok, detail=""):
 
 def crm_grab(env, base, page, shot=None):
     pg = env.page
-    pg.goto(base + page)
+    pg.goto(base + page + "#snapshot")   # crm v2.83: the plain address opens home.html
     for _ in range(60):   # polled from Python (see gen_grab)
         if pg.evaluate("() => { const e = document.getElementById('crm-count'); return !!(e && e.textContent.trim() !== '\u2014'); }"):
             break
@@ -343,7 +343,7 @@ def crm_grab(env, base, page, shot=None):
     pg.wait_for_timeout(1200)
     out = {}
     for t in TABS:
-        vis = pg.evaluate("(()=>{const m=document.getElementById('more-menu');if(m)m.hidden=false;const e=document.querySelector('.tab[data-tab=\"%s\"]');return !!(e&&e.offsetParent)})()" % t)
+        vis = pg.evaluate("(()=>{const m=document.getElementById('more-menu');if(m)m.hidden=false;const e=document.querySelector('.tab[data-tab=\"%s\"]');return !!(e&&getComputedStyle(e).display!=='none')})()" % t)
         if not vis:
             out[t] = None
             continue
@@ -440,7 +440,7 @@ def main():
                     check("%s %s: requests carry sid and never a token" % (tag, ident),
                           all(c["sid"] and not c["token"] and not c["sid_in_body"] for c in f.calls), str([c for c in f.calls if c["token"] or not c["sid"]][:2]))
                 nav = env.page.evaluate("[...document.querySelectorAll('[data-sen-nav]')].filter(a=>a.offsetParent).map(a=>a.dataset.senNav)")
-                want = {"admin": ["deals", "users"], "agent": []}.get(ident, ["deals", "invoices"])   # an old-key device also sees Deals and Invoices (they lead to sign-in)
+                want = {"admin": [], "agent": []}.get(ident, ["deals", "invoices"])   # an old-key device also sees Deals and Invoices (they lead to sign-in)
                 check("%s %s: menu links %s" % (tag, ident, want), sorted(nav) == want, str(nav))
                 env.page.evaluate("document.querySelector('.tab[data-tab=\"snapshot\"]').click()")
                 env.page.wait_for_timeout(300)
@@ -482,7 +482,7 @@ def main():
             toast = pg.evaluate("(document.querySelector('.toast')||document.getElementById('toast')||{}).textContent||''")
             check("%s sales: refused status change shows 'Not available', no request sent" % tag, "Not available" in toast and not any(c["action"] == "crm_setContractStatus" for c in f.calls), toast)
             nav = pg.evaluate("[...document.querySelectorAll('[data-sen-nav]')].filter(a=>a.offsetParent).map(a=>a.dataset.senNav)")
-            check("%s sales: top-bar shows Deals only" % tag, nav == ["deals"], str(nav))
+            check("%s sales: the old bar is gone, the shared menu is there" % tag, nav == [] and pg.locator(".sh-nav a").count() == 4, str(nav))
             pg.evaluate("openSettings()"); pg.wait_for_timeout(200)
             st = pg.evaluate("({t:document.getElementById('modal-title').textContent,b:document.getElementById('modal-body').innerText,u:!!document.getElementById('settings-url')})")
             check("%s sales: Account dialog (no URL / token), Sign out" % tag, st["t"] == "Account" and "Sign out" in st["b"] and not st["u"], str(st)[:150])
@@ -492,9 +492,9 @@ def main():
 
             # ---- backend answers FORBIDDEN to everything: the page must not crash
             f = Fake(template); f.forbid_all = True; env = Env(br, f, "sales")
-            env.page.goto(base_new + page); env.page.wait_for_timeout(3500)
+            env.page.goto(base_new + page + "#snapshot"); env.page.wait_for_timeout(3500)
             for t in TABS:
-                env.page.evaluate("(()=>{const e=document.querySelector('.tab[data-tab=\"%s\"]');e&&e.offsetParent&&e.click()})()" % t); env.page.wait_for_timeout(250)
+                env.page.evaluate("(()=>{const e=document.querySelector('.tab[data-tab=\"%s\"]');e&&getComputedStyle(e).display!=='none'&&e.click()})()" % t); env.page.wait_for_timeout(250)
             check("%s sales + every reply FORBIDDEN: no page errors" % tag, not env.errors, "; ".join(env.errors[:3]))
             env.page.screenshot(path=str(SHOTS / ("%s_sales_all_forbidden.png" % tag)))
             env.close()
@@ -719,7 +719,7 @@ def main():
         env.close()
         for ident in ["admin", "legacy-admin"]:
             f = Fake(template); env = Env(br, f, ident)
-            env.page.goto(base_new + "today.html"); env.page.wait_for_timeout(3000)
+            env.page.goto(base_new + "today.html#numbers"); env.page.wait_for_timeout(3000)
             got = norm(env.page.evaluate(rest))
             check("today %s: same as today's page" % ident, got == ref_today and len(got) > 500)
             check("today %s: same calls, no errors / CSP" % ident, sorted(c["action"] for c in f.calls if c["action"] != "auth_me") == sorted(ref_calls + ["crm_fuDay", "crm_getTasks", "crm_leads"]) and not env.errors and not env.csp(), "; ".join(env.errors) + str(env.csp()))
@@ -727,7 +727,7 @@ def main():
             env.close()
         for ident in ["sales", "agent"]:
             f = Fake(template); env = Env(br, f, ident)
-            env.page.goto(base_new + "today.html"); env.page.wait_for_timeout(2000)
+            env.page.goto(base_new + "today.html#numbers"); env.page.wait_for_timeout(2000)
             txt = env.page.evaluate("(document.getElementById('sen-block')||{}).innerText||''")
             check("today %s: blocked with 'Not available for your account.'" % ident, "Not available for your account." in txt and not env.errors, txt[:80])
             env.page.screenshot(path=str(SHOTS / ("today_%s_blocked.png" % ident)))
@@ -765,7 +765,7 @@ def main():
         check("LEGACY_TOKEN_OK=false: old key is ignored -> login.html", "/login.html" in env.page.url and not any(c["token"] for c in f.calls), env.page.url)
         env.close()
         f = Fake(template); env = Env(br, f, "admin", extra_ls={"sen_api_token": TOKEN_ADMIN})
-        env.page.goto(base_new + "crm-c.html"); env.page.wait_for_timeout(2500)
+        env.page.goto(base_new + "crm-c.html#customers"); env.page.wait_for_timeout(2500)
         check("admin with session AND old key: no token sent (no CONFLICT)", f.calls and not any(c["token"] for c in f.calls) and not any(c["kind"] == "CONFLICT" for c in f.calls))
         env.close()
         f = Fake(template); env = Env(br, f, "sales", extra_ls={"sen_api_token": TOKEN_ADMIN})

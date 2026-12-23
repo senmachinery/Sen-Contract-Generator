@@ -76,7 +76,8 @@
   /* ---------- the menu and the search box ---------- */
   if (!A || !A.hasSession() || global.__senRedirect) return;
   // The old first screens give way to Home: the plain address of the CRM and of Today (bookmarks, phone icons). With a #part or a ?question they open as before.
-  if ((TAB === 'crm' || TAB === 'today') && !global.location.hash && !global.location.search) { global.__senRedirect = 1; global.location.replace('home.html'); return; }
+  var part = global.location.hash.slice(1);
+  if ((TAB === 'crm' && !/^(customers|customer=.+|crm|snapshot|target|dashboard|funnel|reps|inquiries|settings)$/.test(part) || TAB === 'today' && !part) && !global.location.search) { global.__senRedirect = 1; global.location.replace('home.html'); return; }
   doc.documentElement.classList.add('sh-on');
   var ITEMS = [
     ['home', '', 'Home', 'home.html', 'M3 11 12 4l9 7v9h-6v-6H9v6H3z'],

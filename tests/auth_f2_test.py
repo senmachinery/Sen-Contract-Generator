@@ -281,10 +281,9 @@ def deals_renders_desktop(browser, base):
     for opts, tag in ((D1366, "1366"), (D1920, "1920")):
         env = Env(browser, base, opts)
         env.open("deals.html")
-        assert env.page.inner_text("#who") == "anise@example.com"
-        tabs = env.page.locator("#nav a").all_inner_texts()
-        assert tabs == ["CRM", "Deals", "Quick inquiry"], tabs
-        assert env.page.get_attribute("#nav a.active", "href") == "deals.html"
+        tabs = [t.strip() for t in env.page.locator(".sh-nav a").all_inner_texts()]
+        assert tabs == ["Home", "Customers", "New", "More"], tabs
+        assert env.page.get_attribute(".sh-nav a.on", "href") == "more.html"
         assert row(env, "mine", "26-3001").count() == 1 and row(env, "recent", "26-3006").count() == 1
         r1 = row(env, "recent", "26-3001").inner_text()
         assert "MYR 1,285,000" in r1 and "Acme Labels" in r1 and "Quotation Sent" in r1 and "45 days" in r1, r1
@@ -448,7 +447,7 @@ def deals_kept_list_shows_at_once_and_logout_clears(browser, base):
     assert "refreshing" in env.page.inner_text("#stale")
     env.fake.hold = set(); env.fake.release()
     env.page.wait_for_selector("#stale", state="hidden")
-    env.page.click("#btn-signout")
+    env.page.evaluate("Auth.logout()")   # Sign out is on more.html (tests/home_test.py)
     env.page.wait_for_url(re.compile(r"/login\.html"))
     st = env.storage()
     assert not any(k in ("sen_sid", "sen_sid_exp", "sen_user", "sen_team_home") for s in st.values() for k in s), st
@@ -462,7 +461,6 @@ def deals_admin_keeps_copy_in_session_storage(browser, base):
     env.open("deals.html")
     st = env.storage()
     assert "sen_team_home" in st["sessionStorage"] and "sen_team_home" not in st["localStorage"], st
-    assert "Users" in env.page.locator("#nav a").all_inner_texts()
     env.close()
 
 

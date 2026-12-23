@@ -360,7 +360,7 @@ def who_may_open(browser, base):
     env = Env(browser, base, sid="S-SALES")
     env.open(sel="#blocked:not([hidden])")
     assert "Not available" in env.page.inner_text("#blocked") and env.page.is_hidden("#main") and not any((c["action"] or "").startswith("inv_") for c in env.fake.calls)
-    assert "Invoice list" not in env.page.inner_text("#nav")
+    assert "Invoices" not in env.page.inner_text(".sh-nav")
     env.close()
     env = Env(browser, base, sid=None)
     env.page.goto(base + "/invoices.html")
@@ -517,7 +517,7 @@ def customer_page_button(browser, base):
     for page in ("crm.html?classic=1", "crm-c.html"):
         for sid, want in (("S-ADMIN", True), ("S-PAYER", True), ("S-CLERK", False), ("S-SALES", False)):
             env = Env(browser, base, sid=sid)
-            env.page.goto(base + "/" + page); env.page.wait_for_selector('[data-sen-nav="deals"]', state="visible"); env.page.wait_for_timeout(400)
+            env.page.goto(base + "/" + page + "#customers"); env.page.wait_for_selector(".sh-nav a.on"); env.page.wait_for_timeout(400)
             got = env.page.evaluate(show)
             assert got == [want, True, 99], (page, sid, got)
             if sid == "S-ADMIN":
@@ -539,8 +539,8 @@ def crm_link_and_statistics(browser, base):
         assert src.count('href="invoices.html"') == 1 and src.count('data-sen-nav="invoices" style="display:none"') == 1   # v2.80: one tab instead of a button and a tab
         assert not re.search(r"crm_addInvoice|crm_nextInvoiceNo|saveNewInvoice|inv-save-btn", src), "the old form that gave out numbers is gone"
     env = Env(browser, base, sid="S-ADMIN")
-    env.page.goto(base + "/crm-c.html")
-    env.page.wait_for_selector('.tab-bar [data-sen-nav="invoices"]', state="visible")
+    env.page.goto(base + "/crm-c.html#customers")
+    env.page.wait_for_selector('.sh-nav a[href="invoices.html"]')
     env.page.wait_for_timeout(500)
     r = env.page.evaluate("""() => { INVOICES_STATE.loaded = true; INVOICES_STATE.invoices = [
         { invoiceNo: 'A', date: '2026-11-01', customer: 'X', currency: 'MYR', amount: 100, valueRM: 100, paidAmount: 40, status: 'Partial' },
@@ -548,20 +548,20 @@ def crm_link_and_statistics(browser, base):
         return invoiceCollectionStats(''); }""")
     s = r
     assert (s["invoicedRM"], s["collectedRM"], s["outstandingRM"], s["unknownRM"], s["count"]) == (1000, 40, 60, 900, 2), s
-    env.page.click('.tab-bar [data-sen-nav="invoices"]')
+    env.page.click('.sh-nav a[href="invoices.html"]')
     env.page.wait_for_url("**/invoices.html")
     env.ctx.close()
     env = Env(browser, base, sid="S-SALES")
-    env.page.goto(base + "/crm-c.html")
-    env.page.wait_for_selector('[data-sen-nav="deals"]', state="visible")
-    assert all(not x.is_visible() for x in env.page.locator('[data-sen-nav="invoices"]').all())
+    env.page.goto(base + "/crm-c.html#customers")
+    env.page.wait_for_selector(".sh-nav a.on")
+    assert all(not x.is_visible() for x in env.page.locator('[data-sen-nav="invoices"], .sh-nav a[href="invoices.html"]').all())
     env.ctx.close()
 
 
 @test
 def same_size_and_look_as_deals(browser, base):
     want = {390: "1.15", 979: "1.15", 980: "1", 1199: "1", 1200: "1.2", 1366: "1.2", 1499: "1.2", 1500: "1.35", 1920: "1.35"}
-    look = "() => { const g = (q, p) => getComputedStyle(document.querySelector(q))[p]; return [g('body','zoom'), g('body','fontFamily'), g('body','fontSize'), g('body','backgroundColor'), g('.tab.active','backgroundColor'), g('.tab.active','color'), g('h2','fontSize'), g('main','maxWidth'), g('.card','borderRadius'), document.documentElement.scrollWidth <= innerWidth]; }"
+    look = "() => { const g = (q, p) => getComputedStyle(document.querySelector(q))[p]; return [g('body','zoom'), g('body','fontFamily'), g('body','fontSize'), g('body','backgroundColor'), g('h2','fontSize'), g('main','maxWidth'), g('.card','borderRadius'), document.documentElement.scrollWidth <= innerWidth]; }"
     for w, z in want.items():
         env = Env(browser, base, size=(w, 900))
         env.open()
@@ -570,7 +570,7 @@ def same_size_and_look_as_deals(browser, base):
         if w >= 980:
             env.page.goto(base + "/deals.html")
             env.page.wait_for_selector("#main:not([hidden])")
-            assert env.page.evaluate(look)[:9] == mine[:9], (w, mine, env.page.evaluate(look))
+            assert env.page.evaluate(look)[:7] == mine[:7], (w, mine, env.page.evaluate(look))
         env.close()
 
 
