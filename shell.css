@@ -23,6 +23,11 @@
 html.sh-on body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 @media print{.sh{display:none!important}}
+/* the pages that keep their old menu for a device with the old access key (until 30 Dec): crm, today, quick inquiry, and the phone page of Deals */
+html.sh-on .sh-old,html.sh-on .topbar.sh-x,html.sh-on .tab-bar.sh-x{display:none!important}
+/* the generator: a column that fills the screen */
+body.cp-preview-only .sh{display:none!important}
+html.sh-on body.cp-preview-only{padding-bottom:0}
 
 /* home, find, more */
 body.p{margin:0;background:#f6f6f4;color:#111214;font:16px/1.45 "Geist","Segoe UI",system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
@@ -67,3 +72,8 @@ a.p-row:hover,button.p-row:hover{background:#fafaf8}
 #toast.show{opacity:1}#toast.error{background:#cf1f25}
 @media screen and (max-width:899px){.p main{padding:0 16px 24px}.p-two{display:block}.p-acts .p-b{flex:1;padding:0 8px}#toast{bottom:100px;width:max-content}}
 @media screen and (min-width:1200px){body.p{zoom:1.1}}@media screen and (min-width:1500px){body.p{zoom:1.25}}
+.p-gap{height:12px}.p-who{flex:1;align-self:center;min-width:200px}
+@media screen and (min-width:900px){html.sh-on body.gx:not(.cp-preview-only) #app{height:calc(100vh - 62px)}}
+@media screen and (max-width:899px){html.sh-on .save{bottom:calc(74px + env(safe-area-inset-bottom))}}
+/* a contract opened from a list on a phone: the page was empty there (the phone layout hides the preview until "Live Preview" is pressed) */
+@media screen{body.gx.cp-preview-only #preview-panel{display:flex!important}}

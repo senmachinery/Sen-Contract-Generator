@@ -1,6 +1,6 @@
 /* Sen shell.js v1.0 (2026-12-24) - the shared top part of every page: one menu (Home, Customers, New, Invoices, More) and one search box.
  * On a phone the menu is fixed at the bottom, on a desktop it is at the top. Loaded as the first element of <body>, after auth.js:
- *   <script src="shell.js" data-tab="home"></script>        data-tab: home | customers | new | invoices | more | crm (the CRM page: by its #part)
+ *   <script src="shell.js" data-tab="home"></script>        data-tab: home | customers | new | invoices | more | find | today | crm (the CRM page: by its #part)
  * Only for a signed-in account; a device that still uses the old access key keeps the page's own menu (html without the class "sh-on").
  * A person sees only what the account may open (Auth.knownPages); the backend decides what is really allowed.
  * window.Sen holds the few helpers that home, find and more share. Everything goes on screen with textContent. No secrets in this file. */
@@ -75,6 +75,8 @@
 
   /* ---------- the menu and the search box ---------- */
   if (!A || !A.hasSession() || global.__senRedirect) return;
+  // The old first screens give way to Home: the plain address of the CRM and of Today (bookmarks, phone icons). With a #part or a ?question they open as before.
+  if ((TAB === 'crm' || TAB === 'today') && !global.location.hash && !global.location.search) { global.__senRedirect = 1; global.location.replace('home.html'); return; }
   doc.documentElement.classList.add('sh-on');
   var ITEMS = [
     ['home', '', 'Home', 'home.html', 'M3 11 12 4l9 7v9h-6v-6H9v6H3z'],
@@ -86,13 +88,13 @@
     var s = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p); return s;
   }
-  function now() { return TAB !== 'crm' ? TAB : /^#(target|dashboard|funnel|reps|inquiries|settings)\b/.test(global.location.hash) ? 'more' : 'customers'; }
+  function now() { return TAB === 'find' ? 'customers' : TAB === 'today' ? 'more' : TAB !== 'crm' ? TAB : /^#(snapshot|target|dashboard|funnel|reps|inquiries|settings)\b/.test(global.location.hash) ? 'more' : 'customers'; }
   var nav = el('nav', 'sh-nav'), form = el('form', 'sh-find'), box = el('input');
   nav.setAttribute('aria-label', 'Main menu');
-  form.action = 'find.html'; form.method = 'get'; form.setAttribute('role', 'search');
+  form.setAttribute('role', 'search');
   box.type = 'search'; box.name = 'q'; box.id = 'sh-q'; box.maxLength = 80; box.autocomplete = 'off'; box.placeholder = 'Search customer, contract or invoice'; box.setAttribute('aria-label', box.placeholder);
   form.appendChild(box);
-  form.addEventListener('submit', function (e) { if (!box.value.trim()) e.preventDefault(); });
+  form.addEventListener('submit', function (e) { e.preventDefault(); if (TAB !== 'find' && box.value.trim()) global.location.href = 'find.html?q=' + encodeURIComponent(box.value.trim()); });
   function draw() {
     var pages = A.knownPages(), on = now(); clear(nav);
     ITEMS.forEach(function (i) {
@@ -104,7 +106,7 @@
   }
   draw();
   doc.addEventListener('sen-pages', draw); global.addEventListener('hashchange', draw);
-  var top = add(el('header', 'sh'), link('sh-logo', 'S', 'home.html'), nav, form);
+  var top = add(el('div', 'sh'), link('sh-logo', 'S', 'home.html'), nav, form);
   top.firstChild.setAttribute('aria-label', 'Home');
   doc.body.insertBefore(top, doc.body.firstChild);
 })(window);

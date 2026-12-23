@@ -232,6 +232,46 @@ def search_from_any_page_by_role(br):
     f = Fake(); f.slow = {"customerDB": 3}; e = Env(br, f, page="find.html?q=orchid", wait=None); e.page.wait_for_selector("h1"); assert "Mr Tan" in e.text(); e.end()
 
 
+@test
+def shared_menu_on_every_page(br):
+    pages = dict([("crm-c.html#customers", "Customers"), ("crm-c.html#inquiries", "More"), ("crm-c.html#target", "More"), ("crm-c.html#dashboard", "More"), ("invoices.html", "Invoices"), ("deals.html", "More"), ("users.html", "More"), ("today.html#numbers", "More"), ("quick-inquiry.html", "More"), ("generator.html", "New"), ("more.html", "More"), ("team.html", "More")])
+    for phone in (True, False):
+        for page, on in pages.items():
+            if page == "deals.html" and phone or page == "team.html" and not phone:
+                continue
+            e = Env(br, Fake(), phone=phone, page=page, wait=".sh-nav a.on"); e.page.wait_for_timeout(900)
+            assert e.page.locator(".sh-nav a.on").inner_text().strip() == on and len(e.menu()) == 5, page
+            for old in (".topbar", ".tab-bar", "#nav"):
+                assert not e.page.locator(old).count() or not e.page.locator(old).first.is_visible(), (page, old)
+            assert e.page.locator("#sh-q").is_visible() and e.page.locator("#sh-q").evaluate("i=>i.offsetHeight") >= 40, page
+            e.wide(); e.shot("page_%s_%s.png" % (page.split(".")[0] + ("_" + page.split("#")[1] if "#" in page else ""), "phone" if phone else "desktop")); e.end()
+
+
+@test
+def old_addresses(br):
+    e = Env(br, Fake(), page="crm.html", wait=None)
+    for a in ("crm.html", "crm-c.html", "today.html"):
+        e.page.goto(fd.BASE + a); e.page.wait_for_url("**/home.html"); e.page.wait_for_selector(".p-row")
+    for h, tab in (("inquiries", "tab-inquiries"), ("customers", "tab-crm"), ("target", "tab-target"), ("snapshot", "tab-snapshot"), ("funnel", "tab-funnel")):
+        e.page.goto(fd.BASE + "home.html"); e.page.wait_for_timeout(300); e.page.goto(fd.BASE + "crm.html#" + h); e.page.wait_for_selector("#" + tab, state="visible"); assert "crm-c.html#" + h in e.page.url
+    e.page.goto(fd.BASE + "find.html?q=tulip"); e.page.wait_for_selector("h1"); e.page.wait_for_timeout(500); e.tap(e.page.locator(".p-acts a", has_text="Details"))
+    e.page.wait_for_selector("#customer-detail >> text=Tulip Label"); e.end()
+    f = Fake(); e = Env(br, f, "legacy-admin", False, page="crm.html", wait=None); e.page.wait_for_timeout(1200)
+    assert e.page.url.endswith("crm-c.html") and e.page.locator(".tab-bar").is_visible() and not e.page.locator(".sh").count(), "an old-key device keeps the old page"
+    e.page.goto(fd.BASE + "home.html"); e.page.wait_for_url("**/crm-c.html"); e.end()
+
+
+@test
+def more_by_role(br):
+    all_ = ["Signed / Lost", "Target " + DAY[:4], "Charts", "All enquiries", "Add an enquiry", "Agents and staff", "Users", "Settings"]
+    for who, want in (("admin", all_), ("sales", all_[:5]), ("agent", ["Target " + DAY[:4], "Charts", "All enquiries"])):
+        f = Fake(); e = Env(br, f, who, page="more.html"); got = e.page.locator(".p-c > .p-row .p-t, .p-c > details > summary .p-t").all_inner_texts(); assert got == want, (who, got)
+        e.shot("more_%s_phone.png" % who); e.tap(e.page.locator("summary")); assert "Funnel" in e.text()
+        e.page.evaluate("sessionStorage.setItem('sen_q_x','1')"); left = "Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter(k=>/^sen_(q_|sid|user|pages)/.test(k))"
+        assert len(e.page.evaluate(left)) >= 4 and e.page.evaluate("Auth.clearSession()," + left) == [], "nothing of the account stays after signing out"
+        e.go("more.html"); e.tap(e.page.get_by_role("button", name="Sign out")); e.page.wait_for_timeout(500); assert "auth_logout" in {c["action"] for c in f.calls}; e.end()
+
+
 if __name__ == "__main__":
     fd.BASE, bad = f3.serve(f3.ROOT), 0
     with sync_playwright() as p:
