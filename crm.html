@@ -9,7 +9,8 @@
 <script src="auth.js"></script>
 <script src="auth-page.js" data-page="crm"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — CRM v2.78</title>
+<title>Sen Labels — CRM v2.79</title>
+<!-- v2.79: COPY = FOLLOWED UP (2026-12-23) — Today tab, admin only: "Follow up today" card with the day's customers (crm_fuDay). One tap on Copy copies the message and records one follow-up (crm_fuCopy), with Undo. The Copy button in Follow-up scripts does the same. Phone numbers and list exports record nothing. Needs backend v11.22. -->
 <!-- v2.78: INVOICES (2026-12-22) — AutoCount makes the invoices: the "Save Invoice" form (it gave out its own numbers) is gone, a link opens the new Invoice list page (invoices.html); invoices imported there with payment "Not recorded" count as invoiced, not as owed. The list and payment recording stay. -->
 <!-- v2.77: STYLE (2026-12-22) — clean light look; only the Deals button style changed in this file. -->
 <!-- v2.76: SIZE + DEALS (2026-12-22) — Deals is a red button in the main menu, also shown on an old-key device (it leads to sign-in); the page is 25-35% bigger on desktop and 15% on phones; the desktop menu wraps instead of being cut off. -->
@@ -649,8 +650,27 @@ body{--z:1}
 @media screen and (min-width:1500px){body{--z:1.35}}
 @media print{.deals-tab{display:none!important}}
 </style>
+<style id="fu5-css">
+/* v2.79: "Follow up today" card (same look in the classic page and in style A) */
+#fu5{background:#fff;border:1px solid #e4e4e0;border-radius:16px;padding:18px;margin-bottom:16px;color:#111214;font-size:15px;line-height:1.5}
+.fu5-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fu5-h h2{font-size:19px;font-weight:700;letter-spacing:-.3px;margin:0}
+.fu5-m{color:#63656b;font-size:14px}
+.fu5-i{border-top:1px solid #eeeeeb;margin-top:14px;padding-top:14px}
+.fu5-l{font-weight:600;font-size:16px;overflow-wrap:anywhere}
+.fu5-d{background:#fafaf8;border:1px solid #eeeeeb;border-radius:10px;padding:10px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px}
+.fu5-warn,.fu5-bad{color:#cf1f25;font-weight:600;margin:6px 0}
+.fu5-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+#fu5 .fu5-b{font-family:inherit;font-weight:600;font-size:17px;background:#111214;color:#fff;border:1px solid #111214;border-radius:12px;min-height:48px;padding:0 34px;cursor:pointer}
+#fu5 .fu5-b:disabled{opacity:.55;cursor:default}
+.fu5-a{background:none;border:0;color:#111214;text-decoration:underline;text-underline-offset:3px;font-family:inherit;font-weight:500;font-size:15px;padding:10px 0;cursor:pointer}
+.fu5-ok{color:#12753f;font-weight:600}
+.fu5-sel{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #111214;border-radius:10px;padding:10px 12px;margin:8px 0}
+.fu5-st{font-size:14px;margin-top:6px}
+@media(max-width:900px){#fu5{padding:15px} #fu5 .fu5-b{width:100%}}
+</style>
 <div class="topbar">
-  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">v2.78</span></h1>
+  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">v2.79</span></h1>
   <div class="topbar-right">
     <a href="invoices.html" class="topbar-btn" data-sen-nav="invoices" style="display:none" title="Invoice list: add the monthly AutoCount listing, link invoices to contracts">Invoice list</a>
     <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
@@ -3906,6 +3926,127 @@ function copyText(text, msg) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// v2.79: COPY = FOLLOWED UP. The day's list (backend FollowDay.js; the same one Jarvis shows) and one follow-up per customer and day.
+// ═══════════════════════════════════════════════════════════════════
+// Order matters: the text is copied inside the tap itself (iPhone Safari refuses the clipboard after an await), then the follow-up is
+// recorded. Copy refused → nothing is recorded. Recording failed → said on the row, with Retry; the backend never makes a second record.
+const FU5 = { on: false, date: '', items: null, err: '', st: {}, at: 0, n: 0 };   // n: marks changed on this page so far; st[key]: { s: 'busy' | 'fail' | 'manual', msg, rid } while a row is not settled
+function fu5May_() { return SenPage.mode() === 'legacy' || (SenPage.role() === 'admin' && (Auth.user() || {}).readOnly !== true); }
+async function fu5Load() {
+  if (!fu5May_()) return;
+  FU5.at = Date.now(); const n = FU5.n;
+  try {
+    const r = await apiGet('crm_fuDay');
+    if (n !== FU5.n) return;   // something was copied or undone while this was on its way: the answer is older than the screen
+    if (!r || r.error || !r.ok) throw new Error((r && r.error) || 'No reply from the server');
+    FU5.on = true; FU5.err = ''; FU5.date = r.date; FU5.items = r.list ? r.list.items : null;
+    (FU5.items || []).forEach(x => { if (x.done) delete FU5.st[x.key]; });
+  } catch (e) { FU5.err = e.message || 'No reply from the server'; }
+  fu5Render();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && FU5.at && Date.now() - FU5.at > 20000) fu5Load(); });   // back on this page: Jarvis may have marked some
+function fu5Time_(at) { try { return new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur' }); } catch (e) { return ''; } }
+function fu5Render() {
+  if (!FU5.on && SenPage.mode() === 'legacy') return;   // an old key that is not Max's: no card
+  let box = $('fu5');
+  if (!box) {   // made here and not in the page, so the Today tab of everyone else stays exactly as it was
+    box = document.createElement('div'); box.id = 'fu5'; $('snapshot-content').before(box);
+    $('snapshot-header').querySelector('button').addEventListener('click', fu5Load);
+  }
+  const list = FU5.items || [], left = list.filter(x => !x.done).length;
+  const head = m => `<div class="fu5-h"><h2>Follow up today</h2><span class="fu5-m">${m}</span></div>`;
+  const err = FU5.err ? `<div class="fu5-bad">Could not load the list: ${escapeHtml(FU5.err)}</div><button type="button" class="fu5-a" onclick="fu5Load()">Try again</button>` : '';
+  if (!FU5.items) { box.innerHTML = head('') + (err || '<div class="fu5-m">No list yet today. It comes on working days at about 08:25.</div>'); return; }
+  if (!list.length) { box.innerHTML = head('') + (err || '<div class="fu5-m">Nobody to follow up today.</div>'); return; }
+  box.innerHTML = head(left ? left + ' of ' + list.length + ' left' : 'All ' + list.length + ' done') + err + list.map((x, i) => {
+    const st = FU5.st[x.key] || {}, k = jsArg(x.key), top = `<div class="fu5-l">${i + 1}. ${escapeHtml(x.line)}</div>`;
+    if (x.done) return `<div class="fu5-i" data-k="${escapeHtml(x.key)}">${top}<div class="fu5-row"><span class="fu5-ok">Followed up ${fu5Time_(x.done.at)}${x.done.via === 'Jarvis' ? ' in Jarvis' : ''}</span>
+      <button type="button" class="fu5-a" onclick="fu5Undo(${k})" ${st.s === 'busy' ? 'disabled' : ''}>Undo</button><button type="button" class="fu5-a" onclick="fu5Copy(${k})">Copy again</button></div></div>`;
+    return `<div class="fu5-i" data-k="${escapeHtml(x.key)}">${top}<div class="fu5-m">${escapeHtml(x.why)}</div>${x.draft ? `
+      ${x.warn ? `<div class="fu5-warn">Check before sending: ${escapeHtml(x.warn)}</div>` : ''}
+      ${st.s === 'manual' ? `<div class="fu5-bad">Copying was refused, so nothing was recorded. Select the text and copy it, or tap Copy again.</div><textarea class="fu5-sel" rows="5" readonly>${escapeHtml(x.draft)}</textarea>` : `<div class="fu5-d">${escapeHtml(x.draft)}</div>`}
+      <div class="fu5-m" style="margin-bottom:10px">${x.to ? 'Send to ' + escapeHtml(x.to) : ''}${x.zh ? `${x.to ? ' · ' : ''}${escapeHtml(x.zh)}` : ''}</div>
+      ${st.s === 'fail' ? `<div class="fu5-bad">Copied, but not recorded: ${escapeHtml(st.msg)}</div><button type="button" class="fu5-b" onclick="fu5Record(${k})">Retry</button>`
+        : `<button type="button" class="fu5-b" onclick="fu5Copy(${k})" ${st.s === 'busy' ? 'disabled' : ''}>${st.s === 'busy' ? 'Copied. Recording…' : 'Copy'}</button>`}`
+      : '<div class="fu5-m">No message was written for this one.</div>'}</div>`;
+  }).join('');
+}
+// Must be called directly from the tap. → Promise<true | false>, true only when the browser says the text is on the clipboard.
+function copyInTap_(text) {
+  const old = () => {
+    const ta = document.createElement('textarea'); ta.value = text; ta.readOnly = true; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove(); return ok;
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) { try { return navigator.clipboard.writeText(text).then(() => true, old); } catch (e) {} }
+  return Promise.resolve(old());
+}
+function fu5Rid_() { return 'R' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }   // one id per tap; Retry sends the same one
+// → { id, at, via }; throws with a plain reason
+async function fu5Send_(body) {
+  const late = new Promise((_, no) => setTimeout(() => no(new Error('no answer from the server')), 45000));
+  let r;
+  try { r = await Promise.race([apiPostStrict('crm_fuCopy', { via: 'CRM', ...body }), late]); }
+  catch (e) { throw new Error(e instanceof TypeError ? 'no connection to the server' : e.message); }
+  if (r.undone) throw new Error('it was undone on another device');
+  if (!r.id || !r.at) throw new Error('unexpected reply from the server');
+  return { id: r.id, at: r.at, via: r.via };
+}
+function fu5Seen_(company) { if ((STATE.customers || []).some(c => c.company === company)) refreshAfterChange(company).catch(() => {}); }   // the customer's own follow-up list shows it too
+function fu5Item_(key) { return (FU5.items || []).find(x => x.key === key); }
+function fu5Copy(key) {
+  const x = fu5Item_(key); if (!x || (FU5.st[key] || {}).s === 'busy') return;
+  copyInTap_(x.draft).then(ok => {
+    if (x.done) { showToast(ok ? 'Copied again (already followed up)' : 'Copying was refused', ok ? 'success' : 'error'); return; }
+    if (ok) { FU5.st[key] = { rid: fu5Rid_() }; return fu5Record(key); }
+    FU5.st[key] = { s: 'manual' }; fu5Render();
+    const row = [...document.querySelectorAll('#fu5 .fu5-i')].find(r => r.dataset.k === key), ta = row && row.querySelector('textarea');
+    if (ta) { ta.focus(); ta.select(); }
+  });
+}
+async function fu5Record(key) {
+  const x = fu5Item_(key), rid = (FU5.st[key] || {}).rid; if (!x) return;
+  FU5.st[key] = { s: 'busy', rid }; fu5Render();
+  try { x.done = await fu5Send_({ date: FU5.date, key, rid }); FU5.n++; delete FU5.st[key]; const now = fu5Item_(key); if (now) now.done = x.done; fu5Seen_(x.customer); }
+  catch (e) { FU5.st[key] = { s: 'fail', msg: e.message, rid }; }
+  fu5Render();
+}
+async function fu5Undo(key) {
+  const x = fu5Item_(key); if (!x || !x.done || (FU5.st[key] || {}).s === 'busy') return;
+  FU5.st[key] = { s: 'busy' }; fu5Render();
+  try { await apiPostStrict('crm_fuUndo', { id: x.done.id }); FU5.n++; const now = fu5Item_(key); x.done = null; if (now) now.done = null; showToast('Undone. The follow-up was removed.', 'success'); fu5Seen_(x.customer); }
+  catch (e) { showToast('Not undone: ' + e.message, 'error', 6000); }
+  delete FU5.st[key]; fu5Render();
+}
+// Follow-up scripts → Copy: a message for one customer, so it records too (admin only; for everyone else it just copies, as before).
+function copyScript(i) {
+  const company = SCRIPT_MODAL_STATE.company, c = STATE.customers.find(x => x.company === company), src = $('script-text-' + i), text = src.textContent;
+  const say = html => { const el = $('script-st-' + i); if (el && SCRIPT_MODAL_STATE.company === company) el.innerHTML = html; };
+  copyInTap_(text).then(ok => {
+    if (!ok) { getSelection().selectAllChildren(src); say('<span class="fu5-bad">Copying was refused, so nothing was recorded. The text is selected: copy it yourself.</span>'); return; }
+    showToast('Script copied', 'success');
+    if (!FU5.on || !c) return;
+    const it = (FU5.items || []).find(x => x.draft && x.customer.trim().toLowerCase() === company.trim().toLowerCase()), rid = fu5Rid_();   // on today's list: the same record
+    const body = it ? { date: FU5.date, key: it.key, rid } : { date: localISO(), customer: company, contractNo: (c.latestContract && c.latestContract.contractNo) || '', rid };
+    const go = async () => {
+      say('Recording…');
+      try {
+        const d = await fu5Send_(body); FU5.n++; if (it) { it.done = d; fu5Render(); }
+        say(`<span class="fu5-ok">Followed up ${fu5Time_(d.at)}</span> <button type="button" class="fu5-a">Undo</button>`);
+        const b = $('script-st-' + i) && $('script-st-' + i).querySelector('button');
+        if (b) b.onclick = async () => { b.disabled = true; try { await apiPostStrict('crm_fuUndo', { id: d.id }); FU5.n++; if (it) { it.done = null; fu5Render(); } say('Undone. The follow-up was removed.'); fu5Seen_(company); } catch (e) { b.disabled = false; showToast('Not undone: ' + e.message, 'error', 6000); } };
+        fu5Seen_(company);
+      } catch (e) {
+        say(`<span class="fu5-bad">Copied, but not recorded: ${escapeHtml(e.message)}</span> <button type="button" class="fu5-a">Retry</button>`);
+        const b = $('script-st-' + i) && $('script-st-' + i).querySelector('button'); if (b) b.onclick = go;
+      }
+    };
+    go();
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
 // v1.8: PHASE 7 — INQUIRIES (stored in CRM_Tasks with INQ- prefix)
 // ═══════════════════════════════════════════════════════════════════
 // An inquiry is a Task where contractNo starts with "INQ-".
@@ -6233,9 +6374,10 @@ function buildScriptModalBody(c, scenario, lang) {
         <div style="font-size:11px;font-weight:700;color:#7c3aed;margin-bottom:5px">${escapeHtml(tpl.label)}</div>
         <div id="script-text-${i}" style="font-size:13px;line-height:1.5;white-space:pre-wrap;color:#1a2433">${escapeHtml(msg)}</div>
         <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-sm" onclick="copyText(document.getElementById('script-text-${i}').textContent, 'Script copied')" style="background:var(--info);color:#fff;font-size:11px">📋 Copy</button>
+          <button class="btn btn-sm" onclick="copyScript(${i})" style="background:var(--info);color:#fff;font-size:11px">📋 Copy</button>
           ${waLink ? `<a href="${waLink}" target="_blank" class="btn btn-sm" style="background:#25d366;color:#fff;font-size:11px;text-decoration:none">💬 Send via WhatsApp</a>` : ''}
         </div>
+        <div class="fu5-st" id="script-st-${i}"></div>
       </div>`;
   }).join('');
 
@@ -6456,7 +6598,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
     // v1.7: Phase 6 Today's Snapshot
-    if (t.dataset.tab === 'snapshot') renderSnapshot();
+    if (t.dataset.tab === 'snapshot') { renderSnapshot(); fu5Load(); }   // v2.79: + the day's follow-up list
     if (t.dataset.tab === 'target') renderTarget();
     if (typeof f3dOnTab === 'function') f3dOnTab(t.dataset.tab);   // v2.66: 3D Factory (no-op until the tab has been opened once)
   }));
@@ -6471,6 +6613,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   
   // Connection test
   if (STATE.appsScriptUrl) {
+    fu5Load();   // v2.79
     // v2.70: the connection check no longer holds the data back — both start together; a failed check still shows "Not connected" + the setup banner
     const [ok] = await Promise.all([testConnection(), refreshData()]);
     if (ok) { try { if (_tabActive('tab-snapshot')) renderSnapshot(); } catch(e){} }

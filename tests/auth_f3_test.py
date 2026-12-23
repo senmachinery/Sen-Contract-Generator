@@ -165,6 +165,8 @@ class Fake:
             reps_co = {c["company"] for c in CUSTOMERS if c["defaultRep"] == "Manoel"}
             contracts = [c for c in contracts if c["company"] in reps_co]
         visible = {c["contractNo"] for c in contracts}
+        if action == "crm_fuDay":
+            return dict(ok=True, date=d(0), list=None) if role == "admin" else dict(error="This action is not allowed for your account.")
         if action == "crm_ping":
             return dict(ok=True, version="11.18-fake", schemas=[])
         if action == "test":
@@ -353,7 +355,8 @@ def crm_grab(env, base, page, shot=None):
         if t == "crm":
             pg.evaluate("(()=>{const e=[...document.querySelectorAll('.customer-item')].find(x=>/Acme/.test(x.textContent));e&&e.click()})()")
             pg.wait_for_timeout(900)
-        out[t] = norm(pg.evaluate("document.getElementById('tab-%s').innerHTML" % t))
+        # crm v2.79: the "Follow up today" card (#fu5, admin only, tests/followday_test.py) is left out of the comparison with the old page
+        out[t] = norm(pg.evaluate("(()=>{const e=document.getElementById('tab-%s').cloneNode(true);e.querySelectorAll('#fu5').forEach(x=>x.remove());return e.innerHTML})()" % t))
     if shot:   # only after every tab was read: a screenshot makes Chrome re-serialise inline style attributes
         pg.evaluate("document.querySelector('.tab[data-tab=\"crm\"]').click()")
         pg.wait_for_timeout(400)
@@ -425,7 +428,7 @@ def main():
                 assert "Save Invoice" in ref[refkey][0]["invoices"] and "Save Invoice" not in got["invoices"]
                 old_inv, got["invoices"] = cut_invoice_form(ref[refkey][0]["invoices"]), cut_invoice_form(got["invoices"])
                 ref_tabs = dict(ref[refkey][0], invoices=old_inv)
-                calls = sorted(c["action"] for c in f.calls if c["action"] not in ("auth_me",))
+                calls = sorted(c["action"] for c in f.calls if c["action"] not in ("auth_me", "crm_fuDay"))
                 diff = [t for t in TABS if got[t] != ref_tabs[t]]
                 hint = ""
                 if diff:
@@ -434,6 +437,8 @@ def main():
                     hint = " first difference in %s: today=%r new=%r" % (diff[0], a[max(0, i - 80):i + 80], b[max(0, i - 80):i + 80])
                 check("%s %s: every tab identical to today's page (%s)" % (tag, ident, refkey), not diff, "differs: %s%s" % (diff, hint))
                 check("%s %s: same backend calls as today" % (tag, ident), calls == ref[refkey][1], "%s vs %s" % (calls, ref[refkey][1]))
+                asked = any(c["action"] == "crm_fuDay" for c in f.calls)
+                check("%s %s: the follow-up card is only for the admin" % (tag, ident), env.page.locator("#fu5").count() == (1 if "admin" in ident else 0) and (asked or "admin" not in ident) and not (asked and ident == "agent"))
                 check("%s %s: no page errors" % (tag, ident), not env.errors, "; ".join(env.errors[:3]))
                 check("%s %s: no CSP violations" % (tag, ident), not env.csp(), str(env.csp()))
                 if ident in USERS:
