@@ -2,14 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com https://open.er-api.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com https://open.er-api.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <!-- CX-REDIRECT-START (v2.67): the default entry is the C-design crm-c.html. Add ?classic=1 to the URL to stay on this classic page. Query string + hash are kept (?customer / ?contract / ?preview / &inqimg handoffs). Build scripts strip this block. -->
 <script>(function(){try{if(!/(^|[?&])classic=1(&|$)/.test(location.search)){window.__senRedirect=1;location.replace('crm-c.html'+location.search+location.hash);}}catch(e){}})();</script>
 <!-- CX-REDIRECT-END -->
 <script src="auth.js"></script>
 <script src="auth-page.js" data-page="crm"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — CRM v2.79</title>
+<title>Sen Labels — CRM v2.80</title>
+<!-- v2.80: TIDY (2026-12-23) — tabs: Today, Deals, Customers, Inquiries, Invoices, More (Target, Dashboard, Funnel, Sales Reps). Pipeline, Tasks, Follow-up Packs and 3D Factory are gone from the screen (their data stays). Inquiries: everyone waiting on every channel in one list, Replied / Not a lead with Undo, catalogue downloads apart. Needs backend v11.23. -->
 <!-- v2.79: COPY = FOLLOWED UP (2026-12-23) — Today tab, admin only: "Follow up today" card with the day's customers (crm_fuDay). One tap on Copy copies the message and records one follow-up (crm_fuCopy), with Undo. The Copy button in Follow-up scripts does the same. Phone numbers and list exports record nothing. Needs backend v11.22. -->
 <!-- v2.78: INVOICES (2026-12-22) — AutoCount makes the invoices: the "Save Invoice" form (it gave out its own numbers) is gone, a link opens the new Invoice list page (invoices.html); invoices imported there with payment "Not recorded" count as invoiced, not as owed. The list and payment recording stay. -->
 <!-- v2.77: STYLE (2026-12-22) — clean light look; only the Deals button style changed in this file. -->
@@ -538,17 +539,9 @@
 }
 @media (max-width:560px){ .topbar h1{ font-size:15px; } }
 </style>
-<!-- v2.66: 3D Factory tab. The import map is inert: nothing is downloaded until the tab is first opened (f3dOpen → dynamic import). -->
-<script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" },
-  "integrity": { "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js": "sha384-GY5FqjttLCFRt/McQbyaVdCk2O1IQtOeX8Py6NfD89BIAsIyJFRl4UgSXrk2vXAk",
-                 "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js": "sha384-S52/WAm3DaIIFna675h5dmavqea/akLlPFtPdnzgWWhnz+/nMqR6PPsSXPOd8Gpw",
-                 "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js": "sha384-aJoe4qqS/DgF2jh9njAuvA6QIveJYoCuYOfYjdFY8P3eawzmc9bEQ40jq2TvOyuP" } }
-</script>
 <style>
   /* v2.75: account login. A Sales account (html.sen-ro, set by auth-page.js) does not use these; the backend refuses them anyway. */
-  html.sen-ro .tab[data-tab="invoices"], html.sen-ro .tab[data-tab="reps"], html.sen-ro #tab-invoices, html.sen-ro #tab-reps,
+  html.sen-ro .tab[data-tab="reps"], html.sen-ro #tab-reps,
   html.sen-ro [onclick*="openContractStatusModal"], html.sen-ro [onclick*="setContractStatus"], html.sen-ro [onchange*="setContractStatus"],
   html.sen-ro [onclick*="markSigned"], html.sen-ro [onclick*="markWon"], html.sen-ro [onclick*="markLost"], html.sen-ro [onchange*="reopenContract"],
   html.sen-ro [onclick*="targetMarkSigned"], html.sen-ro [onclick*="targetUnmark"], html.sen-ro [onclick*="openRepModal"],
@@ -556,51 +549,6 @@
   html.sen-ro [onclick*="recordInvoicePayment"] { display:none !important; }
   html.sen-ro .cust-rep { pointer-events:none; cursor:default; }
   html.sen-ro .cx-logo, html.sen-role-agent .cx-logo { pointer-events:none; }
-</style>
-<style>
-  /* v2.66: 3D Factory tab (all rules scoped to .f3d-*) */
-  .f3d-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; padding:8px 12px; border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:10px; font-size:13px; }
-  .f3d-bar strong { color:var(--primary); }
-  .f3d-bar .f3d-upd { font-size:11px; color:var(--text-muted); }
-  .f3d-bar .f3d-hint { font-size:11px; color:var(--text-faint); margin-left:auto; }
-  .f3d-stage { position:relative; height:calc(100vh - 190px); min-height:420px; border-radius:var(--radius); overflow:hidden; background:#efece5; box-shadow:var(--shadow); }
-  .f3d-stage canvas { display:block; width:100%; height:100%; touch-action:none; outline:none; }
-  .f3d-msg { position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); text-align:center; color:#4a5263; font-size:13px; max-width:86%; }
-  .f3d-labels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
-  .f3d-lbl { position:absolute; left:0; top:0; white-space:nowrap; pointer-events:auto; cursor:pointer; background:rgba(255,255,255,.88); border:1px solid rgba(255,255,255,.95); box-shadow:0 6px 18px rgba(30,40,70,.18); border-radius:999px; padding:5px 12px 5px 9px; font-size:12px; font-weight:700; color:#151b2b; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); transition:box-shadow .15s, background .15s; will-change:transform; }
-  .f3d-lbl i { display:inline-block; width:8px; height:8px; border-radius:50%; background:#ff7a1a; margin-right:6px; box-shadow:0 0 0 3px rgba(255,122,26,.2); vertical-align:1px; }
-  .f3d-lbl b { color:#2347d6; }
-  .f3d-lbl.hot { background:#151b2b; color:#fff; } .f3d-lbl.hot b { color:#ffb070; }
-  .f3d-tag { position:absolute; left:0; top:0; white-space:nowrap; pointer-events:auto; cursor:pointer; font-size:10px; font-weight:700; color:#fff; padding:2px 7px; border-radius:6px; box-shadow:0 3px 8px rgba(0,0,0,.18); will-change:transform; }
-  .f3d-panel { position:absolute; top:10px; right:10px; bottom:10px; width:380px; max-width:calc(100% - 20px); background:rgba(255,255,255,.97); border-radius:14px; box-shadow:0 18px 50px rgba(30,40,70,.25); display:flex; flex-direction:column; transform:translateX(110%); transition:transform .28s ease; z-index:3; }
-  .f3d-panel.open { transform:none; }
-  .f3d-ph { display:flex; align-items:center; gap:8px; padding:12px 14px 10px; border-bottom:1px solid var(--border); }
-  .f3d-ph h3 { margin:0; font-size:15px; color:#151b2b; flex:1; }
-  .f3d-ph button { border:none; background:#f0f2f5; border-radius:8px; width:30px; height:30px; font-size:18px; cursor:pointer; color:#4a5263; }
-  .f3d-pb { overflow-y:auto; padding:12px 14px 16px; -webkit-overflow-scrolling:touch; font-size:12.5px; }
-  .f3d-kpis { display:flex; gap:8px; margin-bottom:12px; }
-  .f3d-kpi { flex:1; background:#f5f7fb; border-radius:10px; padding:8px 10px; }
-  .f3d-kpi b { display:block; font-size:19px; color:#2347d6; line-height:1.1; }
-  .f3d-kpi span { display:block; font-size:10.5px; color:var(--text-muted); margin-top:3px; }
-  .f3d-sec { font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin:14px 0 6px; letter-spacing:.04em; }
-  .f3d-stg { display:flex; align-items:center; gap:8px; margin:4px 0; }
-  .f3d-stg .n { width:112px; flex:none; } .f3d-stg .bar { flex:1; height:10px; background:#eef0f4; border-radius:5px; overflow:hidden; } .f3d-stg .bar div { height:100%; border-radius:5px; } .f3d-stg .c { width:30px; text-align:right; font-weight:700; }
-  .f3d-row { display:block; padding:8px 9px; border-radius:9px; border:1px solid #eceef2; margin-bottom:6px; cursor:pointer; background:#fff; }
-  .f3d-row:hover { border-color:#2347d6; background:#f7f9ff; }
-  .f3d-row .t { display:flex; justify-content:space-between; gap:8px; font-weight:700; color:#151b2b; }
-  .f3d-row .t span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .f3d-row .m { color:var(--text-secondary); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .f3d-row .s { display:flex; justify-content:space-between; gap:8px; color:var(--text-muted); font-size:11px; margin-top:3px; }
-  .f3d-chip { display:inline-block; padding:1px 7px; border-radius:999px; color:#fff; font-size:10.5px; font-weight:700; }
-  .f3d-note { font-size:10.5px; color:var(--text-faint); margin-top:6px; }
-  .f3d-ph2 { border:2px dashed #cfd5df; border-radius:10px; padding:12px; color:var(--text-muted); text-align:center; margin-top:14px; }
-  @media (max-width:700px) {
-    .f3d-stage { height:calc(100vh - 215px); height:calc(100svh - 215px); min-height:380px; }
-    .f3d-bar .f3d-hint { display:none; }
-    .f3d-panel { top:auto; left:0; right:0; bottom:0; width:auto; max-width:none; height:60%; border-radius:16px 16px 0 0; transform:translateY(105%); }
-    .f3d-panel.open { transform:none; }
-    .f3d-kpi b { font-size:17px; }
-  }
 </style>
 
 </head>
@@ -640,15 +588,52 @@
 <script>window.checkPW = function(){};</script>
 
 <style id="ui-size-css">
-/* v2.76: Deals is a big button in the main menu; pages are bigger: 25-35% on desktop, 15% on phones (3D Factory keeps its own size). */
+/* v2.76: Deals is a big button in the main menu; pages are bigger: 25-35% on desktop, 15% on phones. */
 .deals-tab{display:flex;align-items:center;gap:6px;align-self:center;background:#d42027;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:8px 16px;border:0;border-radius:10px;white-space:nowrap}
 .deals-tab:hover{background:#b81f24}
 body{--z:1}
-@media screen{body{zoom:var(--z)} #tab-factory3d{zoom:calc(1 / var(--z))} .modal{max-height:calc(90vh / var(--z))}}
-@media screen and (max-width:1199px){body{--z:1.15} .dashboard-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px} #tab-packs select{max-width:280px} }
-@media screen and (min-width:1200px){body{--z:1.25} .tab-bar{flex-wrap:wrap;overflow-x:visible} .customer-list{max-height:calc(75vh / var(--z))} #tab-snapshot .dashboard-grid{grid-template-columns:repeat(5,1fr)} .topbar{position:static!important} body .tab-bar{top:0!important} }
+@media screen{body{zoom:var(--z)} .modal{max-height:calc(90vh / var(--z))}}
+@media screen and (max-width:1199px){body{--z:1.15} .dashboard-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px} }
+@media screen and (min-width:1200px){body{--z:1.25} .tab-bar{flex-wrap:wrap;overflow-x:visible} .customer-list{max-height:calc(75vh / var(--z))} #tab-snapshot .dashboard-grid{grid-template-columns:repeat(4,1fr)} .topbar{position:static!important} body .tab-bar{top:0!important} }
 @media screen and (min-width:1500px){body{--z:1.35}}
 @media print{.deals-tab{display:none!important}}
+</style>
+<style id="tidy-css">
+/* v2.80: five tabs and "More"; the Inquiries list of people waiting (same look in the classic page and in style A) */
+body .tab-bar{flex-wrap:wrap;overflow:visible;align-items:center}
+body .tab-bar .tab.tab{font-size:15px;text-decoration:none}
+body .tab-bar .tab #inquiries-count{display:inline-block;font-size:13px}
+.more-wrap{position:relative}
+.more-btn{font:inherit;font-size:15px;font-weight:500;color:#63656b;background:none;border:0;border-radius:10px;padding:9px 12px;cursor:pointer;white-space:nowrap}
+.more-btn i{display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 2px 3px 9px}
+.more-btn:hover,.more-btn.on{color:#111214;background:#ececea}
+.more-btn.on{font-weight:600}
+.more-menu{position:absolute;left:0;top:calc(100% + 6px);min-width:210px;background:#fff;border:1px solid #d3d3ce;border-radius:14px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.14);z-index:120}
+.more-menu .tab.tab{display:flex;width:100%;padding:12px;text-align:left}
+#inquiries-list h2,.ld-fold>summary{font-size:18px;font-weight:700;letter-spacing:-.2px;color:#111214;margin:22px 0 10px}
+.ld-n{color:#63656b;font-weight:500}
+.ld-fold>summary{cursor:pointer;padding:6px 0}
+.ld-m{color:#63656b;font-size:14.5px;overflow-wrap:anywhere}
+.ld-note{background:#fff;border:1px solid #d3d3ce;border-radius:12px;padding:8px 14px;margin:10px 0;font-size:15px}
+.ld-bad{color:#cf1f25;font-weight:600;font-size:15px;margin:8px 0}
+.ld-c{background:#fff;border:1px solid #e4e4e0;border-radius:16px;padding:16px;margin-bottom:12px;color:#111214;font-size:15.5px;line-height:1.5}
+.ld-h{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.ld-h b{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.ld-w{font-weight:600;font-size:14.5px;white-space:nowrap}
+.ld-w.late{color:#cf1f25}
+.ld-w.ok{color:#12753f}
+.ld-want{font-weight:500;margin-top:6px;overflow-wrap:anywhere}
+.ld-said{color:#3c3e43;margin-top:2px;overflow-wrap:anywhere}
+.ld-q{border-left:3px solid #e4e4e0;padding-left:12px;margin-top:10px;font-size:14.5px;overflow-wrap:anywhere}
+.ld-q img{width:54px;height:54px;object-fit:cover;border-radius:6px;margin:6px 6px 0 0}
+.ld-d{background:#fafaf8;border:1px solid #eeeeeb;border-radius:10px;padding:10px 12px;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ld-row{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+#inquiries-list .ld-b{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-weight:600;font-size:15.5px;min-height:46px;padding:0 18px;border-radius:12px;border:1px solid #d3d3ce;background:#fff;color:#111214;cursor:pointer;text-decoration:none;box-sizing:border-box}
+#inquiries-list .ld-b.ld-1{background:#111214;border-color:#111214;color:#fff}
+#inquiries-list .ld-b:disabled{opacity:.55;cursor:default}
+.ld-a{background:none;border:0;color:#111214;text-decoration:underline;text-underline-offset:3px;font:inherit;font-weight:500;font-size:15px;padding:10px 4px;cursor:pointer}
+@media(max-width:600px){#inquiries-list .ld-b{flex:1 1 40%;padding:0 6px;white-space:nowrap}}
+@media(max-width:900px){body .tab-bar{position:relative;top:0!important} .more-wrap{position:static} .more-menu{left:12px;right:12px;top:calc(100% - 4px)}}
 </style>
 <style id="fu5-css">
 /* v2.79: "Follow up today" card (same look in the classic page and in style A) */
@@ -670,9 +655,8 @@ body{--z:1}
 @media(max-width:900px){#fu5{padding:15px} #fu5 .fu5-b{width:100%}}
 </style>
 <div class="topbar">
-  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">v2.79</span></h1>
+  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">v2.80</span></h1>
   <div class="topbar-right">
-    <a href="invoices.html" class="topbar-btn" data-sen-nav="invoices" style="display:none" title="Invoice list: add the monthly AutoCount listing, link invoices to contracts">Invoice list</a>
     <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
     <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Account and connection">Connecting…</span>
     <a href="index.html" class="topbar-btn primary"><svg class="ic"><use href="#i-doc"/></svg> Open Generator</a>
@@ -687,17 +671,18 @@ body{--z:1}
 <div class="tab-bar">
   <button class="tab active" data-tab="snapshot"><svg class="ic"><use href="#i-sun"/></svg> Today</button>
   <a href="deals.html" class="deals-tab" data-sen-nav="deals" style="display:none" title="Deals: mark your deals Signed / Lost / Still talking">🤝 Deals</a>
-  <button class="tab" data-tab="target"><span style="font-size:14px">🎯</span> Target <span class="count" id="target-count">—</span></button>
-  <button class="tab" data-tab="crm"><svg class="ic"><use href="#i-users"/></svg> CRM <span class="count" id="crm-count">—</span></button>
-  <button class="tab" data-tab="pipeline"><svg class="ic"><use href="#i-kanban"/></svg> Pipeline <span class="count" id="pipeline-count">—</span></button>
+  <button class="tab" data-tab="crm"><svg class="ic"><use href="#i-users"/></svg> Customers <span class="count" id="crm-count">—</span></button>
   <button class="tab" data-tab="inquiries"><svg class="ic"><use href="#i-phone-in"/></svg> Inquiries <span class="count" id="inquiries-count">—</span></button>
-  <button class="tab" data-tab="tasks"><svg class="ic"><use href="#i-check-sq"/></svg> Tasks <span class="count" id="tasks-count">—</span></button>
-  <button class="tab" data-tab="invoices"><svg class="ic"><use href="#i-doc"/></svg> Invoices <span class="count" id="invoices-count">—</span></button>
-  <button class="tab" data-tab="dashboard"><svg class="ic"><use href="#i-chart"/></svg> Dashboard</button>
-  <button class="tab" data-tab="funnel"><svg class="ic"><use href="#i-chart"/></svg> Funnel</button>
-  <button class="tab" data-tab="factory3d"><span style="font-size:14px">🏭</span> 3D Factory</button>
-  <button class="tab" data-tab="reps"><svg class="ic"><use href="#i-badge"/></svg> Sales Reps <span class="count" id="reps-count">—</span></button>
-  <button class="tab" data-tab="packs"><svg class="ic"><use href="#i-package"/></svg> Follow-up Packs</button>
+  <a class="tab" href="invoices.html" data-sen-nav="invoices" style="display:none" title="Invoice list: the monthly AutoCount listing, linked to contracts"><svg class="ic"><use href="#i-doc"/></svg> Invoices</a>
+  <div class="more-wrap" id="more-wrap">
+    <button type="button" class="more-btn" id="more-btn" aria-expanded="false" aria-controls="more-menu">More<span id="more-now"></span><i></i></button>
+    <div class="more-menu" id="more-menu" hidden>
+      <button class="tab" data-tab="target"><svg class="ic"><use href="#i-check-sq"/></svg> Target <span class="count" id="target-count">—</span></button>
+      <button class="tab" data-tab="dashboard"><svg class="ic"><use href="#i-chart"/></svg> Dashboard</button>
+      <button class="tab" data-tab="funnel"><svg class="ic"><use href="#i-chart"/></svg> Funnel</button>
+      <button class="tab" data-tab="reps"><svg class="ic"><use href="#i-badge"/></svg> Sales Reps <span class="count" id="reps-count">—</span></button>
+    </div>
+  </div>
 </div>
 
 <div class="content">
@@ -749,51 +734,18 @@ body{--z:1}
     </div>
   </div>
 
-  <!-- OTHER TABS (placeholders) -->
-  <!-- PIPELINE TAB (v1.3 Kanban) -->
-  <div class="tab-content" id="tab-pipeline">
-    <div class="pipeline-filters" style="background:#fff;padding:10px 12px;border-radius:var(--radius);margin-bottom:14px;box-shadow:var(--shadow);display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px">
-      <strong style="color:var(--primary)"><svg class="ic"><use href="#i-kanban"></use></svg> Pipeline</strong>
-      <div style="flex:1"></div>
-      <select id="pipeline-mobile-stage" class="pipe-mstage" onchange="applyMobileStage()" style="padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px" title="Mobile: view one stage" aria-label="Filter by stage">
-        <option value="all">📋 All stages</option>
-        <option value="inquiry">📞 Inquiry</option>
-        <option value="quote">🆕 New Quote</option>
-        <option value="progress">👀 In Progress</option>
-        <option value="confirmed">💰 Confirmed</option>
-        <option value="fulfilling">🏭 Fulfilling</option>
-        <option value="closed">✅ Closed Won</option>
-        <option value="lost">❌ Lost</option>
-      </select>
-      <select id="pipeline-country-filter" style="padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px">
-        <option value="">All Countries</option>
-      </select>
-      <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer">
-        <input type="checkbox" id="show-closed" style="margin:0"> Show Closed
-      </label>
-      <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer">
-        <input type="checkbox" id="show-lost" style="margin:0"> Show Lost
-      </label>
-      <button class="btn btn-sm btn-outline" onclick="refreshData()" title="Reload from Sheets"><svg class="ic"><use href="#i-refresh"></use></svg></button>
-    </div>
-    
-    <div class="kanban-board" id="kanban-board">
-      <div class="loading"><span class="spinner"></span><div style="margin-top:8px">Loading pipeline...</div></div>
-    </div>
-  </div>
   <!-- INQUIRIES TAB (v1.8 Phase 7) -->
   <div class="tab-content" id="tab-inquiries">
     <div class="card" style="padding:12px;margin-bottom:14px">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
         <div>
           <h3 style="font-size:14px;color:var(--primary);margin:0 0 4px 0"><svg class="ic"><use href="#i-phone-in"></use></svg> Customer Inquiries</h3>
-          <div style="font-size:11px;color:var(--text-muted)">Track inquiries waiting for quotes — never forget a customer who asked</div>
+          <div style="font-size:11px;color:var(--text-muted)">Everyone who asked and is waiting for an answer</div>
         </div>
         <button class="btn" onclick="openNewInquiryModal()" style="background:var(--accent);color:#fff">+ New Inquiry</button>
       </div>
       <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-        <button class="qf-chip active" data-inq-filter="pending" onclick="setInquiryFilter('pending')"><svg class="ic"><use href="#i-clock"></use></svg> Pending <span id="inq-cnt-pending">0</span></button>
-        <button class="qf-chip" data-inq-filter="overdue" onclick="setInquiryFilter('overdue')"><svg class="ic"><use href="#i-alert"></use></svg> Overdue <span id="inq-cnt-overdue">0</span></button>
+        <button class="qf-chip active" data-inq-filter="pending" onclick="setInquiryFilter('pending')">Waiting <span id="inq-cnt-pending">0</span></button>
         <button class="qf-chip" data-inq-filter="converted" onclick="setInquiryFilter('converted')"><svg class="ic"><use href="#i-check"></use></svg> Converted <span id="inq-cnt-converted">0</span></button>
         <button class="qf-chip" data-inq-filter="all" onclick="setInquiryFilter('all')">All</button>
         <button class="btn btn-sm" onclick="printInquiries()" style="background:var(--primary);color:#fff" title="Print the current list"><svg class="ic"><use href="#i-doc"></use></svg> Print List</button>
@@ -801,42 +753,6 @@ body{--z:1}
       </div>
     </div>
     <div id="inquiries-list"><div class="loading"><span class="spinner"></span><div style="margin-top:8px">Loading inquiries...</div></div></div>
-  </div>
-  <!-- TASKS TAB (v1.5) -->
-  <div class="tab-content" id="tab-tasks">
-    <div class="card" style="padding:12px;margin-bottom:14px">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="qf-chip active" data-task-filter="pending" onclick="setTaskFilter('pending')"><svg class="ic"><use href="#i-check-sq"></use></svg> Pending <span id="tf-pending">0</span></button>
-          <button class="qf-chip" data-task-filter="overdue" onclick="setTaskFilter('overdue')"><svg class="ic"><use href="#i-alert"></use></svg> Overdue <span id="tf-overdue">0</span></button>
-          <button class="qf-chip" data-task-filter="today" onclick="setTaskFilter('today')"><svg class="ic"><use href="#i-cal"></use></svg> Today <span id="tf-today">0</span></button>
-          <button class="qf-chip" data-task-filter="week" onclick="setTaskFilter('week')"><svg class="ic"><use href="#i-cal"></use></svg> This Week <span id="tf-week">0</span></button>
-          <button class="qf-chip" data-task-filter="done" onclick="setTaskFilter('done')"><svg class="ic"><use href="#i-check"></use></svg> Done <span id="tf-done">0</span></button>
-          <button class="qf-chip" data-task-filter="all" onclick="setTaskFilter('all')">All</button>
-        </div>
-        <button class="btn" onclick="openNewTaskModal()" style="background:var(--accent);color:#fff">+ New Task</button>
-      </div>
-    </div>
-    <div id="tasks-list"><div class="loading"><span class="spinner"></span><div style="margin-top:8px">Loading tasks...</div></div></div>
-  </div>
-  <!-- INVOICES TAB (v2.22) -->
-  <div class="tab-content" id="tab-invoices">
-    <div class="card" style="padding:12px;margin-bottom:14px">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-        <div>
-          <h3 style="font-size:14px;color:var(--primary);margin:0 0 4px 0"><svg class="ic"><use href="#i-doc"></use></svg> Invoices</h3>
-          <div style="font-size:12px;color:var(--text-muted)">Invoices are made in AutoCount and added here from the monthly listing. <a href="invoices.html" data-sen-nav="invoices" style="display:none">Open the Invoice list</a></div>
-        </div>
-      </div>
-      <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-        <button class="qf-chip active" data-inv-filter="all" onclick="setInvoiceFilter('all')">All <span id="inv-cnt-all">0</span></button>
-        <button class="qf-chip" data-inv-filter="Unpaid" onclick="setInvoiceFilter('Unpaid')">Unpaid <span id="inv-cnt-unpaid">0</span></button>
-        <button class="qf-chip" data-inv-filter="Partial" onclick="setInvoiceFilter('Partial')">Partial <span id="inv-cnt-partial">0</span></button>
-        <button class="qf-chip" data-inv-filter="Paid" onclick="setInvoiceFilter('Paid')">Paid <span id="inv-cnt-paid">0</span></button>
-        <button class="qf-chip" data-inv-filter="overdue" onclick="setInvoiceFilter('overdue')">Overdue <span id="inv-cnt-overdue">0</span></button>
-      </div>
-    </div>
-    <div id="invoices-list"><div class="empty">Switch to this tab to load invoices.</div></div>
   </div>
   <!-- DASHBOARD TAB (v1.5) -->
   <div class="tab-content" id="tab-dashboard">
@@ -857,26 +773,6 @@ body{--z:1}
   <div class="tab-content" id="tab-funnel">
     <div id="funnel-content"><div class="empty">No data yet</div></div>
   </div>
-  <!-- 3D FACTORY TAB (v2.66) — nothing runs until the tab is first opened -->
-  <div class="tab-content" id="tab-factory3d">
-    <div class="f3d-bar">
-      <strong>🏭 3D Factory</strong>
-      <button class="qf-chip" onclick="f3dOpenPanel('office')">🏢 Office</button>
-      <button class="qf-chip" onclick="f3dOpenPanel('factory')">🏭 Factory</button>
-      <button class="btn btn-sm btn-outline" onclick="f3dRefresh()" title="Reload data from Sheets">↻</button>
-      <span class="f3d-upd" id="f3d-upd"></span>
-      <span class="f3d-hint">Drag to rotate · scroll / pinch to zoom · click a building</span>
-    </div>
-    <div class="f3d-stage" id="f3d-stage">
-      <canvas id="f3d-canvas"></canvas>
-      <div class="f3d-labels" id="f3d-labels"></div>
-      <div class="f3d-msg" id="f3d-msg"></div>
-      <div class="f3d-panel" id="f3d-panel">
-        <div class="f3d-ph"><h3 id="f3d-ptitle"></h3><button onclick="f3dClosePanel()" aria-label="Close">×</button></div>
-        <div class="f3d-pb" id="f3d-pbody"></div>
-      </div>
-    </div>
-  </div>
   <!-- SALES REPS TAB (v1.6) -->
   <div class="tab-content" id="tab-reps">
     <div class="card" style="padding:12px;margin-bottom:14px">
@@ -893,64 +789,6 @@ body{--z:1}
       </div>
     </div>
     <div id="reps-grid"><div class="loading"><span class="spinner"></span><div style="margin-top:8px">Loading sales reps...</div></div></div>
-  </div>
-  <!-- FOLLOW-UP PACKS TAB (v1.6) -->
-  <div class="tab-content" id="tab-packs">
-    <div class="card" style="padding:12px;margin-bottom:14px">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-        <div>
-          <h3 style="font-size:14px;color:var(--primary);margin:0 0 4px 0"><svg class="ic"><use href="#i-package"></use></svg> Agent Follow-up Pack</h3>
-          <div style="font-size:11px;color:var(--text-muted)">Filter customers → bundle a list for agents / sales to follow up (Print / PDF / Word / Copy)</div>
-        </div>
-      </div>
-      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
-        <div>
-          <label style="font-size:10px;color:#999;display:block;margin-bottom:3px">Sales / Agent</label>
-          <select id="pack-rep-filter" onchange="onPackRepChange()" style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;min-width:160px">
-            <option value="">All</option>
-          </select>
-        </div>
-        <div>
-          <label style="font-size:10px;color:#999;display:block;margin-bottom:3px">Country</label>
-          <select id="pack-country-filter" onchange="renderPack()" style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;min-width:130px">
-            <option value="">All Countries</option>
-          </select>
-        </div>
-        <div>
-          <label style="font-size:10px;color:#999;display:block;margin-bottom:3px">Period</label>
-          <select id="pack-period-filter" onchange="renderPack()" style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;min-width:130px">
-            <option value="week">This Week + Overdue</option>
-            <option value="overdue">Overdue Only</option>
-            <option value="month">This Month + Overdue</option>
-            <option value="all">All Pending</option>
-            <option value="everyone">All Active Customers</option>
-          </select>
-        </div>
-      </div>
-      <div style="margin-top:6px;font-size:11px;color:var(--text-muted)">
-        <label style="cursor:pointer"><input type="checkbox" id="pack-include-inquiries" onchange="renderPack()" checked> Include Inquiries</label>
-        &nbsp;&nbsp;
-        <label style="cursor:pointer"><input type="checkbox" id="pack-unassigned-only" onchange="onPackUnassignedToggle()"> Unassigned customers only (I handle directly)</label>
-      </div>
-      <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:10px;align-items:center">
-        <span style="font-size:12px;color:var(--text-muted);margin-right:4px">Selected <strong id="pack-pick-count">0 / 0</strong></span>
-        <button class="btn btn-sm btn-outline" onclick="packSelectAll(true)" style="font-size:11px">Select All</button>
-        <button class="btn btn-sm btn-outline" onclick="packSelectAll(false)" style="font-size:11px">Clear</button>
-        <span style="border-left:1px solid var(--border);height:20px;margin:0 4px"></span>
-        <button class="btn btn-sm" onclick="printPack()" style="background:var(--primary);color:#fff"><svg class="ic"><use href="#i-doc"></use></svg> Print / PDF</button>
-        <button class="btn btn-sm" onclick="downloadPackWord()" style="background:#2b579a;color:#fff"><svg class="ic"><use href="#i-doc"></use></svg> Download Word</button>
-        <button class="btn btn-sm" onclick="copyPackContactsToClipboard()" style="background:var(--info);color:#fff"><svg class="ic"><use href="#i-users"></use></svg> Copy Names + Tels</button>
-        <button class="btn btn-sm" onclick="copyPackForWhatsApp()" style="background:#25d366;color:#fff"><svg class="ic"><use href="#i-wa"></use></svg> Copy for WhatsApp</button>
-        <span style="border-left:1px solid var(--border);height:20px;margin:0 4px"></span>
-        <span style="font-size:11px;color:var(--text-muted)"><svg class="ic"><use href="#i-clock"></use></svg> Bulk set next follow-up (selected):</span>
-        <button class="btn btn-sm" onclick="batchSetNextFollowup(1)" style="background:#00897b;color:#fff;font-size:11px" title="Set next follow-up to tomorrow for selected">Tomorrow</button>
-        <button class="btn btn-sm" onclick="batchSetNextFollowup(3)" style="background:#00897b;color:#fff;font-size:11px" title="Set next follow-up to +3 days for selected">+3 days</button>
-        <button class="btn btn-sm" onclick="batchSetNextFollowup(7)" style="background:#00897b;color:#fff;font-size:11px" title="Set next follow-up to +1 week for selected">+1 week</button>
-      </div>
-      <div style="margin-top:6px;font-size:11px;color:var(--text-muted)">Tip: uncheck any customer you don't need to follow up — only checked ones go into Word / PDF / Copy.</div>
-    </div>
-    <div id="pack-summary" style="margin-bottom:14px"></div>
-    <div id="pack-list"><div class="loading"><span class="spinner"></span><div style="margin-top:8px">Building pack...</div></div></div>
   </div>
 
 </div>
@@ -1308,8 +1146,6 @@ function klMs_(val, d) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(s) || /\d:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2})$/i.test(s) || /\b(?:GMT|UTC)\b/i.test(s)) return d.getTime();
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()) - KL_OFFSET_MS_;
 }
-// 00:00 Malaysia time of Malaysia's today (ms)
-function klMidnightMs_() { const p = localISO().split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) - KL_OFFSET_MS_; }
 // Malaysia's today moved by whole days / months on the calendar → "YYYY-MM-DD" (same overflow rules as Date.setDate / setMonth)
 function klShiftISO_(days, months) {
   const p = localISO().split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
@@ -1840,16 +1676,14 @@ async function refreshData() {
     updateQuickFilterCounts();
     
     renderCustomerList();
-    initPipelineFilters();
-    renderPipeline();
     
-    // v1.5: Load tasks in background (for tab count badge)
+    // v1.5: Load tasks in background (inquiries live in the task list)
     // v2.70: when this load already brought the task list, render it (it used to be fetched twice more right here)
-    const _tasksReady = (_tRes && _tRes.tasks) ? Promise.resolve().then(() => { renderTasks(); updateTaskCounts(); }) : loadTasks();
+    const _tasksReady = (_tRes && _tRes.tasks) ? Promise.resolve() : loadTasks();
     _tasksReady.catch(e => console.warn('Tasks load failed:', e));
     // v1.6: Load reps in background (for tab count badge)
     loadReps().catch(e => console.warn('Reps load failed:', e));
-    // v1.6: Pre-load ALL followups so Pack tab works without clicking each customer
+    // v1.6: Pre-load ALL followups so Today shows overdue ones without clicking each customer
     if (_missing.includes('Follow-ups')) preloadAllFollowups().catch(e => console.warn('Followups preload failed:', e));   // v2.70: only as a retry — the list above is the same call
     // v1.7: Phase 6 — Load CRM settings (cold threshold, aging days etc)
     loadCrmSettings().catch(e => console.warn('Settings load failed:', e));
@@ -1873,7 +1707,6 @@ async function refreshData() {
     }
     try { if (_tabActive('tab-snapshot')) renderSnapshot(); } catch(_e){}   // v2.53: render landing tab after data loads (was stuck spinning)
     try { renderTarget(); } catch(_e){}   // v3.0: 12-machine target badge + prerender (hidden until tab clicked)
-    try { f3dOnData(); } catch(_e){}   // v2.66: 3D Factory — re-read data only if that tab was opened
   } catch (e) {
     $('customer-list').innerHTML = `<div class="empty">❌ Failed to load: ${escapeHtml(e.message)}</div>`;
     const _sc = $('snapshot-content'); if (_sc) _sc.innerHTML = `<div class="empty" style="padding:30px">❌ Couldn't load data: ${escapeHtml(e.message)}<br><br><button class="btn btn-sm" onclick="refreshData()">Retry</button></div>`;
@@ -2073,11 +1906,10 @@ function renderCustomerDetail(c, followups) {
     if (_totRM > 0) {
       owedHtml = `<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:var(--radius);padding:10px 12px;margin:12px 0">
         <div style="font-weight:700;color:#9a3412">💰 Outstanding ≈ RM${Math.round(_totRM).toLocaleString()} (${_items.length} invoices)</div>
-        ${_items.slice(0, 5).map(o => `<div style="font-size:12px;margin-top:5px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
+        ${_items.map(o => `<div style="font-size:12px;margin-top:5px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
           <span>${escapeHtml(o.i.invoiceNo)} · owes ${escapeHtml(o.i.currency || '')} ${(o.out).toLocaleString()}${o.i.dueDate ? (' · due ' + escapeHtml(o.i.dueDate) + (o.i.dueDate < today ? ' ⚠️ overdue' : '')) : ''}</span>
           <button class="btn btn-sm" onclick="recordInvoicePayment(${jsArg(o.i.invoiceNo)})" style="background:var(--primary);color:#fff;font-size:11px;padding:2px 8px">+ Payment</button>
         </div>`).join('')}
-        ${_items.length > 5 ? `<div style="font-size:11px;margin-top:4px">+ ${_items.length - 5} more (see Invoices tab)</div>` : ''}
       </div>`;
     }
   } else {
@@ -2491,8 +2323,6 @@ const STAGE_GROUPS = [
   { id: 'lost',       title: '❌ Lost',          statuses: ['Lost', 'Cancelled', 'On Hold'],                         cssClass: 'col-lost' }
 ];
 
-const STUCK_DAYS_THRESHOLD = 14;
-const WARM_DAYS_THRESHOLD = 7;
 
 // ═══════════════════════════════════════════════════════════════════════
 // 🎯 TARGET TAB — 12 new machines / year (时捷/Ben §11 quota)          v3.0
@@ -2704,161 +2534,6 @@ async function targetUnmark(contractNo){
   } catch(e){ showToast('Failed to unmark: ' + e.message, 'error'); }
 }
 
-function renderPipeline() {
-  const board = $('kanban-board');
-  if (!STATE.contracts || STATE.contracts.length === 0) {
-    board.innerHTML = '<div class="empty" style="grid-column:1/-1">No contracts to display</div>';
-    return;
-  }
-  
-  // Filters
-  const country = $('pipeline-country-filter').value;
-  const showClosed = $('show-closed').checked;
-  const showLost = $('show-lost').checked;
-  
-  // Filter contracts
-  const filtered = STATE.contracts.filter(c => {
-    if (country && c.country !== country) return false;
-    return true;
-  });
-  
-  // Group by stage
-  const byStage = {};
-  STAGE_GROUPS.forEach(g => byStage[g.id] = []);
-  filtered.forEach(c => {
-    if (c.status === 'Sales Contract') return;  // v2.20: legacy/untriaged status — keep out of the pipeline
-    if (c.status === 'Price List') return;      // v2.60: agent price lists (Generator v13.18) are not deals — keep out of the pipeline
-    const group = STAGE_GROUPS.find(g => g.statuses.includes(c.status));
-    if (group) byStage[group.id].push(c);
-    else byStage.quote.push(c);  // Default to "New Quote" if status unknown
-  });
-  
-  // Build columns
-  const cols = STAGE_GROUPS
-    .filter(g => {
-      if (g.id === 'closed' && !showClosed) return false;
-      if (g.id === 'lost' && !showLost) return false;
-      return true;
-    })
-    .map(group => {
-      const contracts = byStage[group.id];
-      // Group totals by currency
-      const totalByCurrency = {};
-      contracts.forEach(c => {
-        const cur = c.currency || 'USD';
-        totalByCurrency[cur] = (totalByCurrency[cur] || 0) + (c.amount || 0);
-      });
-      // Format as multi-line if multiple currencies
-      const totalText = Object.entries(totalByCurrency)
-        .sort((a,b) => b[1] - a[1])  // largest first
-        .map(([cur, amt]) => `${escapeHtml(cur)} ${amt.toLocaleString('en-US', {maximumFractionDigits: 0})}`)
-        .join(' · ');
-      
-      return `
-        <div class="kanban-col ${group.cssClass} pcol-${group.id}" ondragover="event.preventDefault();event.dataTransfer.dropEffect='move'" ondragenter="this.classList.add('dnd-over')" ondragleave="if(!this.contains(event.relatedTarget))this.classList.remove('dnd-over')" ondrop="this.classList.remove('dnd-over');onKanbanDrop(event,'${group.id}')">
-          <div class="kanban-col-header">
-            <div class="kanban-col-title">
-              <span>${group.title}</span>
-              <span class="kanban-count">${contracts.length}</span>
-            </div>
-            <div class="kanban-col-meta">
-              <span>${totalText || '—'}</span>
-            </div>
-          </div>
-          ${contracts.length === 0 ? '<div class="empty-col">No deals here</div>' :
-            contracts.map(c => renderKanbanCard(c)).join('')}
-        </div>
-      `;
-    }).join('');
-  
-  // v1.8: Build the Inquiry column (leftmost) from pending inquiries
-  rebuildInquiriesFromTasks();
-  let pendingInq = (INQUIRIES_STATE.inquiries || []).filter(i => !i.converted);
-  // Apply country filter to inquiries too
-  if (country) pendingInq = pendingInq.filter(i => (i.country || '') === country);
-  const inqCol = `
-    <div class="kanban-col inquiry-col pcol-inquiry">
-      <div class="kanban-col-header">
-        <div class="kanban-col-title">
-          <span>📞 Inquiry</span>
-          <span class="kanban-count">${pendingInq.length}</span>
-        </div>
-        <div class="kanban-col-meta"><span>Waiting for quote</span></div>
-      </div>
-      ${pendingInq.length === 0 ? '<div class="empty-col">No pending inquiries</div>' :
-        pendingInq.sort((a,b) => (inquiryIsOverdue(b)?1:0)-(inquiryIsOverdue(a)?1:0)).map(i => renderInquiryMiniCard(i)).join('')}
-    </div>
-  `;
-  
-  board.innerHTML = inqCol + cols;
-  applyMobileStage();  // v2.40: 重渲染后重新套用手机单列阶段筛选
-
-  // Update tab count (count active = not closed, not lost)
-  const activeCount = STATE.contracts.filter(c => {
-    const g = STAGE_GROUPS.find(g => g.statuses.includes(c.status));
-    return g && g.id !== 'closed' && g.id !== 'lost';
-  }).length;
-  $('pipeline-count').textContent = activeCount;
-}
-
-// v2.40: 手机单列阶段筛选——选某阶段→只显该列；选"全部"→竖排显示所有列(CSS 已设 ≤900px 单列)
-function applyMobileStage() {
-  const board = $('kanban-board');
-  const sel = $('pipeline-mobile-stage');
-  if (!board || !sel) return;
-  const v = sel.value;
-  // 选了 Closed/Lost 但对应复选框没勾 → 该列不会被渲染，先勾上并重渲染(重渲染末尾会再调本函数，届时已勾不再重入)
-  if (v === 'closed' && !$('show-closed').checked) { $('show-closed').checked = true; renderPipeline(); return; }
-  if (v === 'lost'   && !$('show-lost').checked)   { $('show-lost').checked   = true; renderPipeline(); return; }
-  board.classList.remove('mfilter');
-  board.querySelectorAll('.kanban-col.mshow').forEach(el => el.classList.remove('mshow'));
-  if (!v || v === 'all') return;  // 全部：竖排显示所有列
-  board.classList.add('mfilter');
-  const target = board.querySelector('.kanban-col.pcol-' + v);
-  if (target) target.classList.add('mshow');
-}
-
-function renderKanbanCard(c) {
-  const days = daysAgo(c.date);
-  const isStuck = days !== null && days > STUCK_DAYS_THRESHOLD;
-  const isWarm = days !== null && days <= WARM_DAYS_THRESHOLD;
-  const cardClass = isStuck ? 'stuck' : (isWarm ? 'warm' : '');
-  
-  const customer = STATE.customers.find(cu => cu.company === c.company);
-  const flag = customer?.flag || '🌍';
-  const displayName = getDisplayName(c.company);
-  const showWarn = looksLikeAddress(c.company) && displayName === c.company;
-  const agingStatus = getContractAgingStatus(c);  // v1.7
-  
-  return `
-    <div class="kanban-card ${cardClass}" draggable="true" ondragstart="event.dataTransfer.setData('text/plain',${jsArg(c.contractNo)});event.dataTransfer.effectAllowed='move'" onclick="openContractInGenerator(${jsArg(c.contractNo)})" title="${escapeHtml(c.contractNo)} — ${escapeHtml(c.machine)}">
-      <div class="kanban-card-company">${flag} ${showWarn ? '<span style="color:var(--warning)">⚠</span> ' : ''}${escapeHtml(displayName)}${renderAgingTag(agingStatus)}</div>
-      <div class="kanban-card-machine">${escapeHtml(c.machine || '—')}</div>
-      <div class="kanban-card-amount">${escapeHtml(fmtMoney(c.amount, c.currency))}</div>
-      <div class="kanban-card-footer">
-        <span>${escapeHtml(c.contractNo.split('-').pop())}</span>
-        ${isStuck ? `<span class="kanban-card-stuck-tag">⚠ ${days}d STUCK</span>` :
-          (days !== null ? `<span>${daysAgoText(c.date)}</span>` : '<span>—</span>')}
-      </div>
-      ${contractActionBar(c, c.company)}
-    </div>
-  `;
-}
-
-function initPipelineFilters() {
-  // Populate country filter (same options as CRM tab)
-  const select = $('pipeline-country-filter');
-  if (!select) return;
-  const countryCounts = {};
-  STATE.customers.forEach(c => {
-    countryCounts[c.country] = (countryCounts[c.country]||0) + 1;
-  });
-  const cur = select.value;
-  const sortedCountries = Object.keys(countryCounts).sort((a,b) => countryCounts[b] - countryCounts[a] || a.localeCompare(b));
-  select.innerHTML = '<option value="">All Countries</option>' +
-    sortedCountries.map(c => `<option value="${escapeHtml(c)}">${flagFor(c)} ${escapeHtml(c)}</option>`).join('');
-  select.value = cur;
-}
 
 // ═══════════════════════════════════════════════════════════════════
 // v1.5: TASKS
@@ -2883,8 +2558,6 @@ async function loadTasks() {
     if (!TASKS_STATE.loaded) { TASKS_STATE.tasks = []; setLoadPart('Tasks & inquiries', true); }
     else showToast('Could not refresh tasks — showing the last loaded list', 'error', 5000);
   }
-  renderTasks();
-  updateTaskCounts();
 }
 
 // Helper: convert anything to YYYY-MM-DD string (or null)
@@ -2894,303 +2567,9 @@ function toIsoDate(val) {
   return isoDateOf_(val, d);   // v2.71: Malaysia's date for moments; typed / zone-less dates keep the device reading
 }
 
-function updateTaskCounts() {
-  const tasks = (TASKS_STATE.tasks || []).filter(t => !isInquiryTask(t) && !isMetaTask(t));  // v1.8/1.9: exclude inquiries + meta
-  const today = localISO();
-  const weekFromNow = localISO(new Date(Date.now() + 7*86400000));
-  
-  const pending = tasks.filter(t => t.status !== 'done' && t.status !== 'deleted');
-  const overdue = pending.filter(t => { const d = toIsoDate(t.dueDate); return d && d < today; });
-  const todayT = pending.filter(t => toIsoDate(t.dueDate) === today);
-  const week = pending.filter(t => { const d = toIsoDate(t.dueDate); return d && d > today && d <= weekFromNow; });
-  const done = tasks.filter(t => t.status === 'done');
-  
-  setText('tf-pending', pending.length);
-  setText('tf-overdue', overdue.length);
-  setText('tf-today', todayT.length);
-  setText('tf-week', week.length);
-  setText('tf-done', done.length);
-  setText('tasks-count', pending.length);
-}
 
 function setText(id, val) { const el = $(id); if (el) el.textContent = val; }
 
-function setTaskFilter(filter) {
-  TASKS_STATE.filter = filter;
-  // Update active chip
-  $$('[data-task-filter]').forEach(el => {
-    el.classList.toggle('active', el.dataset.taskFilter === filter);
-  });
-  renderTasks();
-}
-
-function renderTasks() {
-  const list = $('tasks-list');
-  if (!list) return;
-  
-  const today = localISO();
-  const weekFromNow = localISO(new Date(Date.now() + 7*86400000));
-  
-  let filtered = (TASKS_STATE.tasks || []).slice();
-  // Exclude deleted always
-  filtered = filtered.filter(t => t.status !== 'deleted');
-  // v1.8: Exclude inquiry-tasks (INQ- prefix) — they live in the Inquiries tab
-  filtered = filtered.filter(t => !isInquiryTask(t));
-  // v1.9: Exclude meta tasks (_META prefix)
-  filtered = filtered.filter(t => !isMetaTask(t));
-  
-  if (TASKS_STATE.filter === 'pending') filtered = filtered.filter(t => t.status !== 'done');
-  else if (TASKS_STATE.filter === 'done') filtered = filtered.filter(t => t.status === 'done');
-  else if (TASKS_STATE.filter === 'overdue') {
-    filtered = filtered.filter(t => { if (t.status === 'done') return false; const d = toIsoDate(t.dueDate); return d && d < today; });
-  }
-  else if (TASKS_STATE.filter === 'today') {
-    filtered = filtered.filter(t => t.status !== 'done' && toIsoDate(t.dueDate) === today);
-  }
-  else if (TASKS_STATE.filter === 'week') {
-    filtered = filtered.filter(t => { if (t.status === 'done') return false; const d = toIsoDate(t.dueDate); return d && d > today && d <= weekFromNow; });
-  }
-  // 'all' → no filter
-  
-  if (filtered.length === 0) {
-    list.innerHTML = '<div class="empty" style="padding:40px;text-align:center"><div style="font-size:36px;margin-bottom:8px">📭</div><div>No tasks in this view</div></div>';
-    return;
-  }
-  
-  // Sort: by due date string, then priority
-  filtered.sort((a, b) => {
-    const aDate = toIsoDate(a.dueDate) || '9999-99-99';
-    const bDate = toIsoDate(b.dueDate) || '9999-99-99';
-    if (aDate !== bDate) return aDate.localeCompare(bDate);
-    const prios = { high: 0, normal: 1, low: 2 };
-    return (prios[a.priority] || 1) - (prios[b.priority] || 1);
-  });
-  
-  list.innerHTML = filtered.map(t => renderTaskCard(t, today)).join('');
-}
-
-function renderTaskCard(t, today) {
-  const due = toIsoDate(t.dueDate);
-  let dueClass = 'upcoming';
-  let dueText = '';
-  let cardClass = '';
-  
-  if (t.status === 'done') {
-    cardClass = 'done';
-    dueText = t.completedAt ? '✓ Done ' + escapeHtml(fmtDate(t.completedAt.split('T')[0])) : '✓ Done';
-  } else if (due) {
-    if (due < today) {
-      dueClass = 'overdue';
-      cardClass = 'overdue';
-      dueText = '🚨 ' + daysAgoText(due) + ' (' + fmtDate(due) + ')';
-    } else if (due === today) {
-      dueClass = 'today';
-      cardClass = 'today';
-      dueText = '📅 Today';
-    } else {
-      const days = Math.abs(daysAgo(due));
-      dueText = '📅 in ' + days + 'd (' + fmtDate(due) + ')';
-    }
-  } else {
-    dueText = '— no due date';
-  }
-  
-  const prioIcon = { high: '🔴', normal: '🟡', low: '⚪' }[t.priority] || '';
-  
-  return `
-    <div class="task-card ${cardClass}">
-      <input type="checkbox" class="task-checkbox" ${t.status === 'done' ? 'checked' : ''} onchange="toggleTaskDone(${jsArg(t.id)}, this.checked)">
-      <div class="task-body">
-        <div class="task-title">${prioIcon} ${escapeHtml(t.title)}</div>
-        ${t.notes ? `<div class="task-notes">${escapeHtml(t.notes)}</div>` : ''}
-        <div class="task-meta">
-          <span class="task-due ${dueClass}">${dueText}</span>
-          ${t.customer ? `<span class="task-customer">👤 ${escapeHtml(t.customer)}</span>` : ''}
-          ${t.contractNo ? `<span style="color:var(--info)">📋 ${escapeHtml(t.contractNo)}</span>` : ''}
-        </div>
-      </div>
-      <div class="task-actions">
-        <button class="task-action-btn" onclick="editTask(${jsArg(t.id)})" title="Edit">✏️</button>
-        <button class="task-action-btn" onclick="deleteTask(${jsArg(t.id)})" title="Delete">🗑</button>
-      </div>
-    </div>
-  `;
-}
-
-function openNewTaskModal(prefillCustomer, prefillContractNo) {
-  const today = localISO();
-  const customers = (STATE.customers || []).map(c => c.company).sort();
-  
-  $('modal-title').textContent = '+ New Task';
-  $('modal-body').innerHTML = `
-    <div class="form-row">
-      <label>Task <span style="color:var(--danger)">*</span></label>
-      <input type="text" id="task-title" placeholder="e.g. Send updated quote to PT LABEL" style="width:100%" autofocus>
-    </div>
-    <div class="form-row">
-      <label>Due Date</label>
-      <input type="date" id="task-due" value="${today}" style="width:100%">
-    </div>
-    <div class="form-row">
-      <label>Priority</label>
-      <select id="task-priority" style="width:100%">
-        <option value="normal" selected>🟡 Normal</option>
-        <option value="high">🔴 High</option>
-        <option value="low">⚪ Low</option>
-      </select>
-    </div>
-    <div class="form-row">
-      <label>Customer (optional)</label>
-      <input type="text" id="task-customer" list="task-customer-list" value="${escapeHtml(prefillCustomer || '')}" placeholder="Type to search..." style="width:100%">
-      <datalist id="task-customer-list">
-        ${customers.map(c => `<option value="${escapeHtml(c)}">`).join('')}
-      </datalist>
-    </div>
-    <div class="form-row">
-      <label>Contract No (optional)</label>
-      <input type="text" id="task-contract" value="${escapeHtml(prefillContractNo || '')}" placeholder="e.g. SEN/SC/NR/26-2425" style="width:100%">
-    </div>
-    <div class="form-row">
-      <label>Notes (optional)</label>
-      <textarea id="task-notes" rows="2" placeholder="Additional details..." style="width:100%"></textarea>
-    </div>
-  `;
-  $('modal-footer').innerHTML = `
-    <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-    <button class="btn" onclick="saveNewTask()">💾 Save Task</button>
-  `;
-  $('modal-overlay').classList.add('show');
-  setTimeout(() => $('task-title')?.focus(), 100);
-}
-
-async function saveNewTask() {
-  const title = ($('task-title').value || '').trim();
-  if (!title) { showToast('Title is required', 'error'); return; }
-  const task = {
-    title,
-    dueDate: $('task-due').value,
-    priority: $('task-priority').value,
-    customer: ($('task-customer').value || '').trim(),
-    contractNo: ($('task-contract').value || '').trim(),
-    notes: ($('task-notes').value || '').trim()
-  };
-  try {
-    const r = await apiPost('crm_addTask', { task });
-    if (r && r.ok) {
-      showToast('✅ Task added', 'success');
-      closeModal();
-      await loadTasks();
-    } else {
-      showToast('Failed to add task', 'error');
-    }
-  } catch (e) {
-    showToast('Error: ' + e.message, 'error');
-  }
-}
-
-async function toggleTaskDone(id, checked) {
-  try {
-    await apiPostStrict('crm_updateTask', { id, updates: { status: checked ? 'done' : 'pending' } });
-    // Update locally
-    const t = TASKS_STATE.tasks.find(x => x.id === id);
-    if (t) {
-      t.status = checked ? 'done' : 'pending';
-      if (checked) t.completedAt = new Date().toISOString();
-    }
-    renderTasks();
-    updateTaskCounts();
-    showToast(checked ? '✅ Task completed' : '↩ Reopened', 'success');
-  } catch (e) {
-    showToast('Failed: ' + e.message, 'error');
-    try { renderTasks(); } catch (_e) {}   // v2.70: put the tick box back to what is saved (it stayed ticked)
-  }
-}
-
-async function deleteTask(id) {
-  if (!confirm('Delete this task?')) return;
-  try {
-    // Apps Script has no crm_deleteTask, so set status to 'deleted'
-    // For real delete, we'd need to add to Apps Script. For now, mark as deleted.
-    await apiPostStrict('crm_updateTask', { id, updates: { status: 'deleted' } });
-    TASKS_STATE.tasks = TASKS_STATE.tasks.filter(t => t.id !== id);
-    renderTasks();
-    updateTaskCounts();
-    showToast('🗑 Task deleted', 'success');
-  } catch (e) {
-    showToast('Failed: ' + e.message, 'error');
-  }
-}
-
-function editTask(id) {
-  const t = TASKS_STATE.tasks.find(x => x.id === id);
-  if (!t) return;
-  const today = localISO();
-  const customers = (STATE.customers || []).map(c => c.company).sort();
-  
-  $('modal-title').textContent = '✏️ Edit Task';
-  $('modal-body').innerHTML = `
-    <div class="form-row">
-      <label>Task</label>
-      <input type="text" id="task-title" value="${escapeHtml(t.title)}" style="width:100%">
-    </div>
-    <div class="form-row">
-      <label>Due Date</label>
-      <input type="date" id="task-due" value="${toIsoDate(t.dueDate) || ''}" style="width:100%">
-    </div>
-    <div class="form-row">
-      <label>Priority</label>
-      <select id="task-priority" style="width:100%">
-        <option value="normal" ${t.priority==='normal'?'selected':''}>🟡 Normal</option>
-        <option value="high" ${t.priority==='high'?'selected':''}>🔴 High</option>
-        <option value="low" ${t.priority==='low'?'selected':''}>⚪ Low</option>
-      </select>
-    </div>
-    <div class="form-row">
-      <label>Customer</label>
-      <input type="text" id="task-customer" list="task-customer-list" value="${escapeHtml(t.customer||'')}" style="width:100%">
-      <datalist id="task-customer-list">
-        ${customers.map(c => `<option value="${escapeHtml(c)}">`).join('')}
-      </datalist>
-    </div>
-    <div class="form-row">
-      <label>Contract No</label>
-      <input type="text" id="task-contract" value="${escapeHtml(t.contractNo||'')}" style="width:100%">
-    </div>
-    <div class="form-row">
-      <label>Notes</label>
-      <textarea id="task-notes" rows="2" style="width:100%">${escapeHtml(t.notes||'')}</textarea>
-    </div>
-  `;
-  $('modal-footer').innerHTML = `
-    <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-    <button class="btn" onclick="saveEditTask(${jsArg(id)})">💾 Save Changes</button>
-  `;
-  $('modal-overlay').classList.add('show');
-}
-
-async function saveEditTask(id) {
-  const updates = {
-    dueDate: $('task-due').value,
-    notes: ($('task-notes').value || '').trim()
-  };
-  // Note: Apps Script crm_updateTask only supports status/dueDate/notes
-  // For title/priority/customer/contract, would need extension
-  // For now, just update dueDate + notes
-  try {
-    await apiPostStrict('crm_updateTask', { id, updates });
-    const t = TASKS_STATE.tasks.find(x => x.id === id);
-    if (t) {
-      t.dueDate = updates.dueDate;
-      t.notes = updates.notes;
-    }
-    closeModal();
-    showToast('💾 Task updated', 'success');
-    renderTasks();
-    updateTaskCounts();
-  } catch (e) {
-    showToast('Failed: ' + e.message, 'error');
-  }
-}
 
 // ═══════════════════════════════════════════════════════════════════
 // v1.5: DASHBOARD
@@ -4046,6 +3425,136 @@ function copyScript(i) {
   });
 }
 
+// v2.80: the More menu
+function moreSet_(open, now) {   // now: name of the page open from the menu ('' = one of the main tabs); left out = unchanged
+  $('more-menu').hidden = !open;
+  $('more-btn').setAttribute('aria-expanded', String(open));
+  if (now !== undefined) { $('more-now').textContent = now ? ': ' + now : ''; $('more-btn').classList.toggle('on', !!now); }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// v2.80: WHO IS WAITING. The Inquiries tab = the inquiries in the task list + (Max only) the people the lead radar found unanswered on
+// WhatsApp, the old US number, Facebook, Instagram, e-mail and the website (backend Leads.js). Nobody is listed twice.
+// ═══════════════════════════════════════════════════════════════════
+// "Replied" comes from the radar by itself or from a press here. A press counts for what he wrote up to then; if he writes again he waits again.
+const LEADS = { ok: false, err: '', at: 0, list: null, marks: {}, replied: {}, busy: {}, last: null, open: { replied: true } };
+const LD_OLD_MS = 40 * 3600000;   // the radar runs Monday to Saturday, morning and evening: Saturday evening to Monday morning is 39 hours
+function ldLoading_() { return fu5May_() && !LEADS.ok && !LEADS.err; }
+async function leadsLoad() {
+  if (!fu5May_() && SenPage.role() !== 'sales') return;
+  LEADS.at = Date.now();
+  try {
+    const r = await apiGet('crm_leads');
+    if (!r || r.error || !r.ok) throw new Error((r && r.error) || 'no reply from the server');
+    const m = r.marks || {}; Object.keys(LEADS.marks).forEach(k => { if (LEADS.marks[k].at > ((m[k] || {}).at || 0)) m[k] = LEADS.marks[k]; });   // pressed while this answer was on its way
+    LEADS.ok = true; LEADS.err = ''; LEADS.list = r.list || null; LEADS.marks = m; LEADS.replied = r.replied || {};
+  } catch (e) { LEADS.err = e instanceof TypeError ? 'no connection to the server' : (e.message || 'no reply from the server'); }
+  ldShow_();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && LEADS.at && Date.now() - LEADS.at > 60000) leadsLoad(); });
+function ldShow_() {
+  if (_tabActive('tab-inquiries')) renderInquiries(); else updateInquiryCounts();
+  if (_tabActive('tab-snapshot')) renderSnapshot();
+}
+function ldDays_(n) { return n < 1 ? 'Since today' : n === 1 ? 'Waiting 1 day' : 'Waiting ' + n + ' days'; }
+function ldDate_(ms) { return fmtDate(localISO(new Date(ms))); }
+function ldState_(c) {
+  return c.st.s === 'replied' ? 'Replied ' + escapeHtml(ldDate_(c.st.at)) : c.st.s === 'notlead' ? 'Not a lead' : c.sec === 'catalog' ? 'Catalogue' : c.p && c.p.group === 'vietnam' ? 'Vietnam, for the agent' : 'Set aside';
+}
+// → [{ key, keys, sec: 'lead' | 'customer' | 'replied' | 'aside' | 'catalog', st: { s: 'open' | 'replied' | 'notlead', at, hand }, p, inqs, name, country, want, since, days }]
+function ldCards_() {
+  const list = LEADS.list, web = (list && list.web) || {}, M = LEADS.marks, out = [];
+  const inqs = (INQUIRIES_STATE.inquiries || []).filter(i => !i.converted), left = new Set(inqs), low = s => String(s || '').trim().toLowerCase();
+  const isCat = i => i.source === 'Website catalogue', tail = t => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 8 ? d.slice(-9) : ''; };
+  const settle = (st, keys, from) => { keys.forEach(k => { const m = M[k]; if (m && m.at >= from && m.at >= st.at) st = { s: m.s, at: m.at, hand: m.s !== 'open' }; }); return st; };
+  const add = (keys, sec, st, p, mine, name, country, want, since) => out.push({ key: keys[0], keys: keys.slice(0, 10), st, p, inqs: mine, name, country: country || '', want: want || '', since,
+    sec: sec === 'catalog' ? sec : st.s === 'replied' ? 'replied' : st.s === 'notlead' ? 'aside' : sec, days: Math.max(0, daysAgo(localISO(new Date(since))) || 0) });
+  ((list && list.items) || []).forEach(p => {
+    const mine = inqs.filter(i => left.has(i) && (p.refs.includes(i.tempNo) || (isCat(i) === (p.group === 'catalog') && ((p.mail && p.mail === low(i.email)) || (tail(p.phone) && tail(p.phone) === tail(i.tel))))));
+    if (TASKS_STATE.loaded && p.refs.length && !mine.length && p.channels.every(c => c === 'Website')) return;   // converted or deleted since the radar looked
+    mine.forEach(i => left.delete(i));
+    const keys = [p.id].concat(mine.map(i => i.tempNo));
+    add(keys, ['lead', 'customer', 'catalog'].includes(p.group) ? p.group : 'aside', settle({ s: p.state, at: p.at }, keys, p.last), p, mine, p.name || p.company || 'No name', p.country, p.want, p.since);
+  });
+  left.forEach(i => {
+    const w = web[i.tempNo] || {}, at = LEADS.replied[i.tempNo] || (w.s === 'replied' && w.at) || 0;
+    add([i.tempNo], isCat(i) ? 'catalog' : w.s === 'aside' ? 'aside' : 'lead', settle({ s: at ? 'replied' : 'open', at }, [i.tempNo], 0), null, [i], i.customer || 'Unknown customer', i.country, i.machine, Date.parse(i._task.createdAt) || Date.parse(i.inquiryDate) || Date.now());
+  });
+  return out;
+}
+function ldWaiting_() { return ldCards_().filter(c => c.sec === 'lead' || c.sec === 'customer'); }
+
+// WhatsApp: the app on a phone, WhatsApp Web on a computer (wa.me does not open the chat there)
+function ldWa_(num, text) {
+  const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || ''));
+  return phone || !fu5May_() ? 'https://wa.me/' + num + (text ? '?text=' + encodeURIComponent(text) : '') : 'https://web.whatsapp.com/send?phone=' + num + '&text=' + encodeURIComponent(text);
+}
+function ldOpen_(p) {
+  const url = p.url ? safeUrl(p.url) : p.phone ? ldWa_(p.phone, p.draft) : '#';
+  if (url === '#') return `<span class="ld-m">Search for the name in ${escapeHtml(p.ch)}</span>`;
+  const where = !p.url ? 'WhatsApp' : /^https:\/\/mail\.google\.com\//.test(url) ? 'Gmail' : /^https:\/\/business\.facebook\.com\//.test(url) ? 'Meta inbox' : p.ch;
+  return `<a class="ld-b ld-1" href="${escapeHtml(url)}" target="_blank" rel="noopener">Open ${escapeHtml(where)}</a>`;
+}
+function ldButtons_(c) {
+  const k = jsArg(c.key), off = LEADS.busy[c.key] ? 'disabled' : '';
+  if (c.st.hand) return `<button type="button" class="ld-a" onclick="leadMark(${k},'open')" ${off}>Undo</button>`;
+  if (c.st.s !== 'open') return '';
+  return `<button type="button" class="ld-b" onclick="leadMark(${k},'replied')" ${off}>${off ? 'Saving…' : 'Replied'}</button><button type="button" class="ld-a" onclick="leadMark(${k},'notlead')" ${off}>Not a lead</button>`;
+}
+function ldInq_(i) {   // the inquiry form behind a person
+  const meta = [i.tel, i.email, i.attn, i.budget].filter(Boolean).map(escapeHtml).join(' · ');
+  return `<div class="ld-q">${escapeHtml(i.tempNo)} · ${escapeHtml(i.machine || 'machine not given')}${i.quantity ? ' × ' + escapeHtml(i.quantity) : ''}${meta ? '<div class="ld-m">' + meta + '</div>' : ''}${i.detail ? '<div>' + escapeHtml(i.detail) + '</div>' : ''}
+    ${(i.images || []).map(u => `<a href="${escapeHtml(safeUrl(u))}" target="_blank" rel="noopener"><img src="${escapeHtml(u)}" alt="Photo"></a>`).join('')}
+    <div><button type="button" class="ld-a" onclick="convertInquiry(${jsArg(i.id)})">Convert to quote</button> <button type="button" class="ld-a" onclick="editInquiry(${jsArg(i.id)})">Edit</button> <button type="button" class="ld-a" onclick="deleteInquiry(${jsArg(i.id)})">Delete</button></div></div>`;
+}
+function ldCard_(c) {
+  const p = c.p; if (!p) return renderInquiryCard(c.inqs[0], c);
+  const waits = c.sec === 'lead' || c.sec === 'customer', settled = c.st.s !== 'open';
+  const meta = [p.company && p.company !== p.name ? p.company : '', p.country, p.channels.join(' + '), waits && p.times > 1 ? 'wrote ' + p.times + ' times' : ''].filter(Boolean).map(escapeHtml).join(' · ');
+  return `<div class="ld-c" data-k="${escapeHtml(c.key)}">
+    <div class="ld-h"><b>${escapeHtml(c.name)}</b><span class="ld-w ${c.st.s === 'replied' ? 'ok' : waits && c.days >= INQUIRY_OVERDUE_DAYS ? 'late' : ''}">${waits && !settled ? ldDays_(c.days) : ldState_(c)}</span></div>
+    <div class="ld-m">${meta}${!waits && !settled ? ' · ' + escapeHtml(ldDate_(p.last)) : ''}</div>
+    ${p.want ? `<div class="ld-want">${escapeHtml(p.want)}</div>` : ''}${!settled && p.said && p.said !== p.want && c.sec !== 'catalog' ? `<div class="ld-said">“${escapeHtml(p.said)}”</div>` : ''}
+    ${c.inqs.map(ldInq_).join('')}
+    ${!settled && p.draft ? `<div class="ld-d">${escapeHtml(p.draft)}</div>${p.draftZh ? `<div class="ld-m">${escapeHtml(p.draftZh)}</div>` : ''}` : ''}
+    <div class="ld-row">${settled ? '' : ldOpen_(p) + (p.draft ? `<button type="button" class="ld-b" onclick="leadCopy(${jsArg(p.id)})">Copy</button>` : '')}${ldButtons_(c)}</div></div>`;
+}
+function ldRender_(box) {
+  const q = (INQUIRIES_STATE.search || '').toLowerCase(), max = fu5May_() && (LEADS.ok || SenPage.mode() !== 'legacy');
+  const all = ldCards_().filter(c => !q || [c.name, c.country, c.want, c.p && c.p.company + ' ' + c.p.said].concat(c.inqs.map(i => [i.customer, i.machine, i.detail, i.country, i.attn, i.tempNo].join(' '))).join(' ').toLowerCase().includes(q));
+  const last = c => (c.p && c.p.last) || c.since, of = s => all.filter(c => c.sec === s).sort((a, b) => s === 'replied' ? b.st.at - a.st.at : last(b) - last(a));
+  const cards = l => l.map(ldCard_).join(''), n = l => `<span class="ld-n">${l.length}</span>`;
+  const open = (s, title) => { const l = of(s); return l.length ? `<h2>${title} ${n(l)}</h2>${cards(l)}` : ''; };
+  const fold = (s, title) => { const l = of(s); return l.length ? `<details class="ld-fold" data-s="${s}" ${LEADS.open[s] ? 'open' : ''} ontoggle="LEADS.open.${s}=this.open"><summary>${title} ${n(l)}</summary>${cards(l)}</details>` : ''; };
+  let head = '';
+  if (max) {
+    const L = LEADS.list, old = L && Date.now() - L.readAt > LD_OLD_MS, u = LEADS.last;
+    if (LEADS.err) head = `<div class="ld-bad">Could not load the people waiting on WhatsApp, Facebook, Instagram and e-mail: ${escapeHtml(LEADS.err)} <button type="button" class="ld-a" onclick="leadsLoad()">Try again</button></div>`;
+    else if (!LEADS.ok) head = '<div class="ld-m">Loading the people waiting on WhatsApp, Facebook, Instagram and e-mail…</div>';
+    else if (!L) head = '<div class="ld-m">No list from WhatsApp, Facebook, Instagram and e-mail yet. It comes twice a day, Monday to Saturday.</div>';
+    else head = `<div class="${old ? 'ld-bad' : 'ld-m'}">All channels, read ${escapeHtml(ldDate_(L.readAt))} ${fu5Time_(L.readAt)}${old ? '. This list is old: newer messages are not here.' : ''}</div>`;
+    if (u) head += `<div class="ld-note">${escapeHtml(u.name)}: ${u.mark === 'replied' ? 'Replied' : 'Not a lead'} <button type="button" class="ld-a" onclick="leadMark(${jsArg(u.key)},'open')" ${LEADS.busy[u.key] ? 'disabled' : ''}>Undo</button></div>`;
+  }
+  const waiting = open('lead', 'New enquiries') + open('customer', 'Customers waiting for you');
+  box.innerHTML = head + (waiting || (ldLoading_() ? '' : `<div class="ld-c">${q ? 'Nothing found among the people waiting.' : 'Nobody is waiting.'}</div>`)) + fold('replied', 'Replied') + fold('aside', 'Unclear, voice only or set aside') + fold('catalog', 'Only downloaded a catalogue');
+}
+function leadCopy(id) {
+  const p = ((LEADS.list && LEADS.list.items) || []).find(x => x.id === id); if (!p) return;
+  copyInTap_(p.draft).then(ok => showToast(ok ? 'Copied' : 'Copying was refused. Select the text and copy it.', ok ? 'success' : 'error'));
+}
+async function leadMark(key, mark) {
+  const c = ldCards_().find(x => x.key === key); if (!c || LEADS.busy[key]) return;
+  LEADS.busy[key] = 1; renderInquiries();
+  try {
+    const late = new Promise((_, no) => setTimeout(() => no(new Error('no answer from the server')), 45000));
+    const r = await Promise.race([apiPostStrict('crm_leadMark', { keys: c.keys, mark, rid: fu5Rid_() }), late]);
+    if (!r.at) throw new Error('unexpected reply from the server');
+    c.keys.forEach(k => { LEADS.marks[k] = { s: mark, at: r.at }; });
+    LEADS.last = mark === 'open' ? null : { key, name: c.name, mark };
+  } catch (e) { showToast('Not saved: ' + (e instanceof TypeError ? 'no connection to the server' : e.message), 'error', 6000); }
+  delete LEADS.busy[key]; ldShow_();
+}
+
 // ═══════════════════════════════════════════════════════════════════
 // v1.8: PHASE 7 — INQUIRIES (stored in CRM_Tasks with INQ- prefix)
 // ═══════════════════════════════════════════════════════════════════
@@ -4059,10 +3568,6 @@ const INQUIRY_OVERDUE_DAYS = 3; // Inquiry older than this with no conversion �
 
 function isInquiryTask(task) {
   return !!(task && task.contractNo && String(task.contractNo).startsWith('INQ-'));
-}
-// v1.9: meta tasks (e.g. country overrides) — hidden from all task/inquiry views
-function isMetaTask(task) {
-  return !!(task && task.contractNo && String(task.contractNo).startsWith('_META'));
 }
 
 function parseInquiryNotes(notesStr) {
@@ -4142,13 +3647,11 @@ function setInquiryFilter(filter) {
 
 function updateInquiryCounts() {
   const all = INQUIRIES_STATE.inquiries || [];
-  const pending = all.filter(i => !i.converted);
-  const overdue = pending.filter(inquiryIsOverdue);
   const converted = all.filter(i => i.converted);
-  setText('inq-cnt-pending', pending.length);
-  setText('inq-cnt-overdue', overdue.length);
+  const n = ldLoading_() ? '—' : ldWaiting_().length;   // v2.80: people really waiting
+  setText('inq-cnt-pending', n);
   setText('inq-cnt-converted', converted.length);
-  setText('inquiries-count', pending.length);
+  setText('inquiries-count', n);
 }
 
 function renderInquiries() {
@@ -4156,12 +3659,11 @@ function renderInquiries() {
   const list = $('inquiries-list');
   if (!list) return;
   
+  if (INQUIRIES_STATE.filter === 'pending') { ldRender_(list); return; }   // v2.80
   const search = (INQUIRIES_STATE.search || '').toLowerCase();
   let filtered = (INQUIRIES_STATE.inquiries || []).slice();
   
-  if (INQUIRIES_STATE.filter === 'pending') filtered = filtered.filter(i => !i.converted);
-  else if (INQUIRIES_STATE.filter === 'converted') filtered = filtered.filter(i => i.converted);
-  else if (INQUIRIES_STATE.filter === 'overdue') filtered = filtered.filter(inquiryIsOverdue);
+  if (INQUIRIES_STATE.filter === 'converted') filtered = filtered.filter(i => i.converted);
   // 'all' → no filter
   
   if (search) {
@@ -4171,35 +3673,33 @@ function renderInquiries() {
     });
   }
   
-  // Sort: overdue first, then newest inquiry first
-  filtered.sort((a, b) => {
-    const ao = inquiryIsOverdue(a) ? 0 : 1;
-    const bo = inquiryIsOverdue(b) ? 0 : 1;
-    if (ao !== bo) return ao - bo;
-    return (b.inquiryDate || '').localeCompare(a.inquiryDate || '');
-  });
+  filtered.sort((a, b) => (b.inquiryDate || '').localeCompare(a.inquiryDate || ''));   // newest first
   
   if (filtered.length === 0) {
     list.innerHTML = `
       <div class="empty" style="padding:40px;text-align:center;background:#fff;border-radius:var(--radius);box-shadow:var(--shadow)">
-        <div style="font-size:42px;margin-bottom:8px">${INQUIRIES_STATE.filter === 'pending' ? '🎉' : '📭'}</div>
-        <div style="color:var(--text-muted)">${INQUIRIES_STATE.filter === 'pending' ? 'No pending inquiries — all handled!' : 'No inquiries in this view'}</div>
+        <div style="font-size:42px;margin-bottom:8px">📭</div>
+        <div style="color:var(--text-muted)">No inquiries in this view</div>
         ${INQUIRIES_STATE.filter !== 'converted' ? '<button class="btn" onclick="openNewInquiryModal()" style="margin-top:12px;background:var(--accent);color:#fff">+ New Inquiry</button>' : ''}
       </div>`;
     return;
   }
   
-  list.innerHTML = filtered.map(i => renderInquiryCard(i)).join('');
+  const of = {}; ldCards_().forEach(c => c.inqs.forEach(i => { of[i.id] = c; }));
+  list.innerHTML = filtered.map(i => renderInquiryCard(i, of[i.id])).join('');
 }
 
-function renderInquiryCard(inq) {
-  const overdue = inquiryIsOverdue(inq);
+function renderInquiryCard(inq, c) {   // v2.80: c = its card from ldCards_ (Replied / Not a lead)
+  const settled = !!c && (c.st.s !== 'open' || c.sec === 'catalog' || c.sec === 'aside'), overdue = !settled && inquiryIsOverdue(inq);
   const cardClass = inq.converted ? 'converted' : (overdue ? 'overdue' : (inq.priority === 'high' ? 'urgent-high' : ''));
   const prioDot = { high: '🔴', normal: '🟡', low: '⚪' }[inq.priority] || '';
   
   let statusBadge, dateText;
   if (inq.converted) {
     statusBadge = `<span class="inquiry-status-badge converted">✅ Converted${inq.convertedTo ? ' → ' + escapeHtml(inq.convertedTo) : ''}</span>`;
+    dateText = inq.inquiryDate ? 'Inquiry ' + fmtDate(inq.inquiryDate) : '';
+  } else if (settled) {
+    statusBadge = `<span class="inquiry-status-badge ${c.st.s === 'replied' ? 'converted' : ''}">${ldState_(c)}</span>`;
     dateText = inq.inquiryDate ? 'Inquiry ' + fmtDate(inq.inquiryDate) : '';
   } else if (overdue) {
     const days = daysAgo(inq.inquiryDate);
@@ -4237,7 +3737,8 @@ function renderInquiryCard(inq) {
       <div class="inquiry-actions">
         ${!inq.converted ? `<button class="btn btn-sm" onclick="convertInquiry(${jsArg(inq.id)})" style="background:var(--success);color:#fff">➡️ Convert to Quote</button>` : ''}
         <button class="btn btn-sm btn-outline" onclick="editInquiry(${jsArg(inq.id)})">✏️ Edit</button>
-        ${!inq.converted && inq.tel ? `<a class="btn btn-sm" href="https://wa.me/${waNumber(inq.tel, inq.country || '')}" target="_blank" style="background:#25d366;color:#fff">💬 WhatsApp</a>` : ''}
+        ${!inq.converted && inq.tel ? `<a class="btn btn-sm" href="${escapeHtml(ldWa_(waNumber(inq.tel, inq.country || ''), ''))}" target="_blank" rel="noopener" style="background:#25d366;color:#fff">💬 WhatsApp</a>` : ''}
+        ${!inq.converted && c && !c.p && fu5May_() ? ldButtons_(c) : ''}
         ${inq.converted ? `<button class="btn btn-sm btn-outline" onclick="reopenInquiry(${jsArg(inq.id)})">↩ Reopen</button>` : ''}
         <button class="btn btn-sm btn-outline" onclick="deleteInquiry(${jsArg(inq.id)})" style="color:var(--danger)">🗑 Delete</button>
       </div>
@@ -4245,30 +3746,6 @@ function renderInquiryCard(inq) {
   `;
 }
 
-function renderInquiryMiniCard(inq) {
-  const overdue = inquiryIsOverdue(inq);
-  const flag = inq.country ? flagFor(inq.country) : '🌍';
-  const days = inq.inquiryDate ? Math.abs(daysAgo(inq.inquiryDate)) : null;
-  return `
-    <div class="kanban-card inquiry-card-mini ${overdue ? 'overdue' : ''}" onclick="goToInquiry(${jsArg(inq.id)})" title="Click to manage this inquiry">
-      <div class="kanban-card-company">${overdue ? '🚨 ' : ''}${flag} ${escapeHtml(inq.customer)}</div>
-      <div class="kanban-card-machine">${escapeHtml(inq.machine || '—')}</div>
-      <div class="kanban-card-footer">
-        <span class="inquiry-temp-no">${escapeHtml(inq.tempNo)}</span>
-        ${days !== null ? `<span style="${overdue ? 'color:var(--danger);font-weight:600' : ''}">${days}d</span>` : '<span>—</span>'}
-      </div>
-    </div>
-  `;
-}
-
-function goToInquiry(id) {
-  // Switch to inquiries tab and highlight
-  const inqTab = document.querySelector('[data-tab="inquiries"]');
-  if (inqTab) inqTab.click();
-  INQUIRIES_STATE.filter = 'all';
-  $$('[data-inq-filter]').forEach(el => el.classList.toggle('active', el.dataset.inqFilter === 'all'));
-  setTimeout(() => { loadInquiries(); }, 100);
-}
 
 // ─── SMART PASTE (rules-based parser) ─────────────────────────
 function smartParseContact(text) {
@@ -4597,9 +4074,8 @@ function printInquiries() {
   // Build a clean printable list from the CURRENT filtered view
   const search = (INQUIRIES_STATE.search || '').toLowerCase();
   let list = (INQUIRIES_STATE.inquiries || []).slice();
-  if (INQUIRIES_STATE.filter === 'pending') list = list.filter(i => !i.converted);
+  if (INQUIRIES_STATE.filter === 'pending') list = ldWaiting_().map(c => c.inqs[0] || { customer: c.name, machine: c.want, country: c.country, inquiryDate: localISO(new Date(c.since)), tel: c.p.phone && '+' + c.p.phone, email: c.p.mail, source: c.p.channels.join(' + '), detail: c.p.said, tempNo: c.p.id, priority: 'normal' });
   else if (INQUIRIES_STATE.filter === 'converted') list = list.filter(i => i.converted);
-  else if (INQUIRIES_STATE.filter === 'overdue') list = list.filter(inquiryIsOverdue);
   if (search) {
     list = list.filter(i => ((i.customer+' '+i.machine+' '+i.detail+' '+i.country+' '+i.attn).toLowerCase().includes(search)));
   }
@@ -4612,7 +4088,7 @@ function printInquiries() {
   if (!list.length) { showToast('No inquiries to print', 'error'); return; }
 
   const today = klDateText_('en-GB',{day:'numeric',month:'long',year:'numeric'});   // v2.73: Malaysia's date
-  const filterLabel = { pending:'Pending', overdue:'Overdue', converted:'Converted', all:'All' }[INQUIRIES_STATE.filter] || 'All';
+  const filterLabel = { pending:'Waiting', converted:'Converted', all:'All' }[INQUIRIES_STATE.filter] || 'All';
 
   let rows = '';
   list.forEach((inq, idx) => {
@@ -5204,18 +4680,6 @@ function renderSnapshot() {
   const today = localISO();
   const weekAgo = localISO(new Date(Date.now() - 7*86400000));
   
-  // 1. Today's tasks (exclude inquiry-tasks)
-  const tasksToday = (TASKS_STATE.tasks || []).filter(t => 
-    !isInquiryTask(t) && !isMetaTask(t) && t.status !== 'done' && t.status !== 'deleted' && toIsoDate(t.dueDate) === today
-  );
-  
-  // 2. Overdue tasks (exclude inquiry-tasks)
-  const tasksOverdue = (TASKS_STATE.tasks || []).filter(t => {
-    if (isInquiryTask(t) || isMetaTask(t) || t.status === 'done' || t.status === 'deleted') return false;
-    const d = toIsoDate(t.dueDate);
-    return d && d < today;
-  });
-  
   // 3. Overdue follow-ups (across all customers)
   const overdueFollowups = [];
   for (const cust of STATE.customers) {
@@ -5264,8 +4728,8 @@ function renderSnapshot() {
   
   // 8. Pending inquiries (v1.8) — rebuild from tasks first
   rebuildInquiriesFromTasks();
-  const pendingInquiries = (INQUIRIES_STATE.inquiries || []).filter(i => !i.converted);
-  const overdueInquiries = pendingInquiries.filter(inquiryIsOverdue);
+  const pendingInquiries = ldWaiting_().sort((a, b) => a.since - b.since);   // v2.80: the same people as on the Inquiries tab
+  const overdueInquiries = pendingInquiries.filter(c => c.days >= INQUIRY_OVERDUE_DAYS);
   
   // Quick stats
   const allActive = (STATE.contracts || []).filter(c => activeStages.includes(c.status));
@@ -5280,11 +4744,6 @@ function renderSnapshot() {
   content.innerHTML = `
     <!-- Quick stats row -->
     <div class="dashboard-grid" style="margin-bottom:14px">
-      <div class="stat-card primary">
-        <div class="stat-value">${tasksToday.length + tasksOverdue.length}</div>
-        <div class="stat-label">Tasks to Tackle</div>
-        <div class="stat-sublabel">${tasksOverdue.length} overdue · ${tasksToday.length} due today</div>
-      </div>
       <div class="stat-card warning">
         <div class="stat-value">${overdueFollowups.length}</div>
         <div class="stat-label">Overdue Follow-ups</div>
@@ -5292,7 +4751,7 @@ function renderSnapshot() {
       </div>
       <div class="stat-card info">
         <div class="stat-value">${allActive.length}</div>
-        <div class="stat-label">Active Pipeline</div>
+        <div class="stat-label">Open Deals</div>
         <div class="stat-sublabel">${pipelineStr}</div>
       </div>
       <div class="stat-card danger">
@@ -5302,7 +4761,7 @@ function renderSnapshot() {
       </div>
       <div class="stat-card ${overdueInquiries.length > 0 ? 'warning' : 'info'}">
         <div class="stat-value">${pendingInquiries.length}</div>
-        <div class="stat-label">Pending Inquiries 📞</div>
+        <div class="stat-label">Waiting Inquiries</div>
         <div class="stat-sublabel">${overdueInquiries.length} waiting >${INQUIRY_OVERDUE_DAYS} days</div>
       </div>
     </div>
@@ -5310,53 +4769,17 @@ function renderSnapshot() {
     <div class="snapshot-grid">
       <!-- Pending Inquiries (v1.8) -->
       <div class="snapshot-section ${overdueInquiries.length > 0 ? 'urgent' : 'info'}">
-        <h3>📞 Pending Inquiries <span class="badge">${pendingInquiries.length}</span></h3>
-        ${pendingInquiries.length === 0 ? '<div class="snapshot-empty">No pending inquiries 🎉</div>' :
-          pendingInquiries.sort((a,b) => (inquiryIsOverdue(b)?1:0) - (inquiryIsOverdue(a)?1:0)).slice(0, 8).map(inq => {
-            const ov = inquiryIsOverdue(inq);
-            const days = inq.inquiryDate ? Math.abs(daysAgo(inq.inquiryDate)) : null;
-            return `
+        <h3>📞 Waiting Inquiries <span class="badge">${pendingInquiries.length}</span></h3>
+        ${pendingInquiries.length === 0 ? '<div class="snapshot-empty">Nobody is waiting</div>' :
+          pendingInquiries.slice(0, 8).map(c => `
               <div class="snapshot-item">
-                <div class="snapshot-item-title">${ov ? '🚨 ' : ''}${inq.country ? flagFor(inq.country) + ' ' : ''}${escapeHtml(inq.customer)}</div>
-                <div class="snapshot-item-meta">🔧 ${escapeHtml((inq.machine||'').substring(0,50))}${days !== null ? ' · ' + (ov ? '<span style="color:var(--danger)">'+days+'d waiting</span>' : days+'d ago') : ''}</div>
-              </div>
-            `;
-          }).join('')
+                <div class="snapshot-item-title">${escapeHtml(c.name)}${c.country ? ' · ' + escapeHtml(c.country) : ''}</div>
+                <div class="snapshot-item-meta">${escapeHtml(c.want.substring(0, 60))} · <span${c.days >= INQUIRY_OVERDUE_DAYS ? ' style="color:var(--danger)"' : ''}>${ldDays_(c.days)}</span></div>
+              </div>`).join('')
         }
-        ${pendingInquiries.length > 8 ? `<div class="snapshot-item-meta" style="text-align:center;margin-top:6px">... +${pendingInquiries.length - 8} more</div>` : ''}
+        ${pendingInquiries.length ? `<div class="snapshot-item-meta" style="text-align:center;margin-top:8px"><a href="#inquiries" onclick="document.querySelector('[data-tab=&quot;inquiries&quot;]').click();return false">${pendingInquiries.length > 8 ? 'Open all ' + pendingInquiries.length : 'Open Inquiries'}</a></div>` : ''}
       </div>
 
-      <!-- Today's tasks -->
-      <div class="snapshot-section ${tasksToday.length > 0 ? 'warning' : ''}">
-        <h3>📅 Today's Tasks <span class="badge">${tasksToday.length}</span></h3>
-        ${tasksToday.length === 0 ? '<div class="snapshot-empty">No tasks due today 🎉</div>' :
-          tasksToday.slice(0, 8).map(t => `
-            <div class="snapshot-item">
-              <div class="snapshot-item-title">${t.priority === 'high' ? '🔴 ' : ''}${escapeHtml(t.title)}</div>
-              ${t.customer ? `<div class="snapshot-item-meta">👤 ${escapeHtml(t.customer)}${t.contractNo ? ' · 📋 ' + escapeHtml(t.contractNo) : ''}</div>` : ''}
-            </div>
-          `).join('')
-        }
-        ${tasksToday.length > 8 ? `<div class="snapshot-item-meta" style="text-align:center;margin-top:6px">... +${tasksToday.length - 8} more</div>` : ''}
-      </div>
-      
-      <!-- Overdue Tasks -->
-      <div class="snapshot-section ${tasksOverdue.length > 0 ? 'urgent' : ''}">
-        <h3>🚨 Overdue Tasks <span class="badge">${tasksOverdue.length}</span></h3>
-        ${tasksOverdue.length === 0 ? '<div class="snapshot-empty">Nothing overdue ✅</div>' :
-          tasksOverdue.slice(0, 8).map(t => {
-            const days = Math.abs(daysAgo(toIsoDate(t.dueDate)));
-            return `
-              <div class="snapshot-item">
-                <div class="snapshot-item-title" style="color:var(--danger)">${escapeHtml(t.title)}</div>
-                <div class="snapshot-item-meta">🚨 ${days} day${days!==1?'s':''} overdue${t.customer ? ' · 👤 ' + escapeHtml(t.customer) : ''}</div>
-              </div>
-            `;
-          }).join('')
-        }
-        ${tasksOverdue.length > 8 ? `<div class="snapshot-item-meta" style="text-align:center;margin-top:6px">... +${tasksOverdue.length - 8} more</div>` : ''}
-      </div>
-      
       <!-- Overdue Follow-ups -->
       <div class="snapshot-section ${overdueFollowups.length > 0 ? 'urgent' : ''}">
         <h3>📨 Overdue Follow-ups <span class="badge">${overdueFollowups.length}</span></h3>
@@ -5440,32 +4863,9 @@ function renderSnapshot() {
 // v1.6: FOLLOW-UP PACKS (Monday morning view)
 // ═══════════════════════════════════════════════════════════════════
 
-let PACK_STATE = { period: 'week', country: '', repName: '', unassignedOnly: false };
 // Companies the user has UN-ticked in the preview (so they won't go into Word/PDF/copy).
 // Stored as "unchecked" so default = everyone included.
-let PACK_UNCHECKED = new Set();
 
-function onPackPickToggle(el) {
-  const co = el.dataset.company;
-  if (el.checked) PACK_UNCHECKED.delete(co);
-  else PACK_UNCHECKED.add(co);
-  updatePackPickCount();
-}
-function updatePackPickCount() {
-  const all = document.querySelectorAll('.pack-pick');
-  const checked = document.querySelectorAll('.pack-pick:checked');
-  const el = document.getElementById('pack-pick-count');
-  if (el) el.textContent = checked.length + ' / ' + all.length;
-}
-// Tick or untick everything currently shown
-function packSelectAll(on) {
-  document.querySelectorAll('.pack-pick').forEach(cb => {
-    cb.checked = on;
-    const co = cb.dataset.company;
-    if (on) PACK_UNCHECKED.delete(co); else PACK_UNCHECKED.add(co);
-  });
-  updatePackPickCount();
-}
 
 async function preloadAllFollowups() {
   // Get all followups in one call (no customer filter)
@@ -5488,313 +4888,8 @@ async function preloadAllFollowups() {
   }
 }
 
-// Map a rep to the countries they cover (reps are linked to customers by country)
-function repCountriesFor(repName) {
-  const rep = (STATE.salesReps || []).find(r => (r.name||'') === repName);
-  if (!rep) return [];
-  return (rep.country || '').split(/[,\/]/).map(c => c.trim().toLowerCase()).filter(Boolean);
-}
-// Set of all countries that have ANY assigned rep (for "unassigned / direct" detection)
-function allRepCountries() {
-  const set = new Set();
-  (STATE.salesReps || []).forEach(r => {
-    (r.country || '').split(/[,\/]/).forEach(c => { const t = c.trim().toLowerCase(); if (t) set.add(t); });
-  });
-  return set;
-}
-// Does a customer's country match the currently selected rep?
-function customerMatchesRep(customer, repCountries) {
-  if (!repCountries.length) return true;
-  const cc = (customer.country || '').toLowerCase();
-  if (!cc) return false;
-  return repCountries.some(rc => rc.includes(cc) || cc.includes(rc));
-}
-
-function onPackRepChange() {
-  const sel = $('pack-rep-filter');
-  PACK_STATE.repName = sel ? sel.value : '';
-  // Selecting a rep clears the manual country filter + unassigned toggle (they conflict)
-  if (PACK_STATE.repName) {
-    const cf = $('pack-country-filter'); if (cf) cf.value = '';
-    PACK_STATE.country = '';
-    const ua = $('pack-unassigned-only'); if (ua) ua.checked = false;
-    PACK_STATE.unassignedOnly = false;
-  }
-  renderPack();
-}
-function onPackUnassignedToggle() {
-  const ua = $('pack-unassigned-only');
-  PACK_STATE.unassignedOnly = ua ? ua.checked : false;
-  // "Unassigned/direct" conflicts with picking a specific rep → clear rep
-  if (PACK_STATE.unassignedOnly) {
-    const rf = $('pack-rep-filter'); if (rf) rf.value = '';
-    PACK_STATE.repName = '';
-  }
-  renderPack();
-}
-
-function initPackCountryFilter() {
-  // Populate rep dropdown
-  const repSel = $('pack-rep-filter');
-  if (repSel) {
-    const cur = repSel.value;
-    const reps = (STATE.salesReps || []).filter(r => r.isActive !== false);
-    repSel.innerHTML = '<option value="">All</option>' +
-      reps.map(r => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.name)}${r.country ? ' ('+escapeHtml(r.country)+')' : ''}</option>`).join('');
-    repSel.value = cur;
-  }
-  // Populate country dropdown
-  const sel = $('pack-country-filter');
-  if (sel) {
-    const counts = {};
-    (STATE.customers || []).forEach(c => { if (c.country) counts[c.country] = (counts[c.country]||0)+1; });
-    const cur = sel.value;
-    sel.innerHTML = '<option value="">All Countries</option>' +
-      Object.keys(counts).sort((a,b) => counts[b]-counts[a]).map(c =>
-        `<option value="${escapeHtml(c)}">${flagFor(c)} ${escapeHtml(c)} (${counts[c]})</option>`).join('');
-    sel.value = cur;
-  }
-}
-
-// Read current filter values from the DOM (period + country)
-function syncPackFiltersFromDOM() {
-  const p = $('pack-period-filter'); if (p) PACK_STATE.period = p.value;
-  const c = $('pack-country-filter'); if (c) PACK_STATE.country = c.value;
-  const r = $('pack-rep-filter'); if (r) PACK_STATE.repName = r.value;
-  const u = $('pack-unassigned-only'); if (u) PACK_STATE.unassignedOnly = u.checked;
-}
-
-// Shared: gather the list of customers to follow up, honoring all filters.
-// Returns { rows:[{customer, overdue[], upcoming[], inquiries[]}], counts, periodLabel, scopeLabel }
-function gatherPackData(onlyChecked) {
-  syncPackFiltersFromDOM();
-  const today = localISO();
-  const dayMs = 86400000;
-  const period = PACK_STATE.period || 'week';
-  let horizon = null;
-  if (period === 'week')  horizon = localISO(new Date(Date.now() + 7*dayMs));
-  if (period === 'month') horizon = localISO(new Date(Date.now() + 30*dayMs));
-  // 'overdue' → no upcoming; 'all' → no horizon limit
-
-  const repCountries = PACK_STATE.repName ? repCountriesFor(PACK_STATE.repName) : [];
-  const assignedSet = PACK_STATE.unassignedOnly ? allRepCountries() : null;
-  const includeInq = (() => { const el = $('pack-include-inquiries'); return el ? el.checked : true; })();
-
-  const rows = [];
-  for (const customer of (STATE.customers || [])) {
-    // ── Scope filters (who belongs in this pack) ──
-    if (onlyChecked && PACK_UNCHECKED.has(customer.company)) continue;  // user un-ticked this one
-    if (PACK_STATE.country && customer.country !== PACK_STATE.country) continue;
-    if (PACK_STATE.repName) {
-      // A customer belongs to a rep if: explicit default rep matches, OR any contract has that rep,
-      // OR (fallback) no explicit rep anywhere but their country matches the rep's countries.
-      const repName = repCanon(PACK_STATE.repName);  // v2.27: alias-aware
-      const hasExplicitDefault = customer.defaultRep && repCanon(customer.defaultRep) === repName;
-      const hasContractRep = (customer.contracts || []).some(ct => repCanon(CONTRACT_REP[ct.contractNo]) === repName);
-      const anyExplicitRep = (customer.defaultRep) || (customer.contracts || []).some(ct => CONTRACT_REP[ct.contractNo]);
-      const countryMatch = customerMatchesRep(customer, repCountries) && !anyExplicitRep;
-      if (!(hasExplicitDefault || hasContractRep || countryMatch)) continue;
-    }
-    if (assignedSet) {
-      const cc = (customer.country || '').toLowerCase();
-      const hasAnyRep = customer.defaultRep || (customer.contracts || []).some(ct => CONTRACT_REP[ct.contractNo]);
-      const countryAssigned = cc && [...assignedSet].some(rc => rc.includes(cc) || cc.includes(rc));
-      if (hasAnyRep || countryAssigned) continue;  // unassigned-only: skip anyone with a rep (explicit or by country)
-    }
-
-    const fups = STATE.followups[customer.company] || [];
-    const overdue = fups.filter(f => { const d = toIsoDate(f.nextFollowupDate); return d && d < today && f.status !== 'completed'; });
-    const upcoming = (period === 'overdue') ? [] : fups.filter(f => {
-      const d = toIsoDate(f.nextFollowupDate);
-      if (!d || d < today || f.status === 'completed') return false;
-      return horizon ? d <= horizon : true;
-    });
-    // Inquiries for this customer (pending only)
-    const inquiries = includeInq ? ((INQUIRIES_STATE && INQUIRIES_STATE.inquiries || []).filter(i => i.customer === customer.company && !i.converted)) : [];
-
-    if (period === 'everyone') {
-      // "Everyone active": include any customer with at least one ACTIVE (not closed/lost) contract,
-      // even if they have no scheduled follow-up. This surfaces the customers you never set a reminder for.
-      const hasActive = (customer.activeContracts || 0) > 0 ||
-        (customer.contracts || []).some(ct => !['Closed (Paid)','Closed (Won)','Delivered','Lost','Cancelled','Price List'].includes(ct.status));   // v2.61
-      if (hasActive || overdue.length || upcoming.length || inquiries.length) {
-        rows.push({ customer, overdue, upcoming, inquiries, noFollowup: !overdue.length && !upcoming.length });
-      }
-    } else {
-      // v2.9: reminders only apply to customers with at least one ACTIVE deal — once every
-      // contract is Closed/Delivered/Lost/Cancelled, the customer drops out of the follow-up loop.
-      const hasActiveDeal = (customer.contracts || []).some(ct => !['Closed (Paid)','Closed (Won)','Delivered','Lost','Cancelled','Price List'].includes(ct.status));   // v2.62
-      const ov = hasActiveDeal ? overdue : [];
-      const up = hasActiveDeal ? upcoming : [];
-      if (ov.length || up.length || inquiries.length) {
-        rows.push({ customer, overdue: ov, upcoming: up, inquiries });
-      }
-    }
-  }
-  // Sort: most overdue first, then by name
-  rows.sort((a, b) => (b.overdue.length - a.overdue.length) || a.customer.company.localeCompare(b.customer.company));
-
-  const counts = {
-    customers: rows.length,
-    overdue: rows.reduce((s,x)=>s+x.overdue.length,0),
-    upcoming: rows.reduce((s,x)=>s+x.upcoming.length,0),
-    inquiries: rows.reduce((s,x)=>s+x.inquiries.length,0)
-  };
-  const periodLabel = { week:'This Week + Overdue', overdue:'Overdue Only', month:'This Month + Overdue', all:'All Pending', everyone:'All Active Customers' }[period] || period;
-  let scopeLabel = 'All Customers';
-  if (PACK_STATE.repName) {
-    const rep = (STATE.salesReps || []).find(r => r.name === PACK_STATE.repName);
-    scopeLabel = PACK_STATE.repName + (rep && rep.country ? ' (' + rep.country + ')' : '');
-  } else if (PACK_STATE.unassignedOnly) scopeLabel = 'Unassigned / handled directly';
-  else if (PACK_STATE.country) scopeLabel = PACK_STATE.country;
-  return { rows, counts, periodLabel, scopeLabel, today };
-}
-
-function renderPack() {
-  const list = $('pack-list');
-  const summary = $('pack-summary');
-  if (!list || !summary) return;
-  if (!STATE.customers || STATE.customers.length === 0) {
-    list.innerHTML = '<div class="empty">No data yet</div>';
-    summary.innerHTML = '';
-    return;
-  }
-  const { rows, counts, today } = gatherPackData();
-
-  summary.innerHTML = `
-    <div class="pack-summary-card">
-      <div class="pack-stat"><div class="pack-stat-value">${counts.customers}</div><div class="pack-stat-label">Customers to Contact</div></div>
-      <div class="pack-stat"><div class="pack-stat-value">🚨 ${counts.overdue}</div><div class="pack-stat-label">Overdue</div></div>
-      <div class="pack-stat"><div class="pack-stat-value">📅 ${counts.upcoming}</div><div class="pack-stat-label">Upcoming</div></div>
-      <div class="pack-stat"><div class="pack-stat-value">📞 ${counts.inquiries}</div><div class="pack-stat-label">Inquiries</div></div>
-    </div>`;
-
-  if (rows.length === 0) {
-    list.innerHTML = `
-      <div class="empty" style="padding:40px;text-align:center;background:#fff;border-radius:var(--radius);box-shadow:var(--shadow)">
-        <div style="font-size:42px;margin-bottom:8px">🎉</div>
-        <div style="color:var(--success);font-weight:600;font-size:14px">All caught up!</div>
-        <div style="font-size:12px;color:var(--text-muted);margin-top:4px">No customers to follow up — try another filter</div>
-      </div>`;
-    return;
-  }
-  list.innerHTML = rows.map(x => renderPackCustomerCard(x, today)).join('');
-  updatePackPickCount();
-}
-
-function renderPackCustomerCard(x, today) {
-  const c = x.customer;
-  const isOverdue = x.overdue.length > 0;
-  const tel = c.tel || '';
-  const email = c.email || '';
-  const wa = waNumber(tel, c.country);   // v2.54: 补国码
-  const latest = (c.contracts || []).sort((a,b) => (b.date||'').localeCompare(a.date||''))[0];
-  const waLink = wa && wa.length >= 8 ? `https://wa.me/${wa}` : '';
-  const emailLink = email ? `mailto:${email}` : '';
-  const generatorUrl = latest ?
-    `index.html?contract=${encodeURIComponent(latest.contractNo)}&load=true` :
-    `index.html?customer=${encodeURIComponent(c.company)}&autofill=true`;
-  const displayName = getDisplayName(c.company);
-
-  return `
-    <div class="pack-customer-card ${isOverdue ? 'overdue' : ''}">
-      <div class="pack-customer-header">
-        <div style="flex-shrink:0;padding-top:2px">
-          <input type="checkbox" class="pack-pick" data-company="${escapeHtml(c.company)}" ${PACK_UNCHECKED.has(c.company) ? '' : 'checked'} onchange="onPackPickToggle(this)" style="width:18px;height:18px;cursor:pointer" title="Tick = include in pack">
-        </div>
-        <div style="flex:1;min-width:0">
-          <div class="pack-customer-name">${c.flag} ${escapeHtml(displayName)}</div>
-          <div class="pack-customer-meta">
-            ${escapeHtml(c.country)}
-            ${tel ? ` · 📞 ${escapeHtml(tel)}` : ''}
-            ${email ? ` · 📧 ${escapeHtml(email)}` : ''}
-          </div>
-          ${latest ? `<div class="pack-customer-meta" style="margin-top:2px">📋 Latest: <strong>${escapeHtml(latest.contractNo)}</strong> — ${escapeHtml((latest.machine||'').substring(0,60))}</div>` : ''}
-        </div>
-        <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap">
-          ${waLink ? `<a href="${waLink}" target="_blank" onclick="event.preventDefault();waWithScript(${jsArg(c.company)})" class="rep-action-btn whatsapp" title="WhatsApp ${escapeHtml(tel)} (auto-fills follow-up script)">💬 WhatsApp</a>` : ''}
-          ${emailLink ? `<a href="${escapeHtml(emailLink)}" class="rep-action-btn email" title="Email ${escapeHtml(email)}"><svg class="ic"><use href="#i-mail"></use></svg> Email</a>` : ''}
-          <a href="${generatorUrl}" target="_blank" class="rep-action-btn call" style="background:var(--primary)"><svg class="ic"><use href="#i-doc"></use></svg> Open</a>
-        </div>
-      </div>
-      
-      <div class="pack-followups">
-        ${x.overdue.map(f => `
-          <div class="pack-followup-item">
-            <span class="pack-followup-icon">🚨</span>
-            <span style="color:var(--danger);font-weight:600">${daysAgoText(f.nextFollowupDate)} (${escapeHtml(fmtDate(f.nextFollowupDate))})</span>
-            <span style="color:var(--text-secondary)">— ${escapeHtml((f.description || 'follow-up').substring(0, 100))}</span>
-          </div>
-        `).join('')}
-        ${x.upcoming.map(f => `
-          <div class="pack-followup-item">
-            <span class="pack-followup-icon">📅</span>
-            <span style="color:var(--warning);font-weight:600">${toIsoDate(f.nextFollowupDate) === today ? 'Today' : 'in ' + Math.abs(daysAgo(toIsoDate(f.nextFollowupDate))) + 'd'} (${escapeHtml(fmtDate(f.nextFollowupDate))})</span>
-            <span style="color:var(--text-secondary)">— ${escapeHtml((f.description || 'follow-up').substring(0, 100))}</span>
-          </div>
-        `).join('')}
-        ${(x.inquiries||[]).map(inq => `
-          <div class="pack-followup-item">
-            <span class="pack-followup-icon">📞</span>
-            <span style="color:var(--info);font-weight:600">Inquiry</span>
-            <span style="color:var(--text-secondary)">— ${escapeHtml((inq.machine || '').substring(0,70))}${inq.quantity ? ' × '+escapeHtml(inq.quantity) : ''}${inq.budget ? ' · '+escapeHtml(inq.budget) : ''}</span>
-          </div>
-        `).join('')}
-        ${x.noFollowup ? `
-          <div class="pack-followup-item">
-            <span class="pack-followup-icon">⚪</span>
-            <span style="color:var(--text-muted);font-weight:600">No follow-up scheduled</span>
-            <span style="color:var(--text-secondary)">— Has contracts but no follow-up reminder set, suggest reaching out</span>
-          </div>
-        ` : ''}
-      </div>
-
-      <div class="pack-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)">
-        <button class="btn btn-sm" onclick="openScriptModal(${jsArg(c.company)})" style="background:#7c3aed;color:#fff;font-size:11px" title="Pick a script — copy or send via WhatsApp (pre-filled)">✍️ Script / WhatsApp</button>
-        <button class="btn btn-sm" onclick="packQuickFollowup(${jsArg(c.company)},'no_reply')" style="background:#00897b;color:#fff;font-size:11px" title="Log: message sent, no reply yet — next follow-up auto-set +3 days">💬 No reply · in 3d</button>
-        <button class="btn btn-sm" onclick="packQuickFollowup(${jsArg(c.company)},'no_answer')" style="background:#1565c0;color:#fff;font-size:11px" title="Log: called, no answer — next +1 day">📞 No answer · call tomorrow</button>
-        <button class="btn btn-sm" onclick="snoozeFollowup(${jsArg(c.company)},3)" style="background:#8d6e63;color:#fff;font-size:11px" title="Snooze next follow-up by 3 days (no contact logged)">⏰ +3d</button>
-        <button class="btn btn-sm" onclick="snoozeFollowup(${jsArg(c.company)},7)" style="background:#6d4c41;color:#fff;font-size:11px" title="Snooze next follow-up by 1 week">⏰ +1wk</button>
-        <button class="btn btn-sm btn-outline" onclick="openFollowupModal(${jsArg(c.company)})" style="font-size:11px" title="Detailed log: pick outcome / specify contract / custom next date">📝 Detailed log</button>
-        <button class="btn btn-sm btn-outline" onclick="openContractStatusModal(${jsArg(c.company)})" style="font-size:11px;border-color:#c0392b;color:#c0392b" title="Which one the customer picked / Won / Lost — set status per contract">📌 Close / Status</button>
-        ${latest ? `<button class="btn btn-sm btn-outline" onclick="openContractPDF(${jsArg(latest.contractNo)})" style="font-size:11px;border-color:#0b6bcb;color:#0b6bcb" title="Preview the latest contract ${escapeHtml(latest.contractNo)}  PDF (new tab)"><svg class="ic"><use href="#i-doc"></use></svg> Preview PDF</button>` : ''}
-      </div>
-    </div>
-  `;
-}
 
 // ───── v2.8: act on a customer directly from the Follow-up Pack ─────
-// One-tap follow-up logging FROM the pack. Mirrors quickFollowup() but refreshes the
-// pack card (not the CRM detail panel), so the existing quickFollowup flow is untouched.
-async function packQuickFollowup(company, kind) {
-  const c = (STATE.customers || []).find(x => x.company === company);
-  if (!c) { showToast('Customer not found', 'error'); return; }
-  if (kind === 'done') { openFollowupModal(company); return; }  // detailed flow refreshes the pack on save
-  const today = localISO();
-  let nextDays, type, desc, outcome;
-  if (kind === 'no_answer')     { nextDays = 1; type = 'Call';     desc = '📞 Called — no answer';     outcome = 'No answer, will retry tomorrow'; }
-  else if (kind === 'no_reply') { nextDays = 3; type = 'WhatsApp'; desc = '💬 Messaged — no reply yet'; outcome = 'No reply, will follow up in 3 days'; }
-  else return;
-  const nextDate = localISO(new Date(Date.now() + nextDays*86400000));
-  const latest = (c.contracts || []).slice().sort((a,b) => (b.date||'').localeCompare(a.date||''))[0];
-  const contractNo = latest ? latest.contractNo : '';
-  const fu = { customer: company, date: today, type, contractNo, description: desc, outcome, nextFollowupDate: nextDate, supersede: true };
-  showToast('⏳ Saving…', '');
-  try {
-    const r = await apiPost('crm_addFollowup', { followup: fu });
-    if (!r.ok) throw new Error(r.error || 'Save failed');
-    // Re-fetch THIS customer's followups so the pack card reflects the new entry
-    try {
-      const fr = await apiGet('crm_getFollowups', { customer: company });
-      STATE.followups[company] = fr.followups || [];
-      if (Array.isArray(STATE.followups[company])) STATE.followups[company].forEach(f => normDates_(f, ['date', 'nextFollowupDate']));   // v2.70
-    } catch (e) { /* non-fatal: card refreshes on next full sync */ }
-    showToast(`✅ Logged — next follow-up ${fmtDate(nextDate)}`, 'success');
-    renderPack();
-  } catch (e) {
-    showToast('Failed: ' + e.message, 'error');
-  }
-}
 
 // ───── v2.9: Close / Status — set each contract's status (customer picks the one they bought) ─────
 function openContractStatusModal(company) {
@@ -5875,8 +4970,6 @@ async function refreshAfterChange(company) {
   if (cust && STATE.activeCustomer === company && !modalOpen) {
     renderCustomerDetail(cust, STATE.followups[company] || []);
   }
-  if (_tabActive('tab-pipeline') && typeof renderPipeline === 'function') renderPipeline();
-  if (_tabActive('tab-packs') && typeof renderPack === 'function') renderPack();
   if (_tabActive('tab-snapshot') && typeof renderSnapshot === 'function') renderSnapshot();
 }
 
@@ -6056,187 +5149,6 @@ async function snoozeFollowup(company, days) {
     showToast('✅ Snoozed to ' + fmtDate(nextDate), 'success');
     await refreshAfterChange(company);
   } catch (e) { showToast('Failed: ' + e.message, 'error'); }
-}
-
-// ---- F3: batch — set next follow-up date for all CHECKED customers in the pack ----
-async function batchSetNextFollowup(days) {
-  const { rows } = gatherPackData(true);
-  if (!rows.length) { showToast('No customers selected', 'error'); return; }
-  const label = days === 1 ? 'tomorrow' : ('in ' + days + ' days');
-  if (!confirm(`Set next follow-up to ${label} for all ${rows.length} selected customers?`)) return;
-  const nextDate = localISO(new Date(Date.now() + days * 86400000));
-  const today = localISO();
-  let ok = 0, fail = 0;
-  for (let i = 0; i < rows.length; i++) {
-    const x = rows[i];
-    const co = x.customer.company;
-    const latest = (x.customer.contracts || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
-    const fu = { customer: co, date: today, type: 'Follow-up', contractNo: latest ? latest.contractNo : '',
-      description: '⏰ Bulk-set next follow-up → ' + fmtDate(nextDate), outcome: '', nextFollowupDate: nextDate, supersede: true };
-    showToast(`⏳ Saving… ${i + 1}/${rows.length}`, '');
-    try {
-      const r = await apiPost('crm_addFollowup', { followup: fu });
-      if (r.ok) { ok++; STATE.followups[co] = [{ id: 'tmp' + i, customer: co, date: today, type: 'Follow-up', contractNo: fu.contractNo, description: fu.description, outcome: '', nextFollowupDate: nextDate, status: '' }]; }
-      else fail++;
-    } catch (e) { fail++; }
-  }
-  if (fail) showToast(`⚠ ${ok} saved, ${fail} failed — next follow-up ${fmtDate(nextDate)}`, 'error', 6000);   // v2.70: was a green "Done" even with failures
-  else showToast(`✅ Done ${ok}${fail ? (' · ' + fail + ' failed') : ''} — next follow-up ${fmtDate(nextDate)}`, 'success');
-  renderPack();
-}
-
-// ---- F1: drag a pipeline card into a column to change its status ----
-function kanbanStatusForGroup(groupId) {
-  if (groupId === 'closed') return 'Closed (Paid)';
-  if (groupId === 'lost') return 'Lost';
-  const g = STAGE_GROUPS.find(x => x.id === groupId);
-  return g ? g.statuses[0] : null;
-}
-function onKanbanDrop(e, groupId) {
-  e.preventDefault();
-  const no = e.dataTransfer.getData('text/plain');
-  if (!no) return;
-  const ct = (STATE.contracts || []).find(x => x.contractNo === no);
-  if (!ct) { showToast('Contract not found', 'error'); return; }
-  // v2.31 (H2): if the card is already in this column, dropping is a no-op — don't rewrite
-  // its sub-status (e.g. Negotiating must not silently become Following Up).
-  const _g = STAGE_GROUPS.find(x => x.id === groupId);
-  if (_g && _g.statuses.includes(ct.status)) { renderPipeline(); return; }
-  const status = kanbanStatusForGroup(groupId);
-  if (!status || ct.status === status) { renderPipeline(); return; }
-  if ((groupId === 'closed' || groupId === 'lost') && !confirm(`Mark contract ${no} as \"${status}\"?`)) { renderPipeline(); return; }
-  setContractStatus(no, status, ct.company);
-}
-
-function copyPackContactsToClipboard() {
-  const { rows } = gatherPackData(true);
-  const lines = [];
-  lines.push('Sen Labels — Follow-up List ' + klDateText_());   // v2.73: Malaysia's date
-  lines.push('='.repeat(50));
-  for (const x of rows) {
-    const tel = x.customer.tel || '';
-    const flag = x.overdue.length > 0 ? '🚨' : (x.inquiries.length ? '📞' : '📅');
-    const displayName = getDisplayName(x.customer.company);
-    lines.push(`${flag} ${displayName}${tel ? ' — ' + tel : ''}`);
-  }
-  copyText(lines.join('\n'), `📋 Copied ${rows.length} contacts to clipboard`);
-}
-
-// WhatsApp-friendly text (per customer: name, tel, what to follow up)
-function copyPackForWhatsApp() {
-  const { rows, periodLabel, scopeLabel } = gatherPackData(true);
-  const lines = [];
-  lines.push(`*Sen Labels — Follow-up List*`);
-  lines.push(`${scopeLabel} · ${periodLabel} · ${klDateText_()}`);   // v2.73: Malaysia's date
-  lines.push('');
-  rows.forEach((x, i) => {
-    const c = x.customer;
-    const flag = x.overdue.length > 0 ? '🚨' : (x.inquiries.length ? '📞' : '📅');
-    lines.push(`${i+1}. ${flag} *${getDisplayName(c.company)}*${c.country ? ' ('+c.country+')' : ''}`);
-    if (c.attn) lines.push(`   👤 ${c.attn}`);
-    if (c.tel) lines.push(`   📱 ${c.tel}`);
-    const tasks = [];
-    x.overdue.forEach(f => tasks.push('Overdue: ' + (f.description||'').substring(0,60)));
-    x.upcoming.forEach(f => tasks.push((f.description||'').substring(0,60)));
-    x.inquiries.forEach(inq => tasks.push('Inquiry: ' + (inq.machine||'').substring(0,50)));
-    tasks.forEach(t => lines.push(`   • ${t}`));
-    lines.push('');
-  });
-  copyText(lines.join('\n'), `💬 Copied ${rows.length} customers (paste into WhatsApp)`);
-}
-
-function printPack() {
-  const html = buildPackDocHTML();
-  const win = window.open('', '_blank');
-  if (!win) { showToast('Please allow pop-ups', 'error'); return; }
-  win.document.write(html);
-  win.document.close();
-  setTimeout(() => { try { win.print(); } catch(e){} }, 400);
-}
-
-// Download as Word (.doc) — editable, then user can save as PDF
-function downloadPackWord() {
-  const html = buildPackDocHTML(true);
-  const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
-  const { scopeLabel } = gatherPackData();
-  const fname = 'Sen_Followup_' + scopeLabel.replace(/[^a-zA-Z0-9]/g,'_') + '_' + localISO() + '.doc';
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = fname; document.body.appendChild(a); a.click();
-  document.body.removeChild(a); URL.revokeObjectURL(url);
-  showToast('📄 Word File downloaded', 'success');
-}
-
-// Build the printable / Word document HTML for the current pack
-function buildPackDocHTML(forWord) {
-  const { rows, counts, periodLabel, scopeLabel, today } = gatherPackData(true);
-  const dateStr = klDateText_('en-GB',{day:'numeric',month:'long',year:'numeric'});   // v2.73: Malaysia's date
-
-  const rowsHTML = rows.map((x, idx) => {
-    const c = x.customer;
-    const tel = c.tel || '';
-    const wa = waNumber(tel, c.country);   // v2.54: 补国码
-    const waLink = wa.length >= 8 ? `https://wa.me/${wa}` : '';
-    const urgency = x.overdue.length > 0 ? '🔴 Overdue' : (x.inquiries.length ? '📞 Inquiry' : '🟡 This Week');
-    // What to follow up
-    const items = [];
-    x.overdue.forEach(f => items.push(`<span style="color:#c0392b">[Overdue ${daysAgoText(f.nextFollowupDate)}]</span> ${escapeHtml((f.description||'').substring(0,90))}`));
-    x.upcoming.forEach(f => items.push(`<span style="color:#e67e00">[${escapeHtml(fmtDate(f.nextFollowupDate))}]</span> ${escapeHtml((f.description||'').substring(0,90))}`));
-    x.inquiries.forEach(inq => items.push(`<span style="color:#1565c0">[Inquiry]</span> ${escapeHtml((inq.machine||'').substring(0,70))}${inq.quantity?' × '+escapeHtml(inq.quantity):''}${inq.budget?' · Budget '+escapeHtml(inq.budget):''}`));
-    if (x.noFollowup) items.push(`<span style="color:#999">[No follow-up scheduled — suggest reaching out]</span>`);
-    // Machine / contracts (what to quote)
-    const machines = (c.contracts || []).slice(0,3).map(ct => `${escapeHtml(ct.contractNo)}: ${escapeHtml((ct.machine||'').substring(0,50))}${ct.amount?' ('+escapeHtml(ct.currency||'')+' '+Number(ct.amount).toLocaleString()+')':''}`);
-    const rowBg = x.overdue.length > 0 ? ' style="background:#fff5f5"' : '';
-    return `<tr${rowBg}>
-      <td style="text-align:center;font-weight:bold">${idx+1}</td>
-      <td><b>${escapeHtml(getDisplayName(c.company))}</b>${c.country?'<br><span style="color:#888;font-size:10px">'+flagFor(c.country)+' '+escapeHtml(c.country)+'</span>':''}</td>
-      <td>${escapeHtml(c.attn||'—')}${tel?'<br><span style="font-size:10px;color:#555">'+escapeHtml(tel)+'</span>':''}${waLink?'<br><a href="'+waLink+'" style="font-size:10px;color:#25d366">💬 WhatsApp</a>':''}</td>
-      <td style="font-size:10px">${urgency}</td>
-      <td style="font-size:11px">${items.join('<br>') || '—'}</td>
-      <td style="font-size:10px;color:#444">${machines.join('<br>') || '—'}</td>
-      <td style="min-width:90px;border-left:1px dashed #ccc">&nbsp;</td>
-    </tr>`;
-  }).join('');
-
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sen Labels Follow-up Pack</title>
-  <style>
-    @page { size: A4 landscape; margin: 12mm; }
-    body { font-family: Arial, 'Microsoft YaHei', sans-serif; color:#1a2433; ${forWord?'':'margin:0;'} }
-    .head { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:3px solid #1a3a5c; padding-bottom:8px; margin-bottom:4px; }
-    h1 { font-size:18px; color:#1a3a5c; margin:0; }
-    .sub { color:#e67e00; font-weight:600; font-size:12px; }
-    .meta { color:#666; font-size:11px; text-align:right; }
-    table { width:100%; border-collapse:collapse; margin-top:12px; font-size:11px; }
-    th { background:#1a3a5c; color:#fff; padding:6px 7px; text-align:left; font-size:10px; }
-    td { border:1px solid #dde5ef; padding:5px 7px; vertical-align:top; }
-    .footer { margin-top:14px; color:#888; font-size:10px; text-align:center; }
-    @media print { .noprint { display:none } }
-  </style></head><body>
-    <div class="head">
-      <div>
-        <h1>📨 Sen Labels — Follow-up Pack</h1>
-        <div class="sub">Agent: ${escapeHtml(scopeLabel)} &nbsp;|&nbsp; ${escapeHtml(periodLabel)}</div>
-      </div>
-      <div class="meta">
-        Date: ${dateStr}<br>
-        ${counts.customers} customers · 🔴 ${counts.overdue} overdue · 📅 ${counts.upcoming} this week · 📞 ${counts.inquiries} inquiries
-      </div>
-    </div>
-    <table>
-      <thead><tr>
-        <th style="width:25px">#</th>
-        <th style="width:16%">Customer</th>
-        <th style="width:14%">Contact</th>
-        <th style="width:9%">Status</th>
-        <th style="width:26%">To Follow Up</th>
-        <th style="width:20%">Quotes / Machine</th>
-        <th>Result (handwritten)</th>
-      </tr></thead>
-      <tbody>${rowsHTML || '<tr><td colspan="7" style="text-align:center;padding:20px">No customers to follow up</td></tr>'}</tbody>
-    </table>
-    <div class="footer">— Sen Labels Machinery Sdn Bhd · Generated by CRM — please fill in the result after following up —</div>
-    ${forWord ? '' : '<button class="noprint" onclick="window.print()" style="position:fixed;top:10px;right:10px;padding:10px 18px;background:#1a3a5c;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer">🖨 Print / Save PDF</button>'}
-  </body></html>`;
 }
 
 
@@ -6524,11 +5436,6 @@ async function saveFollowup(customer) {
     showToast('✅ Follow-up saved', 'success');
     // Refresh customer detail to show new follow-up
     await selectCustomer(customer);
-    // v2.8: if logged from the Follow-up Packs tab, re-render the pack so the card updates too
-    // (selectCustomer above already refreshed STATE.followups[customer])
-    if (document.getElementById('tab-packs') && document.getElementById('tab-packs').classList.contains('active')) {
-      renderPack();
-    }
   } catch (e) {
     btn.disabled = false; btn.innerHTML = '💾 Save Follow-up';
     showToast('Failed: ' + e.message, 'error');
@@ -6546,23 +5453,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('crm-search').addEventListener('input', renderCustomerList);
   $('crm-country').addEventListener('change', renderCustomerList);
   
-  // v1.3: Pipeline filters
-  $('pipeline-country-filter').addEventListener('change', renderPipeline);
-  $('show-closed').addEventListener('change', renderPipeline);
-  $('show-lost').addEventListener('change', renderPipeline);
-  
-  // v1.6: Reps search + Packs country filter
+  // v1.6: Reps search
   const repSearch = $('rep-search');
   if (repSearch) repSearch.addEventListener('input', (e) => {
     REPS_STATE.search = e.target.value;
     renderReps();
   });
-  const packCountry = $('pack-country-filter');
-  if (packCountry) packCountry.addEventListener('change', (e) => {
-    PACK_STATE.country = e.target.value;
-    renderPack();
-  });
-  
+
   // v1.8: Inquiry search
   const inqSearch = $('inquiry-search');
   if (inqSearch) inqSearch.addEventListener('input', (e) => {
@@ -6570,39 +5467,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderInquiries();
   });
   
-  $$('.tab:not(.disabled)').forEach(t => t.addEventListener('click', () => {
+  $$('button.tab').forEach(t => t.addEventListener('click', () => {
+    moreSet_(false, $('more-menu').contains(t) ? t.childNodes[1].textContent.trim() : '');   // v2.80
     $$('.tab').forEach(x => x.classList.toggle('active', x === t));
     $$('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + t.dataset.tab));
-    // Re-render pipeline when switching to it (in case data changed)
-    if (t.dataset.tab === 'pipeline') renderPipeline();
     // v1.8: Inquiries
-    if (t.dataset.tab === 'inquiries') loadInquiries();
-    // v1.5: Load tasks/dashboard on switch
-    if (t.dataset.tab === 'tasks' && !TASKS_STATE.loaded) loadTasks();
-    if (t.dataset.tab === 'tasks') { renderTasks(); updateTaskCounts(); }
+    if (t.dataset.tab === 'inquiries') { loadInquiries(); if (Date.now() - LEADS.at > 20000) leadsLoad(); }
     if (t.dataset.tab === 'dashboard') renderDashboard();
     if (t.dataset.tab === 'funnel') renderFunnel();   // v2.64
-    // v2.22: Invoices
-    if (t.dataset.tab === 'invoices') { if (!INVOICES_STATE.loaded) loadInvoices(); else renderInvoices(); }
-    // v1.6: Sales Reps + Packs
+    // v1.6: Sales Reps
     if (t.dataset.tab === 'reps' && !REPS_STATE.loaded) loadReps();
     if (t.dataset.tab === 'reps') renderReps();
-    if (t.dataset.tab === 'packs') {
-      if (typeof loadInquiries === 'function' && !INQUIRIES_STATE.loaded) loadInquiries();
-      // Make sure reps are loaded so the rep dropdown is populated
-      if (!REPS_STATE.loaded) {
-        loadReps().then(() => { initPackCountryFilter(); renderPack(); });
-      } else {
-        if ((!STATE.salesReps || !STATE.salesReps.length) && REPS_STATE.reps.length) STATE.salesReps = REPS_STATE.reps;
-        initPackCountryFilter(); renderPack();
-      }
-    }
     // v1.7: Phase 6 Today's Snapshot
     if (t.dataset.tab === 'snapshot') { renderSnapshot(); fu5Load(); }   // v2.79: + the day's follow-up list
     if (t.dataset.tab === 'target') renderTarget();
-    if (typeof f3dOnTab === 'function') f3dOnTab(t.dataset.tab);   // v2.66: 3D Factory (no-op until the tab has been opened once)
   }));
   
+  // v2.80: the More menu; a link such as crm.html#inquiries opens that tab, anything else (also a tab that is gone) stays on Today
+  $('more-btn').addEventListener('click', () => moreSet_($('more-menu').hidden));
+  document.addEventListener('click', e => { if (!$('more-wrap').contains(e.target)) moreSet_(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('more-menu').hidden) { moreSet_(false); $('more-btn').focus(); } });
+  const _hash = location.hash.slice(1) === 'customers' ? 'crm' : location.hash.slice(1), _go = [...$$('button.tab')].find(t => t.dataset.tab === _hash && getComputedStyle(t).display !== 'none');
+  if (_go) _go.click();
+
   // v1.2: ESC closes modal
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && $('modal-overlay').classList.contains('show')) closeModal();
@@ -6614,6 +5501,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Connection test
   if (STATE.appsScriptUrl) {
     fu5Load();   // v2.79
+    leadsLoad();   // v2.80
     // v2.70: the connection check no longer holds the data back — both start together; a failed check still shows "Not connected" + the setup banner
     const [ok] = await Promise.all([testConnection(), refreshData()]);
     if (ok) { try { if (_tabActive('tab-snapshot')) renderSnapshot(); } catch(e){} }
@@ -6625,96 +5513,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
-// ===== INVOICES MODULE (v2.22) — record invoices into the Invoices tab =====
-const INVOICES_STATE = { loaded: false, invoices: [], filter: 'all' };
+// ===== INVOICES (v2.22; v2.80: the list itself is invoices.html) — used by the customer page and the Dashboard =====
+const INVOICES_STATE = { loaded: false, invoices: [] };
 
 async function loadInvoices() {
-  const list = $('invoices-list');
-  if (list) list.innerHTML = '<div class="loading"><span class="spinner"></span><div style="margin-top:8px">Loading invoices…</div></div>';
   try {
     const r = await apiGet('crm_getInvoices');
     INVOICES_STATE.invoices = (r && r.invoices) ? r.invoices : [];
     INVOICES_STATE.loaded = true;
-    renderInvoices();
-  } catch (e) {
-    if (list) list.innerHTML = '<div class="empty">⚠ Failed to load invoices: ' + escapeHtml(e.message || e) + '</div>';
-  }
+  } catch (e) { console.warn('Invoices load failed:', e); }
 }
 
-function invIsOverdue(inv) {
-  if (!inv.dueDate || inv.status === 'Paid') return false;
-  return String(inv.dueDate) < localISO();   // v2.54: 本地日期(原 UTC 早上错一天)
-}
-
-function setInvoiceFilter(f) {
-  INVOICES_STATE.filter = f;
-  $$('[data-inv-filter]').forEach(b => b.classList.toggle('active', b.dataset.invFilter === f));
-  renderInvoices();
-}
-
-function updateInvoiceCounts() {
-  const inv = INVOICES_STATE.invoices;
-  const c = { all: inv.length, Unpaid: 0, Partial: 0, Paid: 0, overdue: 0 };
-  inv.forEach(i => { c[i.status] = (c[i.status] || 0) + 1; if (invIsOverdue(i)) c.overdue++; });
-  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
-  set('inv-cnt-all', c.all); set('inv-cnt-unpaid', c.Unpaid); set('inv-cnt-partial', c.Partial);
-  set('inv-cnt-paid', c.Paid); set('inv-cnt-overdue', c.overdue);
-  const tc = $('invoices-count'); if (tc) tc.textContent = c.all;
-}
-
-// v2.33: 发票页顶部"总未收/逾期/本周到期"汇总条（按 RM 粗折算，一眼看谁欠钱）
-function _invSummaryStrip() {
-  const inv = INVOICES_STATE.invoices || [];
-  const today = klMidnightMs_();   // v2.73: Malaysia's midnight (was the device's)
-  let totOut = 0, overdue = 0, dueWk = 0;
-  inv.forEach(i => {
-    if (i.status === 'Paid' || i.status === 'Not recorded') return;
-    const total = Number(i.amount) || 0, paid = Number(i.paidAmount) || 0;
-    const vrm = Number(i.valueRM) || total;
-    const outRM = total > 0 ? vrm * (total - paid) / total : vrm;
-    if (outRM <= 0) return;
-    totOut += outRM;
-    if (invIsOverdue(i)) { overdue += outRM; return; }
-    if (i.dueDate) { const d = parseAnyDate(i.dueDate); if (d && !isNaN(d)) { const days = (klMs_(i.dueDate, d) - today) / 86400000; if (days >= 0 && days <= 7) dueWk += outRM; } }
-  });
-  if (totOut <= 0) return '';
-  const m = n => 'RM' + Math.round(n).toLocaleString();
-  const box = (label, val, red) => '<div style="flex:1;min-width:92px;background:' + (red ? '#fdecea' : 'var(--bg-soft,#f5f6f8)') + ';border-radius:8px;padding:8px 10px">'
-    + '<div style="font-size:11px;color:var(--text-muted)">' + label + '</div>'
-    + '<div style="font-size:17px;font-weight:700' + (red ? ';color:#c0392b' : '') + '">' + m(val) + '</div></div>';
-  return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
-    + box('Total due', totOut, false) + box('⚠️ Overdue', overdue, overdue > 0) + box('Due this week', dueWk, false) + '</div>';
-}
-
-function renderInvoices() {
-  updateInvoiceCounts();
-  const list = $('invoices-list'); if (!list) return;
-  const f = INVOICES_STATE.filter;
-  const strip = _invSummaryStrip();
-  let rows = INVOICES_STATE.invoices.slice().reverse();
-  if (f === 'overdue') rows = rows.filter(invIsOverdue);
-  else if (f !== 'all') rows = rows.filter(i => i.status === f);
-  if (!rows.length) { list.innerHTML = strip + '<div class="empty">No invoices' + (f !== 'all' ? ' (' + f + ')' : '') + ' yet.</div>'; return; }
-  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const num = n => (Number(n) || 0).toLocaleString();
-  const badge = i => {
-    const od = invIsOverdue(i);
-    const color = i.status === 'Paid' ? 'var(--success,#2e7d32)' : (i.status === 'Partial' ? '#e67e00' : i.status === 'Not recorded' ? '#6b7280' : '#c0392b');   // v2.56: Partial=琥珀(原 var(--accent) 是导航蓝、语义错；绿→琥珀→红三档)
-    const label = od ? (i.status === 'Unpaid' ? 'Overdue' : 'Partial · Overdue') : i.status;
-    return '<span style="background:' + color + ';color:#fff;font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px">' + esc(label) + '</span>';
-  };
-  list.innerHTML = rows.map(i => {
-    const paid = Number(i.paidAmount) || 0, total = Number(i.amount) || 0, out = total - paid;
-    return '<div class="card" style="padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">'
-      + '<div style="min-width:200px"><div style="font-weight:700;color:var(--primary)">' + esc(i.invoiceNo) + ' ' + badge(i) + '</div>'
-      + '<div style="font-size:12px;color:var(--text-secondary)">' + esc(i.customer) + ' · ' + esc(i.category) + ' · ' + esc(i.date) + (i.contractNo ? ' · ' + esc(i.contractNo) : '') + '</div></div>'
-      + '<div style="text-align:right;font-size:12px"><div style="font-weight:700">' + esc(i.currency) + ' ' + num(total) + '</div>'
-      + '<div style="color:var(--text-muted)">' + (i.status === 'Not recorded' ? 'Payment not recorded' : 'Paid ' + num(paid) + ' · Outstanding ' + num(out)) + '</div></div>'
-      + '<div><button class="btn btn-sm" onclick="recordInvoicePayment(' + jsArg(i.invoiceNo) + ')" ' + (i.status === 'Paid' ? 'disabled style="opacity:.5"' : 'style="background:var(--primary);color:#fff"') + '>+ Record Payment</button></div>'
-      + '</div>';
-  }).join('');
-  list.innerHTML = strip + list.innerHTML;
-}
 
 async function recordInvoicePayment(invoiceNo) {
   const amtStr = prompt('Record payment — amount (' + invoiceNo + '):');
@@ -6734,546 +5543,6 @@ async function recordInvoicePayment(invoiceNo) {
 }
 // ===== end INVOICES MODULE =====
 
-</script>
-<script>
-// ═══════════════════════════════════════════════════════════════════
-// v2.66 — 3D FACTORY TAB (internal). Three.js is downloaded ONLY when the
-// tab is first opened. Data = STATE.contracts / STATE.allFollowups that the
-// CRM already loaded (no new API calls). No customer data lives in this file.
-// ═══════════════════════════════════════════════════════════════════
-const F3D = { started: false, ready: false, failed: false, running: false, raf: 0, dataAt: null, data: null, panel: '', hover: '' };
-const F3D_QUOTE = ['Quotation Sent', 'Quotation', 'Following Up', 'Negotiating'];
-const F3D_CONFIRMED = ['Confirmed', 'Deposit Received', 'In Production', 'Ready to Ship', 'Awaiting Payment'];
-const F3D_PAID = ['Closed (Paid)', 'Closed (Won)', 'Delivered'];
-const F3D_EXCL = ['Price List', 'Lost', 'Cancelled'];
-const F3D_FACTORY_DAYS = 120;
-const F3D_COL = { blue: '#2347d6', teal: '#16a394', green: '#4caf50', orange: '#ff7a1a', grey: '#9aa1ad' };
-
-function f3dStage(s) {
-  if (F3D_QUOTE.includes(s)) return 'quote';
-  if (F3D_CONFIRMED.includes(s)) return 'confirmed';
-  if (s === 'Sales Contract') return 'sc';
-  if (F3D_PAID.includes(s)) return 'paid';
-  return 'other';
-}
-function f3dStatusColor(s) {
-  if (s === 'Ready to Ship') return F3D_COL.orange;
-  const g = f3dStage(s);
-  return g === 'confirmed' ? F3D_COL.blue : g === 'sc' ? F3D_COL.teal : g === 'paid' ? F3D_COL.green : F3D_COL.grey;
-}
-function f3dIsMachine(title) {
-  const t = String(title || '').trim();
-  return !!t && !/^(for\s*:|parts\b|spare\s*parts|agent\s+price\s+list)/i.test(t);
-}
-function f3dShort(name) {
-  let s = String(name || '').replace(/\b(sdn\.?\s*bhd\.?|bhd\.?|pte\.?\s*ltd\.?|co\.?,?\s*ltd\.?|ltd\.?|limited|inc\.?|corp(oration)?\.?|llc|jsc|tbk|tnhh|company)\b/gi, ' ')
-    .replace(/^\s*(pt|cv|cong ty)\.?\s+/i, '').replace(/[.,()]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const parts = s.split(' ');
-  let w = parts.slice(0, 2).join(' ');
-  if (w.length > 13) w = parts[0];
-  return (w.length > 13 ? w.slice(0, 12) + '…' : w) || String(name || '').slice(0, 12);
-}
-function f3dTime(d) { return d ? String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : ''; }
-
-// Pure data step — reads only what the CRM has in memory.
-function f3dCompute() {
-  const rows = (STATE.contracts || []).filter(c => c && !F3D_EXCL.includes(c.status)).map(c => ({ c: c, d: toIsoDate(c.date) || '', g: f3dStage(c.status) }));
-  const stages = { quote: 0, confirmed: 0, sc: 0, paid: 0, other: 0 };
-  rows.forEach(r => { stages[r.g]++; });
-  const active = rows.filter(r => r.g === 'quote' || r.g === 'confirmed' || r.g === 'sc');
-  let usd = 0; const other = {};
-  active.forEach(r => {
-    const cur = String(r.c.currency || 'USD').trim().toUpperCase();
-    if (cur === 'USD') usd += Number(r.c.amount) || 0; else other[cur] = (other[cur] || 0) + (Number(r.c.amount) || 0);
-  });
-  const recent = active.slice().sort((a, b) => b.d.localeCompare(a.d)).slice(0, 10);
-  // Stuck = same rule as the Funnel tab: open quote, last activity (quote date or last logged follow-up) > FNL_STUCK_DAYS, no-chase list skipped
-  const lastAct = {};
-  (STATE.allFollowups || []).forEach(f => {
-    const k = (f.contractNo || '').trim(); if (!k) return;
-    const d = toIsoDate(f.loggedAt) || toIsoDate(f.date);
-    if (d && (!lastAct[k] || d > lastAct[k])) lastAct[k] = d;
-  });
-  const noChase = (typeof fnlNoChase === 'function') ? fnlNoChase() : new Set();
-  const stuckDays = (typeof FNL_STUCK_DAYS === 'number') ? FNL_STUCK_DAYS : 30;
-  const openSt = (typeof FNL_OPEN !== 'undefined') ? FNL_OPEN : ['Quotation Sent', 'Following Up', 'Negotiating'];
-  const stuck = active.filter(r => openSt.includes(r.c.status) && r.d && !noChase.has(String(r.c.company || '').trim().toLowerCase())).map(r => {
-    const fu = lastAct[(r.c.contractNo || '').trim()] || '';
-    const last = fu > r.d ? fu : r.d;
-    return { r: r, last: last, days: daysAgo(last) };
-  }).filter(s => s.days !== null && s.days > stuckDays).sort((a, b) => b.days - a.days);
-  // Factory = machine deals sold but not shipped, dated in the last 120 days
-  const cutoff = localISO(new Date(Date.now() - F3D_FACTORY_DAYS * 86400000));
-  const factory = rows.filter(r => (r.g === 'confirmed' || r.g === 'sc' || r.c.status === 'Closed (Paid)') && r.d && r.d >= cutoff && f3dIsMachine(r.c.machine))
-    .sort((a, b) => b.d.localeCompare(a.d));
-  return { stages: stages, active: active, usd: usd, other: other, recent: recent, stuck: stuck, stuckDays: stuckDays, factory: factory };
-}
-
-function f3dOnTab(tab) {
-  if (tab === 'factory3d') { f3dOpen(); return; }
-  if (F3D.started) f3dStop();
-}
-function f3dOnData() {
-  F3D.dataAt = new Date();
-  if (!F3D.started) return;   // tab never opened → nothing to do
-  F3D.data = f3dCompute();
-  f3dUpdateUi();
-}
-function f3dRefresh() {
-  if (typeof refreshData === 'function' && STATE.appsScriptUrl) refreshData();
-  else { F3D.dataAt = F3D.dataAt || new Date(); F3D.data = f3dCompute(); f3dUpdateUi(); }
-}
-function f3dOpen() {
-  if (!F3D.dataAt && STATE.contracts && STATE.contracts.length) F3D.dataAt = new Date();
-  F3D.data = f3dCompute();
-  if (!F3D.started) {
-    F3D.started = true;
-    f3dLoad();
-  } else f3dResume();
-  f3dUpdateUi();
-}
-function f3dUpdateUi() {
-  const u = $('f3d-upd');
-  if (u) u.textContent = F3D.dataAt ? 'updated ' + f3dTime(F3D.dataAt) : 'no data yet — press ↻';
-  f3dSetLabels();
-  if (F3D.ready) f3dSyncDeals();
-  if (F3D.panel) f3dRenderPanel();
-}
-
-// ── side panel / bottom sheet ──
-function f3dOpenPanel(which) {
-  if (!F3D.started) f3dOpen();
-  F3D.panel = which;
-  f3dRenderPanel();
-  const p = $('f3d-panel'); if (p) p.classList.add('open');
-  f3dFly(which);
-}
-function f3dClosePanel() {
-  F3D.panel = '';
-  const p = $('f3d-panel'); if (p) p.classList.remove('open');
-  f3dFly('home');
-}
-function f3dGoCustomer(company) {
-  selectCustomer(company);
-  const t = document.querySelector('[data-tab="crm"]'); if (t) t.click();
-}
-function f3dRowHtml(c, extra) {
-  return `<div class="f3d-row" onclick="f3dGoCustomer(${jsArg(c.company)})" title="Open ${escapeHtml(c.company)} in CRM">
-      <div class="t"><span>${escapeHtml(c.company)}</span><span>${escapeHtml(fmtMoney(c.amount, c.currency))}</span></div>
-      <div class="m" title="${escapeHtml(c.machine)}">${escapeHtml(c.machine || '—')}</div>
-      <div class="s"><span>${escapeHtml(c.contractNo)} · <span class="f3d-chip" style="background:${f3dStatusColor(c.status)}">${escapeHtml(c.status)}</span></span><span>${extra || escapeHtml(fmtDate(c.date))}</span></div>
-    </div>`;
-}
-function f3dRenderPanel() {
-  const D = F3D.data || f3dCompute();
-  const tEl = $('f3d-ptitle'), b = $('f3d-pbody');
-  if (!tEl || !b) return;
-  if (!STATE.contracts || !STATE.contracts.length) { tEl.textContent = F3D.panel === 'office' ? 'Office · live business' : 'Factory'; b.innerHTML = '<div class="empty">No data yet — press ↻</div>'; return; }
-  const keepScroll = b.dataset.panel === F3D.panel ? b.scrollTop : 0;
-  b.dataset.panel = F3D.panel;
-  setTimeout(() => { b.scrollTop = keepScroll; }, 0);
-  if (F3D.panel === 'office') {
-    tEl.textContent = 'Office · live business';
-    const st = D.stages, maxS = Math.max(1, st.quote, st.confirmed, st.sc, st.paid);
-    const stg = (n, k, col) => `<div class="f3d-stg"><span class="n">${n}</span><span class="bar"><div style="width:${Math.round(100 * st[k] / maxS)}%;background:${col}"></div></span><span class="c">${st[k]}</span></div>`;
-    const oth = Object.keys(D.other).filter(k => D.other[k] > 0).map(k => escapeHtml(k) + ' ' + Math.round(D.other[k]).toLocaleString('en-US')).join(' · ');
-    b.innerHTML = `
-      <div class="f3d-kpis">
-        <div class="f3d-kpi"><b>${D.active.length}</b><span>active deals</span></div>
-        <div class="f3d-kpi"><b>${D.usd >= 1e6 ? (D.usd / 1e6).toFixed(2) + 'M' : Math.round(D.usd / 1000) + 'k'}</b><span>open value, USD</span></div>
-        <div class="f3d-kpi"><b style="color:#c0392b">${D.stuck.length}</b><span>stuck ${D.stuckDays}d+</span></div>
-      </div>
-      <div class="f3d-note">Open value = USD ${Math.round(D.usd).toLocaleString('en-US')} (USD deals only)${oth ? '. Other currencies, not converted: ' + oth : ''}.</div>
-      <div class="f3d-sec">Deals by stage</div>
-      ${stg('Quotation Sent', 'quote', F3D_COL.grey)}${stg('Confirmed', 'confirmed', F3D_COL.blue)}${stg('Sales Contract', 'sc', F3D_COL.teal)}${stg('Closed (Paid)', 'paid', F3D_COL.green)}
-      ${D.stages.other ? `<div class="f3d-note">${D.stages.other} other (e.g. On Hold) not counted as active.</div>` : ''}
-      <div class="f3d-sec">Latest active deals</div>
-      ${D.recent.length ? D.recent.map(r => f3dRowHtml(r.c)).join('') : '<div class="empty">No active deals</div>'}
-      <div class="f3d-sec">Stuck — no activity ${D.stuckDays}+ days</div>
-      ${D.stuck.length ? D.stuck.slice(0, 10).map(s => f3dRowHtml(s.r.c, `<span style="color:#c0392b;font-weight:700">${s.days}d</span>`)).join('') : '<div class="empty" style="padding:8px">No stuck quotations 🎉</div>'}
-      ${D.stuck.length > 10 ? `<div class="f3d-note">+${D.stuck.length - 10} more — see the Funnel tab.</div>` : ''}
-      <div class="f3d-note">Active = Quotation Sent / Following Up / Negotiating / Confirmed (incl. deposit, production, ready to ship) / Sales Contract. Price List, Lost, Cancelled excluded. Stuck uses the Funnel rule (open quotes; last activity = quote date or last logged follow-up; no-chase list skipped).</div>`;
-  } else {
-    tEl.textContent = 'Factory · sold, not yet shipped';
-    const leg = [['Confirmed', F3D_COL.blue], ['Ready to Ship', F3D_COL.orange], ['Sales Contract', F3D_COL.teal], ['Closed (Paid)', F3D_COL.green]]
-      .map(([n, c]) => `<span class="f3d-chip" style="background:${c}">${n}</span>`).join(' ');
-    b.innerHTML = `
-      <div class="f3d-kpis"><div class="f3d-kpi"><b>${D.factory.length}</b><span>machines to ship</span></div>
-        <div class="f3d-kpi"><b>${Math.min(8, D.factory.length)}</b><span>shown in the yard</span></div></div>
-      <div>${leg}</div>
-      <div class="f3d-sec">Machine deals · last ${F3D_FACTORY_DAYS} days</div>
-      ${D.factory.length ? D.factory.map(r => f3dRowHtml(r.c, escapeHtml(fmtDate(r.c.date)) + (daysAgo(r.d) !== null ? ' · ' + daysAgo(r.d) + 'd ago' : ''))).join('') : '<div class="empty">No sold-but-unshipped machine deals in the last ' + F3D_FACTORY_DAYS + ' days</div>'}
-      <div class="f3d-note">Machine deals (title not starting with "For:", "PARTS", "Spare Parts" or "Agent Price List") with status Confirmed (incl. deposit / production / ready to ship / awaiting payment), Sales Contract or Closed (Paid), dated in the last ${F3D_FACTORY_DAYS} days. Delivered = shipped, not shown.</div>
-      <div class="f3d-ph2"><b>📦 Warehouse stock</b><br>Coming next version — needs the inventory sheet.</div>`;
-  }
-}
-
-// ── floating labels ──
-function f3dSetLabels() {
-  const box = $('f3d-labels'); if (!box) return;
-  const D = F3D.data; if (!D) return;
-  const mk = (key, html) => {
-    let el = box.querySelector('[data-f3d="' + key + '"]');
-    if (!el) { el = document.createElement('div'); el.className = 'f3d-lbl'; el.dataset.f3d = key; el.style.visibility = 'hidden'; el.onclick = () => f3dOpenPanel(key); box.appendChild(el); }
-    if (el.innerHTML !== html) { el.innerHTML = html; el._w = 0; } return el;
-  };
-  mk('office', `<i></i>Office · <b>${D.active.length}</b> active deals`);
-  mk('factory', `<i></i>Factory · <b>${D.factory.length}</b> to ship`);
-}
-
-// ── 3D engine ──
-function f3dMsg(t) { const m = $('f3d-msg'); if (m) m.innerHTML = t || ''; }
-function f3dLoad() {
-  f3dMsg('<span class="spinner"></span><div style="margin-top:8px">Loading 3D…</div>');
-  let ok = false;
-  try { const c = document.createElement('canvas'); ok = !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { ok = false; }
-  if (!ok) { F3D.failed = true; f3dMsg('3D view needs WebGL, which this browser has turned off.<br>Use the 🏢 Office / 🏭 Factory buttons above — the data still works.'); return; }
-  Promise.all([import('three'), import('three/addons/geometries/RoundedBoxGeometry.js'), import('three/addons/controls/OrbitControls.js')])
-    .then(([T, RB, OC]) => { f3dBuild(T, RB.RoundedBoxGeometry, OC.OrbitControls); f3dMsg(''); F3D.ready = true; f3dSyncDeals(); if (F3D.panel) f3dFly(F3D.panel); f3dResume(); })
-    .catch(e => { F3D.failed = true; console.warn('3D Factory: load failed', e); f3dMsg('Couldn\'t load the 3D engine (offline?).<br>Use the 🏢 Office / 🏭 Factory buttons above — the data still works.'); });
-}
-
-function f3dBuild(T, RoundedBoxGeometry, OrbitControls) {
-  const G = F3D.g = { T: T };
-  const stage = $('f3d-stage'), canvas = $('f3d-canvas');
-  const renderer = G.renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.outputColorSpace = T.SRGBColorSpace;
-  const scene = G.scene = new T.Scene();
-  scene.background = new T.Color('#efece5');
-  const cam = G.cam = new T.PerspectiveCamera(30, 1, 1, 700);
-  scene.add(new T.HemisphereLight('#ffffff', '#c9c2b4', 1.25));
-  const sun = new T.DirectionalLight('#fff4e6', 2.4);
-  sun.position.set(26, 46, 18); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 4;
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
-  sun.shadow.bias = -0.0008; scene.add(sun);
-
-  const C = { ground: '#f6f3ec', slab: '#e6e1d6', road: '#c9c4bb', line: '#ffffff', blue: '#2347d6', teal: '#16a394', green: '#4caf50',
-              orange: '#ff7a1a', red: '#ed262c', white: '#ffffff', grey: '#9aa1ad', dark: '#2b3140', roof: '#dfe3ea', glass: '#a9c8ff', crate: '#d9b98a' };
-  const mats = {};
-  const M = c => mats[c] || (mats[c] = new T.MeshStandardMaterial({ color: c, roughness: 0.62, metalness: 0.04 }));
-  const glassM = new T.MeshStandardMaterial({ color: '#bcd6ff', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.55 });
-  G.M = M;
-  const box = G.box = (w, h, d, color, x, y, z, parent, r) => {
-    r = r == null ? 0.12 : r;
-    const m = new T.Mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.2, h / 2.2, d / 2.2)), typeof color === 'string' ? M(color) : color);
-    m.position.set(x, y + h / 2, z); m.castShadow = true; m.receiveShadow = true; (parent || scene).add(m); return m;
-  };
-  const cylGeo = {};
-  const cyl = G.cyl = (r, h, color, x, y, z, parent, axis) => {
-    const k = r + '_' + h; const geo = cylGeo[k] || (cylGeo[k] = new T.CylinderGeometry(r, r, h, 18));
-    const m = new T.Mesh(geo, M(color));
-    if (axis === 'x') m.rotation.z = Math.PI / 2; if (axis === 'z') m.rotation.x = Math.PI / 2;
-    m.position.set(x, y, z); m.castShadow = true; (parent || scene).add(m); return m;
-  };
-  const group = (x, y, z, pick) => { const g = new T.Group(); g.position.set(x, y, z); if (pick) g.userData.pick = pick; scene.add(g); return g; };
-  G.pickables = [];
-
-  // slab + road loop
-  const slab = group(0, 0, 0);
-  box(40, 2.2, 30, C.slab, 0, -2.2, 0, slab, 0.9);
-  box(39, 0.3, 29, C.ground, 0, 0, 0, slab, 0.6);
-  [[0, 12.2, 38, 3.2], [0, -12.2, 38, 3.2]].forEach(([x, z, w, d]) => box(w, 0.08, d, C.road, x, 0.3, z, slab, 0.05));
-  [[17.6, 0, 3.2, 21.2], [-17.6, 0, 3.2, 21.2]].forEach(([x, z, w, d]) => box(w, 0.08, d, C.road, x, 0.3, z, slab, 0.05));
-  for (let i = -16; i <= 16; i += 4) { box(1.6, 0.04, 0.22, C.line, i, 0.39, 12.2, slab, 0.02); box(1.6, 0.04, 0.22, C.line, i, 0.39, -12.2, slab, 0.02); }
-
-  // main factory (back left)
-  const fac = group(-7, 0.3, -5, 'factory');
-  box(18, 6.5, 10, C.white, 0, 0, 0, fac, 0.25);
-  box(18.6, 0.6, 10.6, C.roof, 0, 6.5, 0, fac, 0.2);
-  for (let i = -7; i <= 7; i += 2.8) box(1.6, 0.35, 8.6, C.glass, i, 7.1, 0, fac, 0.1);
-  for (let i = -6.6; i <= 6.6; i += 2.2) { box(1.4, 1.1, 0.12, C.glass, i, 4.3, 5.02, fac, 0.04); box(1.4, 1.1, 0.12, C.glass, i, 2.8, 5.02, fac, 0.04); }
-  box(4.2, 3.6, 0.2, C.dark, 5.6, 0, 5.05, fac, 0.06);
-  box(5.4, 1.4, 0.3, C.red, -5.2, 5.3, 5.1, fac, 0.12);
-  box(1.6, 1.6, 0.34, C.white, -6.4, 5.2, 5.12, fac, 0.5);
-  box(2.6, 0.5, 0.34, C.white, -4.3, 5.75, 5.12, fac, 0.12);
-  G.pickables.push(fac);
-
-  // open shed with presses (right)
-  const shed = group(9.5, 0.3, -4.5, 'factory');
-  [[-5.6, -3.4], [5.6, -3.4], [-5.6, 3.4], [5.6, 3.4]].forEach(([x, z]) => box(0.45, 5, 0.45, C.grey, x, 0, z, shed, 0.1));
-  box(12.4, 0.35, 0.5, C.teal, 0, 5, -3.4, shed, 0.12); box(12.4, 0.35, 0.5, C.teal, 0, 5, 3.4, shed, 0.12);
-  for (let i = -5.6; i <= 5.6; i += 2.8) box(0.3, 0.3, 7.3, C.teal, i, 5.05, 0, shed, 0.08);
-  G.rollers = [];
-  const press = (parent, z, units, color) => {
-    const g = new T.Group(); g.position.set(0, 0, z); parent.add(g);
-    box(10.4, 0.5, 1.6, C.dark, 0, 0, 0, g, 0.1);
-    const step = 7.4 / units;
-    for (let i = 0; i < units; i++) { const x = -3.7 + step * (i + 0.5); box(step * 0.82, 1.5, 1.5, color, x, 0.5, 0, g, 0.14); box(step * 0.6, 0.35, 1.2, C.white, x, 2.0, 0, g, 0.1); }
-    G.rollers.push(cyl(0.75, 1.3, C.white, -4.6, 1.5, 0, g, 'z'), cyl(0.75, 1.3, C.white, 4.6, 1.5, 0, g, 'z'));
-    box(0.9, 1.8, 0.4, C.grey, 4.0, 0.5, 1.05, g, 0.08); box(0.9, 0.6, 0.12, C.glass, 4.0, 2.1, 1.26, g, 0.05);
-  };
-  press(shed, -2.2, 6, C.blue); press(shed, 1.0, 5, C.teal);
-  G.pickables.push(shed);
-  const crates = group(13.5, 0.3, 4.2, 'factory');
-  for (let i = 0; i < 3; i++) box(2.2, 1.8, 2.2, C.crate, i * 2.5 - 2.5, 0, 0, crates, 0.12);
-  G.pickables.push(crates);
-
-  // container yard (front left)
-  const yard = group(-1.4, 0.3, 6.8);
-  box(6.0, 2.6, 2.6, C.orange, 0, 0, 0, yard, 0.12);
-  box(6.0, 2.6, 2.6, C.blue, 0, 2.6, 0, yard, 0.12);
-
-  // office: glass, 2 floors (front right)
-  const off = group(7.2, 0.3, 7.6, 'office');
-  box(6.4, 0.3, 3.6, C.dark, 0, 0, 0, off, 0.08);
-  box(6.0, 2.3, 3.2, glassM, 0, 0.3, 0, off, 0.1);
-  box(6.3, 0.25, 3.5, C.white, 0, 2.6, 0, off, 0.08);
-  box(6.0, 2.3, 3.2, glassM, 0, 2.85, 0, off, 0.1);
-  box(6.5, 0.35, 3.7, C.white, 0, 5.15, 0, off, 0.1);
-  [[-2.95, -1.55], [2.95, -1.55], [-2.95, 1.55], [2.95, 1.55]].forEach(([x, z]) => box(0.18, 5.15, 0.18, C.white, x, 0.3, z, off, 0.05));
-  box(3.8, 1.0, 1.4, C.blue, -0.6, 0.3, -0.4, off, 0.2);     // desks / people visible through glass
-  box(3.2, 1.0, 1.4, C.teal, 0.4, 2.85, 0.2, off, 0.2);
-  box(1.4, 0.35, 0.2, C.orange, 2.1, 5.5, 1.5, off, 0.08);   // orange accent sign
-  box(1.6, 2.0, 0.12, C.dark, -2.0, 0.3, 1.66, off, 0.04);   // door
-  G.pickables.push(off);
-
-  // deal presses live here (rebuilt from data)
-  G.deals = group(0, 0.3, 0, 'factory'); G.pickables.push(G.deals);
-  G.groups = { factory: [fac, shed, crates, G.deals], office: [off] };
-
-  // truck looping the road
-  const truck = G.truck = new T.Group(); scene.add(truck);
-  box(2.2, 2.0, 2.4, C.blue, 3.4, 0.6, 0, truck, 0.3);
-  box(1.2, 0.8, 2.3, C.glass, 4.2, 1.6, 0, truck, 0.2);
-  box(7.4, 0.5, 2.4, C.dark, -1.2, 0.5, 0, truck, 0.1);
-  box(6.6, 2.4, 2.4, C.orange, -1.4, 1.0, 0, truck, 0.12);
-  [-3.6, -1.2, 1.8, 3.6].forEach(x => { cyl(0.55, 0.4, C.dark, x, 0.55, 1.25, truck, 'z'); cyl(0.55, 0.4, C.dark, x, 0.55, -1.25, truck, 'z'); });
-  // forklift shuttling a crate
-  const fork = G.fork = new T.Group(); scene.add(fork);
-  box(1.6, 1.1, 2.4, C.orange, 0, 0.3, 0, fork, 0.2);
-  box(1.4, 1.2, 1.2, C.glass, 0, 1.4, -0.4, fork, 0.15);
-  box(0.15, 2.8, 0.15, C.dark, -0.55, 0.3, 1.3, fork, 0.05); box(0.15, 2.8, 0.15, C.dark, 0.55, 0.3, 1.3, fork, 0.05);
-  G.forkCrate = box(1.6, 1.3, 1.6, C.crate, 0, 0.6, 2.2, fork, 0.12);
-  // trees, lamps, people
-  const treeTop = new T.SphereGeometry(1.0, 16, 12);
-  [[-18, 8.6], [-2.6, 9.6], [16, 8.4], [-18, -9], [18, -9.2], [4, -9.6], [-3, -9.6], [13.2, 9.0]].forEach(([x, z]) => {
-    const g = group(x, 0.3, z); cyl(0.22, 1.2, '#8a6a4a', 0, 0.6, 0, g);
-    const top = new T.Mesh(treeTop, M(C.green)); top.position.y = 1.9; top.castShadow = true; g.add(top);
-  });
-  [[-10, 10.4], [0, 10.4], [10.6, 10.4]].forEach(([x, z]) => { const g = group(x, 0.3, z); cyl(0.1, 3.2, C.dark, 0, 1.6, 0, g); box(0.7, 0.25, 0.4, C.orange, 0.25, 3.15, 0, g, 0.08); });
-  G.people = [];
-  const bodyGeo = new T.CapsuleGeometry(0.28, 0.6, 4, 8), headGeo = new T.SphereGeometry(0.24, 12, 8);
-  [C.blue, C.teal, C.orange, C.blue].forEach(col => {
-    const g = new T.Group(); const b = new T.Mesh(bodyGeo, M(col)); b.position.y = 0.75; b.castShadow = true; g.add(b);
-    const h = new T.Mesh(headGeo, M('#f1c9a5')); h.position.y = 1.45; g.add(h); scene.add(g); G.people.push(g);
-  });
-
-  // camera + controls
-  const ctr = G.controls = new OrbitControls(cam, canvas);
-  ctr.enableDamping = true; ctr.dampingFactor = 0.08;
-  ctr.minDistance = 22; ctr.maxDistance = 230;
-  ctr.minPolarAngle = 0.25; ctr.maxPolarAngle = 1.22;
-  ctr.enablePan = true; ctr.screenSpacePanning = false;
-  ctr.addEventListener('start', () => { G.fly = null; G.userMoved = true; });
-  G.anchors = { office: new T.Vector3(7.2, 7.2, 7.6), factory: new T.Vector3(-4, 9.6, -5) };
-  G.offCur = { x: 0, y: 0 }; G.offTo = { x: 0, y: 0 };
-  G.tmpV = new T.Vector3();
-  f3dResize(true);
-  f3dHomeView(true);
-  if (window.ResizeObserver) { G.ro = new ResizeObserver(() => f3dResize()); G.ro.observe(stage); }
-  else window.addEventListener('resize', () => f3dResize());
-
-  // picking: tap/click (not drag) + mouse hover
-  const ray = new T.Raycaster(), ndc = new T.Vector2();
-  const pick = (ev) => {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, cam);
-    const hit = ray.intersectObjects(G.pickables, true)[0];
-    let o = hit && hit.object;
-    while (o && !(o.userData && o.userData.pick)) o = o.parent;
-    return o ? o.userData.pick : '';
-  };
-  let down = null, nDown = 0, multi = false;
-  canvas.addEventListener('pointerdown', ev => { nDown++; if (nDown > 1) multi = true; down = { x: ev.clientX, y: ev.clientY, t: Date.now() }; });
-  canvas.addEventListener('pointercancel', () => { nDown = Math.max(0, nDown - 1); down = null; });
-  canvas.addEventListener('pointerup', ev => {
-    nDown = Math.max(0, nDown - 1);
-    if (multi) { if (!nDown) multi = false; down = null; return; }
-    if (!down) return; const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y), dt = Date.now() - down.t; down = null;
-    if (moved > 8 || dt > 600) return;
-    const k = pick(ev);
-    if (k) f3dOpenPanel(k);
-  });
-  canvas.addEventListener('pointermove', ev => {
-    if (ev.pointerType !== 'mouse' || ev.buttons) return;
-    const k = pick(ev); if (k !== F3D.hover) { F3D.hover = k; canvas.style.cursor = k ? 'pointer' : ''; }
-  });
-  canvas.addEventListener('pointerleave', () => { F3D.hover = ''; canvas.style.cursor = ''; });
-}
-
-function f3dResize(force) {
-  const G = F3D.g; if (!G) return;
-  const st = $('f3d-stage'); if (!st) return;
-  const w = st.clientWidth, h = st.clientHeight;
-  if (!w || !h) return;
-  if (!force && w === G.w && h === G.h) return;
-  G.w = w; G.h = h;
-  G.renderer.setSize(w, h, false);
-  G.cam.aspect = w / h; G.cam.updateProjectionMatrix();
-  f3dSetOffsetTarget();
-  if (!F3D.panel && !G.userMoved) f3dHomeView(true);
-}
-// shift the rendered image so the focused building stays visible beside the side panel / above the bottom sheet
-function f3dSetOffsetTarget() {
-  const G = F3D.g; if (!G) return;
-  const narrow = G.w <= 700;
-  G.offTo = !F3D.panel ? { x: 0, y: 0 } : narrow ? { x: 0, y: Math.round(G.h * 0.27) } : { x: Math.round(Math.min(380, G.w * 0.4) / 2), y: 0 };
-}
-function f3dView(which) {
-  const G = F3D.g, T = G.T;
-  const a = G.w / Math.max(1, G.h);
-  const fit = a < 1 ? 1 / Math.pow(a, 1.15) : 1;   // portrait screens: back off so the whole slab fits
-  if (which === 'office') return { t: new T.Vector3(7.2, 2.6, 7.6), p: new T.Vector3(7.2 + 30, 2.6 + 30, 7.6 + 34) };
-  if (which === 'factory') return { t: new T.Vector3(-5, 2, 0), p: new T.Vector3(-5 + 26, 2 + 32, 0 + 38) };
-  const d = 66 * fit;
-  const ang = 0.45;
-  return { t: new T.Vector3(-0.5, 2, 1), p: new T.Vector3(Math.sin(ang) * d, d * 0.72, Math.cos(ang) * d) };
-}
-function f3dHomeView(instant) {
-  const G = F3D.g; if (!G) return;
-  const v = f3dView('home');
-  if (instant) { G.cam.position.copy(v.p); G.controls.target.copy(v.t); G.controls.update(); }
-  else f3dFly('home');
-}
-function f3dFly(which) {
-  const G = F3D.g; if (!G) return;
-  f3dSetOffsetTarget();
-  const v = f3dView(which);
-  if (which !== 'home') {
-    // keep roughly the user's current viewing direction when it is sensible
-    const dir = G.cam.position.clone().sub(G.controls.target).normalize();
-    const asp = G.w / Math.max(1, G.h), dist = v.p.distanceTo(v.t) * (asp < 1 ? 1 / Math.pow(asp, 0.9) : 1);   // portrait: back off
-    if (dir.y > 0.35) v.p = v.t.clone().add(dir.multiplyScalar(dist)); else v.p = v.t.clone().add(v.p.clone().sub(v.t).normalize().multiplyScalar(dist));
-  } else G.userMoved = false;
-  G.fly = { p0: G.cam.position.clone(), t0: G.controls.target.clone(), p1: v.p, t1: v.t, s: performance.now(), dur: 900 };
-  f3dKick();
-}
-function f3dKick() { if (F3D.ready && !F3D.running && !document.hidden && _tabActive('tab-factory3d')) { f3dRenderOnce(); } }
-
-function f3dSyncDeals() {
-  const G = F3D.g; if (!G || !F3D.data) return;
-  const T = G.T;
-  // dispose old deal presses + tags
-  while (G.deals.children.length) {
-    const ch = G.deals.children[0];
-    G.deals.remove(ch);
-    ch.traverse(o => { if (o.isMesh && o.geometry && o.geometry.type !== 'CylinderGeometry') o.geometry.dispose(); });   // cylinder geometries are cached/shared
-  }
-  const box = $('f3d-labels');
-  if (box) box.querySelectorAll('.f3d-tag').forEach(el => el.remove());
-  G.tags = [];
-  const list = F3D.data.factory.slice(0, 8);
-  const slots = [[-15, 5.0], [-12.2, 5.0], [-9.4, 5.0], [-6.6, 5.0], [-15, 8.3], [-12.2, 8.3], [-9.4, 8.3], [-6.6, 8.3]];   // dispatch bay, front left
-  list.forEach((r, i) => {
-    const col = f3dStatusColor(r.c.status);
-    const g = new T.Group(); g.position.set(slots[i][0], 0, slots[i][1]); G.deals.add(g);
-    G.box(2.6, 0.3, 1.0, '#2b3140', 0, 0, 0, g, 0.08);
-    G.box(0.8, 0.9, 0.9, col, -0.8, 0.3, 0, g, 0.12); G.box(0.8, 0.9, 0.9, col, 0.1, 0.3, 0, g, 0.12);
-    G.box(0.6, 0.22, 0.7, '#ffffff', -0.8, 1.2, 0, g, 0.06); G.box(0.6, 0.22, 0.7, '#ffffff', 0.1, 1.2, 0, g, 0.06);
-    G.cyl(0.36, 0.8, '#ffffff', 0.95, 0.85, 0, g, 'z');
-    if (box) {
-      const el = document.createElement('div'); el.className = 'f3d-tag'; el.style.background = col; el.style.visibility = 'hidden';
-      el.textContent = f3dShort(r.c.company); el.title = r.c.company + ' — ' + (r.c.machine || '') + ' (' + r.c.status + ')';
-      el.onclick = () => f3dOpenPanel('factory');
-      box.appendChild(el);
-      G.tags.push({ el: el, pos: new T.Vector3(slots[i][0], i < 4 ? 3.6 : 1.9, slots[i][1]) });   // back row tags higher so the rows don't overlap
-    }
-  });
-  f3dKick();
-}
-
-function f3dPlaceLabels() {
-  const G = F3D.g; if (!G) return;
-  const box = $('f3d-labels'); if (!box) return;
-  const taken = [];   // screen rects already used — a name tag that would overlap one is hidden until the user zooms in
-  const place = (el, pos, cull) => {
-    const v = G.tmpV.copy(pos).project(G.cam);
-    if (v.z > 1 || v.x < -1.2 || v.x > 1.2 || v.y < -1.2 || v.y > 1.2) { el.style.visibility = 'hidden'; return; }
-    const x = Math.round((v.x + 1) / 2 * G.w), y = Math.round((1 - v.y) / 2 * G.h);
-    const w = el._w || (el._w = el.offsetWidth || 80), h = el._h || (el._h = el.offsetHeight || 20);
-    const r = { l: x - w / 2 - 2, r: x + w / 2 + 2, t: y - h - 2, b: y + 2 };
-    if (cull && taken.some(q => r.l < q.r && r.r > q.l && r.t < q.b && r.b > q.t)) { el.style.visibility = 'hidden'; return; }
-    taken.push(r);
-    el.style.visibility = 'visible';
-    el.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-100%)';
-  };
-  ['office', 'factory'].forEach(k => {
-    const el = box.querySelector('[data-f3d="' + k + '"]'); if (!el) return;
-    el.classList.toggle('hot', F3D.hover === k || F3D.panel === k);
-    place(el, G.anchors[k], false);
-  });
-  (G.tags || []).forEach(t => place(t.el, t.pos, true));
-}
-
-function f3dAnimate(now) {
-  const G = F3D.g, T = G.T;
-  const t = now / 1000;
-  // fly-to
-  if (G.fly) {
-    const k = Math.min(1, (now - G.fly.s) / G.fly.dur), e = 1 - Math.pow(1 - k, 3);
-    G.cam.position.lerpVectors(G.fly.p0, G.fly.p1, e);
-    G.controls.target.lerpVectors(G.fly.t0, G.fly.t1, e);
-    if (k >= 1) G.fly = null;
-  }
-  // keep the target on the slab
-  const tg = G.controls.target;
-  tg.x = Math.max(-18, Math.min(18, tg.x)); tg.z = Math.max(-14, Math.min(14, tg.z)); tg.y = Math.max(0, Math.min(8, tg.y));
-  // view offset for side panel / bottom sheet
-  G.offCur.x += (G.offTo.x - G.offCur.x) * 0.15; G.offCur.y += (G.offTo.y - G.offCur.y) * 0.15;
-  if (Math.abs(G.offCur.x) < 0.5 && Math.abs(G.offCur.y) < 0.5 && !G.offTo.x && !G.offTo.y) { if (G.cam.view && G.cam.view.enabled) G.cam.clearViewOffset(); }
-  else G.cam.setViewOffset(G.w, G.h, G.offCur.x, G.offCur.y, G.w, G.h);
-  // hover lift
-  Object.keys(G.groups).forEach(k => {
-    const s = (F3D.hover === k || F3D.panel === k) ? 1.025 : 1;
-    G.groups[k].forEach(g => { const c = g.scale.x + (s - g.scale.x) * 0.2; g.scale.setScalar(c); });
-  });
-  // truck loops the road
-  const RX = 17.6, RZ = 12.2, L = [2 * RX, 2 * RZ, 2 * RX, 2 * RZ], tot = 4 * RX + 4 * RZ;
-  let d = ((0.12 + t * 0.03) % 1) * tot, px, pz, ry;
-  if (d < L[0]) { px = -RX + d; pz = RZ; ry = 0; }
-  else if ((d -= L[0]) < L[1]) { px = RX; pz = RZ - d; ry = -Math.PI / 2; }
-  else if ((d -= L[1]) < L[2]) { px = RX - d; pz = -RZ; ry = Math.PI; }
-  else { d -= L[2]; px = -RX; pz = -RZ + d; ry = Math.PI / 2; }
-  G.truck.position.set(px, 0, pz); G.truck.rotation.y = -ry;
-  // forklift: shed crates ↔ container
-  const ph = (t * 0.16) % 1, tri = ph < 0.5 ? ph * 2 : 2 - ph * 2;
-  G.fork.position.set(12 - tri * 9.5, 0, 3.4 + Math.sin(tri * Math.PI) * 0.6);
-  G.fork.rotation.y = ph < 0.5 ? Math.PI / 2 : -Math.PI / 2;
-  G.forkCrate.visible = ph < 0.5;
-  G.rollers.forEach((r, i) => { r.rotation.y = t * (i % 2 ? -3 : 3); });
-  G.people.forEach((p, i) => { const u = ((t * 0.02 + i * 0.25) % 1); p.position.set(-16 + u * 32, 0.3, 9.9 + (i % 2) * 0.6); p.rotation.y = Math.PI / 2; });
-  G.controls.update();
-  G.renderer.render(G.scene, G.cam);
-  f3dPlaceLabels();
-}
-function f3dRenderOnce() { if (F3D.g) f3dAnimate(performance.now()); }
-function f3dLoop(now) {
-  if (!F3D.running) return;
-  F3D.raf = requestAnimationFrame(f3dLoop);
-  f3dAnimate(now);
-}
-function f3dResume() {
-  if (!F3D.ready || F3D.running) return;
-  if (document.hidden || !_tabActive('tab-factory3d')) return;
-  f3dResize();
-  F3D.running = true;
-  F3D.raf = requestAnimationFrame(f3dLoop);
-}
-function f3dStop() {
-  F3D.running = false;
-  if (F3D.raf) cancelAnimationFrame(F3D.raf);
-  F3D.raf = 0;
-}
-document.addEventListener('visibilitychange', () => {
-  if (!F3D.started) return;
-  if (document.hidden) f3dStop(); else f3dResume();
-});
-// ===== end 3D FACTORY (v2.66) =====
 </script>
 </body>
 </html>

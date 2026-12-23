@@ -1,4 +1,4 @@
-/* Sen auth-page.js v1.0 (2026-12-22) - package F3 of the account login (plan 12, sections 3, 4, 5.7).
+/* Sen auth-page.js v1.1 (2026-12-23: old-key devices also see the Invoices link) - package F3 of the account login (plan 12, sections 3, 4, 5.7).
  * Loaded right after auth.js by crm.html / crm-c.html, index.html / generator.html, today.html and quick-inquiry.html:
  *   <script src="auth.js"></script><script src="auth-page.js" data-page="crm"></script>
  * 1. Decides how this page reaches the backend:
@@ -139,8 +139,8 @@
       var els = global.document.querySelectorAll('[data-sen-nav]');
       for (var i = 0; i < els.length; i++) {
         var nav = els[i].getAttribute('data-sen-nav');
-        // An old-key device also sees Deals: the link leads to sign-in.
-        var on = mode === 'session' ? pages.indexOf(nav) >= 0 : (mode === 'legacy' && nav === 'deals');
+        // An old-key device also sees Deals and Invoices: the links lead to sign-in.
+        var on = mode === 'session' ? pages.indexOf(nav) >= 0 : (mode === 'legacy' && (nav === 'deals' || nav === 'invoices'));
         els[i].style.display = on ? '' : 'none';
       }
     });

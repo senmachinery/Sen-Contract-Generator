@@ -24,7 +24,8 @@ SALES_PAGES = ["crm", "deals", "generator", "quickInquiry", "team"]
 AGENT_PAGES = ["crm", "generator", "agent"]
 TOKEN_ADMIN, TOKEN_AGENT = "TEST-LEGACY-ADMIN", "TEST-LEGACY-AGENT"
 PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-TABS = ["snapshot", "target", "crm", "pipeline", "inquiries", "tasks", "invoices", "dashboard", "funnel", "reps", "packs"]
+TABS = ["snapshot", "target", "crm", "inquiries", "dashboard", "funnel", "reps"]
+CHANGED = {"snapshot", "inquiries"}   # crm v2.80 changed these two on purpose (tests/tidy_test.py); the others stay as they were
 COST_RE = re.compile(r"^(cost|margin|profit|commission)", re.I)
 REASON = "Closed deals can only be changed by Max."   # a made-up backend reason
 XSS = '<img src=x onerror="window.__xss=(window.__xss||0)+1">'
@@ -167,6 +168,8 @@ class Fake:
         visible = {c["contractNo"] for c in contracts}
         if action == "crm_fuDay":
             return dict(ok=True, date=d(0), list=None) if role == "admin" else dict(error="This action is not allowed for your account.")
+        if action == "crm_leads":
+            return dict(ok=True, list=None, marks={}) if role == "admin" else dict(ok=True, replied={}) if sales else dict(error="This action is not allowed for your account.")
         if action == "crm_ping":
             return dict(ok=True, version="11.18-fake", schemas=[])
         if action == "test":
@@ -315,12 +318,6 @@ class Env:
         self.ctx.close()
 
 
-def cut_invoice_form(h):
-    # crm v2.78 (2026-12-22): the "Save Invoice" form was removed on purpose. Only the block between the heading and the filter buttons
-    # is left out of the comparison with the old page; tests/invoices_test.py checks what stands there now.
-    return re.sub(r'(Invoices</h3>).*?(<button class="qf-chip[^>]*data-inv-filter="all")', r"\1\2", h or "", count=1, flags=re.S)
-
-
 def norm(h):
     h = re.sub(r"updated \d\d:\d\d|\d\d:\d\d:\d\d|\d{1,2}:\d\d\s?(am|pm|AM|PM)", "", h)
     return h.replace("generator.html", "index.html")
@@ -346,7 +343,7 @@ def crm_grab(env, base, page, shot=None):
     pg.wait_for_timeout(1200)
     out = {}
     for t in TABS:
-        vis = pg.evaluate("(()=>{const e=document.querySelector('.tab[data-tab=\"%s\"]');return !!(e&&e.offsetParent)})()" % t)
+        vis = pg.evaluate("(()=>{const m=document.getElementById('more-menu');if(m)m.hidden=false;const e=document.querySelector('.tab[data-tab=\"%s\"]');return !!(e&&e.offsetParent)})()" % t)
         if not vis:
             out[t] = None
             continue
@@ -425,11 +422,9 @@ def main():
             for ident, refkey in [("admin", "legacy-admin"), ("legacy-admin", "legacy-admin"), ("agent", "legacy-agent"), ("legacy-agent", "legacy-agent")]:
                 f = Fake(template); env = Env(br, f, ident)
                 got = crm_grab(env, base_new, page, shot="%s_%s" % (tag, ident))
-                assert "Save Invoice" in ref[refkey][0]["invoices"] and "Save Invoice" not in got["invoices"]
-                old_inv, got["invoices"] = cut_invoice_form(ref[refkey][0]["invoices"]), cut_invoice_form(got["invoices"])
-                ref_tabs = dict(ref[refkey][0], invoices=old_inv)
-                calls = sorted(c["action"] for c in f.calls if c["action"] not in ("auth_me", "crm_fuDay"))
-                diff = [t for t in TABS if got[t] != ref_tabs[t]]
+                ref_tabs = ref[refkey][0]
+                calls = sorted(c["action"] for c in f.calls if c["action"] not in ("auth_me", "crm_fuDay", "crm_leads"))
+                diff = [t for t in TABS if t not in CHANGED and got[t] != ref_tabs[t]]
                 hint = ""
                 if diff:
                     a, b = ref_tabs[diff[0]] or "", got[diff[0]] or ""
@@ -445,7 +440,7 @@ def main():
                     check("%s %s: requests carry sid and never a token" % (tag, ident),
                           all(c["sid"] and not c["token"] and not c["sid_in_body"] for c in f.calls), str([c for c in f.calls if c["token"] or not c["sid"]][:2]))
                 nav = env.page.evaluate("[...document.querySelectorAll('[data-sen-nav]')].filter(a=>a.offsetParent).map(a=>a.dataset.senNav)")
-                want = {"admin": ["deals", "users"], "agent": []}.get(ident, ["deals"])   # v2.76: an old-key device also sees Deals (it leads to sign-in)
+                want = {"admin": ["deals", "users"], "agent": []}.get(ident, ["deals", "invoices"])   # an old-key device also sees Deals and Invoices (they lead to sign-in)
                 check("%s %s: menu links %s" % (tag, ident, want), sorted(nav) == want, str(nav))
                 env.page.evaluate("document.querySelector('.tab[data-tab=\"snapshot\"]').click()")
                 env.page.wait_for_timeout(300)
@@ -464,7 +459,7 @@ def main():
             # ---- Sales
             f = Fake(template); env = Env(br, f, "sales")
             got = crm_grab(env, base_new, page, shot="%s_sales" % tag)
-            check("%s sales: Invoices and Sales Reps tabs not shown" % tag, got["invoices"] is None and got["reps"] is None)
+            check("%s sales: Sales Reps tab not shown" % tag, got["reps"] is None)
             check("%s sales: crm_getInvoices never requested" % tag, not any(c["action"] == "crm_getInvoices" for c in f.calls))
             check("%s sales: no page errors" % tag, not env.errors, "; ".join(env.errors[:3]))
             check("%s sales: no CSP violations" % tag, not env.csp(), str(env.csp()))
@@ -477,7 +472,7 @@ def main():
                   if (e.offsetParent && sel.some(s => a.indexOf(s) >= 0)) out.push(a.slice(0, 60)); }); return out; }""")
             check("%s sales: no status / close / rep / invoice controls visible (customer page)" % tag, not vis, str(vis[:3]))
             pg.screenshot(path=str(SHOTS / ("%s_sales_customer_detail.png" % tag)))
-            for t in ["pipeline", "target"]:
+            for t in ["target"]:
                 pg.evaluate("document.querySelector('.tab[data-tab=\"%s\"]').click()" % t); pg.wait_for_timeout(400)
                 vis = pg.evaluate("""() => [...document.querySelectorAll('[onclick],[onchange]')].filter(e => e.offsetParent && /markSigned|markWon|markLost|reopenContract|targetMarkSigned|targetUnmark|setContractStatus/.test((e.getAttribute('onclick')||'')+(e.getAttribute('onchange')||''))).length""")
                 check("%s sales: no status controls visible on %s" % (tag, t), vis == 0, str(vis))

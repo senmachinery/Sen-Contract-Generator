@@ -369,22 +369,20 @@ def users_page_switch(browser, base):
 def crm_link_and_statistics(browser, base):
     for page in ("crm.html", "crm-c.html"):
         src = (ROOT / page).read_text(encoding="utf-8")
-        assert src.count('href="invoices.html"') == 2 and src.count('data-sen-nav="invoices" style="display:none"') == 2
+        assert src.count('href="invoices.html"') == 1 and src.count('data-sen-nav="invoices" style="display:none"') == 1   # v2.80: one tab instead of a button and a tab
         assert not re.search(r"crm_addInvoice|crm_nextInvoiceNo|saveNewInvoice|inv-save-btn", src), "the old form that gave out numbers is gone"
     env = Env(browser, base, sid="S-ADMIN")
     env.page.goto(base + "/crm-c.html")
-    env.page.wait_for_selector('.topbar [data-sen-nav="invoices"]', state="visible")
-    env.page.click('.tab[data-tab="invoices"]')
-    tab = env.page.locator("#tab-invoices")
-    assert tab.locator('a[href="invoices.html"]').is_visible() and "made in AutoCount" in tab.inner_text() and tab.locator("input, select").count() == 0
-    env.page.screenshot(path=str(SHOTS / "crm_invoices_tab.png"))
+    env.page.wait_for_selector('.tab-bar [data-sen-nav="invoices"]', state="visible")
+    env.page.wait_for_timeout(500)
     r = env.page.evaluate("""() => { INVOICES_STATE.loaded = true; INVOICES_STATE.invoices = [
         { invoiceNo: 'A', date: '2026-11-01', customer: 'X', currency: 'MYR', amount: 100, valueRM: 100, paidAmount: 40, status: 'Partial' },
         { invoiceNo: 'B', date: '2026-11-01', customer: 'X', currency: 'MYR', amount: 900, valueRM: 900, paidAmount: 0, status: 'Not recorded' }];
-        renderInvoices(); return [invoiceCollectionStats(''), document.getElementById('invoices-list').textContent]; }""")
-    s, text = r
+        return invoiceCollectionStats(''); }""")
+    s = r
     assert (s["invoicedRM"], s["collectedRM"], s["outstandingRM"], s["unknownRM"], s["count"]) == (1000, 40, 60, 900, 2), s
-    assert "RM60" in text and "RM960" not in text and "Payment not recorded" in text, text
+    env.page.click('.tab-bar [data-sen-nav="invoices"]')
+    env.page.wait_for_url("**/invoices.html")
     env.ctx.close()
     env = Env(browser, base, sid="S-SALES")
     env.page.goto(base + "/crm-c.html")

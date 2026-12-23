@@ -244,8 +244,8 @@ def scripts_copy_records_for_that_customer(br):
 def phone_numbers_and_lists_record_nothing(br):
     f = Fake(); e = Env(br, f, phone=False)
     e.page.evaluate("copyText('60123456789','Phone copied')")
-    e.page.evaluate("copyPackContactsToClipboard()"); e.page.evaluate("copyPackForWhatsApp()"); e.page.wait_for_timeout(200)
-    assert len(e.clip()) == 3 and not f.sent
+    e.page.wait_for_timeout(200)   # the list exports went with Follow-up Packs (v2.80)
+    assert len(e.clip()) == 1 and not f.sent
     e.end()
 
 
