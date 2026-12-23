@@ -236,7 +236,7 @@ def invoice_of_a_similar_name_stays_its_own(br):   # never a guess: an invoice u
 def sign_in_returns_to_the_same_part(br):   # the session ended: sign-in goes back to the part of the CRM, and never writes a customer name from the # into the address
     import urllib.parse
     for at, back in (("crm-c.html#inquiries", "crm-c.html#inquiries"), ("crm-c.html#customer=PT%20Orchid", "crm-c.html"), ("find.html?q=2887", "find.html?q=2887")):
-        f = Fake(); e = Env(br, f); f.sessions.clear(); e.page.goto("about:blank"); e.page.goto(fd.BASE + at); e.page.wait_for_url("**/login.html?*")
+        f = Fake(); e = Env(br, f); f.sessions.clear(); e.page.goto("about:blank"); e.page.goto(fd.BASE + at); e.page.wait_for_url("**/login.html?*", wait_until="commit")
         got = urllib.parse.parse_qs(urllib.parse.urlparse(e.page.url).query)["next"][0]; assert got == back, (at, got)
         e.ctx.close()
 
