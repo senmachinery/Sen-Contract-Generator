@@ -3466,11 +3466,12 @@ function ldCards_() {
   const list = LEADS.list, web = (list && list.web) || {}, M = LEADS.marks, out = [];
   const inqs = (INQUIRIES_STATE.inquiries || []).filter(i => !i.converted), left = new Set(inqs), low = s => String(s || '').trim().toLowerCase();
   const isCat = i => i.source === 'Website catalogue', tail = t => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 8 ? d.slice(-9) : ''; };
+  const seen = i => Date.parse(i._task && i._task.createdAt) <= list.readAt;   // a form that came after the radar looked is a new question: never put it under an old "Replied"
   const settle = (st, keys, from) => { keys.forEach(k => { const m = M[k]; if (m && m.at >= from && m.at >= st.at) st = { s: m.s, at: m.at, hand: m.s !== 'open' }; }); return st; };
   const add = (keys, sec, st, p, mine, name, country, want, since) => out.push({ key: keys[0], keys: keys.slice(0, 10), st, p, inqs: mine, name, country: country || '', want: want || '', since,
     sec: sec === 'catalog' ? sec : st.s === 'replied' ? 'replied' : st.s === 'notlead' ? 'aside' : sec, days: Math.max(0, daysAgo(localISO(new Date(since))) || 0) });
   ((list && list.items) || []).forEach(p => {
-    const mine = inqs.filter(i => left.has(i) && (p.refs.includes(i.tempNo) || (isCat(i) === (p.group === 'catalog') && ((p.mail && p.mail === low(i.email)) || (tail(p.phone) && tail(p.phone) === tail(i.tel))))));
+    const mine = inqs.filter(i => left.has(i) && (p.refs.includes(i.tempNo) || (seen(i) && isCat(i) === (p.group === 'catalog') && ((p.mail && p.mail === low(i.email)) || (tail(p.phone) && tail(p.phone) === tail(i.tel))))));
     if (TASKS_STATE.loaded && p.refs.length && !mine.length && p.channels.every(c => c === 'Website')) return;   // converted or deleted since the radar looked
     mine.forEach(i => left.delete(i));
     const keys = [p.id].concat(mine.map(i => i.tempNo));
