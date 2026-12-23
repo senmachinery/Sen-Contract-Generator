@@ -17,10 +17,12 @@
   var BACKEND_URL = 'https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/exec';
   // Placeholder until Max creates the OAuth client (plan 12, "Max 要做的事" 1). Replace the whole string.
   var GOOGLE_CLIENT_ID = '128804569853-gsff060dpfmhalsd3uttb02jv78er683.apps.googleusercontent.com';
+  // 2026-12-23: the site moves to https://crm.senmachinery.com/ (GitHub Pages custom domain). Both addresses are fixed here and work.
+  var OWN_HOST = global.location.hostname === 'crm.senmachinery.com';
   // Fixed Google redirect target (must match the OAuth client's authorised redirect URI exactly).
-  var REDIRECT_URI = 'https://senmachinery.github.io/Sen-Contract-Generator/login.html';
+  var REDIRECT_URI = OWN_HOST ? 'https://crm.senmachinery.com/login.html' : 'https://senmachinery.github.io/Sen-Contract-Generator/login.html';
   // The only folder whose pages may be returned to after sign-in.
-  var APP_DIR = '/Sen-Contract-Generator/';
+  var APP_DIR = OWN_HOST ? '/' : '/Sen-Contract-Generator/';
   // Where Sales lands after sign-in (F2). On a narrow screen deals.html itself moves on to team.html.
   var SALES_HOME = 'deals.html';
 

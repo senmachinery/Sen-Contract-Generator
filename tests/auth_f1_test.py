@@ -220,7 +220,7 @@ class Env:
     def google(self, route, request):
         q = {k: v[0] for k, v in parse_qs(urlparse(request.url).query).items()}
         assert q["response_type"] == "id_token" and q["client_id"].startswith("test-client") and q["nonce"] and q["state"]
-        assert q["redirect_uri"] == PROD_REDIRECT, q["redirect_uri"]       # fixed constant, not taken from the page URL
+        assert q["redirect_uri"] == PROD_REDIRECT, q["redirect_uri"]       # one of two fixed constants, never taken from the page URL
         st = self.google_state_override or q["state"]
         route.fulfill(status=302, headers={"Location": self.base + "/login.html" + "#id_token=GOOD_ADMIN&state=" + st + "&authuser=0"})
 
