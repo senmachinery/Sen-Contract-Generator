@@ -188,7 +188,7 @@
 
   function currentRelative() {
     var p = global.location.pathname;
-    return (p.substring(p.lastIndexOf('/') + 1) || 'index.html') + global.location.search;
+    return (p.substring(p.lastIndexOf('/') + 1) || 'index.html') + global.location.search + (/^#[a-z]+$/.test(global.location.hash) ? global.location.hash : '');
   }
 
   // Covers a page the account may not open.

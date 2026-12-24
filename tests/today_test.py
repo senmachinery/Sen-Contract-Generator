@@ -63,7 +63,7 @@ class Env(fd.Env):
         self.ctx.add_init_script("try{localStorage.setItem('sen_fx_rm',JSON.stringify({day:new Date(Date.now()+288e5).toISOString().slice(0,10),rates:{USD:1,MYR:4.2,SGD:1.25}}))}catch(e){}")
         fake.broken |= set(broken)
         self.page.set_default_timeout(15000)
-        self.page.goto(fd.BASE + "today.html")
+        self.page.goto(fd.BASE + "today.html#numbers")
         self.page.wait_for_timeout(1500)
 
     def text(self, sel):

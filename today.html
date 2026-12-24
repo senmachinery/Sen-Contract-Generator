@@ -113,11 +113,14 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.8px;line-height:1.1}
  .tiles{grid-template-columns:repeat(3,1fr)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.tick div{animation:none}}
-</style></head><body>
+</style>
+<link rel="stylesheet" href="shell.css">
+</head><body>
+<script src="shell.js" data-tab="today"></script>
 <div class="tick"><div id="tk"></div></div>
 <div class="wrap" id="app">
-<header><a class="logo" href="crm-c.html" title="Open full CRM">S</a><h1>Today</h1><div class="date" id="hdate"></div>
- <div class="hbtn"><button class="btn" id="refresh" onclick="load(true)" title="Reload data">↻</button><a class="btn y" href="crm-c.html">Full CRM →</a><div class="me">MG</div></div></header>
+<header><a class="logo sh-old" href="crm-c.html" title="Open full CRM">S</a><h1>My numbers</h1><div class="date" id="hdate"></div>
+ <div class="hbtn"><button class="btn" id="refresh" onclick="load(true)" title="Reload data">↻</button><a class="btn y sh-old" href="crm-c.html">Full CRM →</a><div class="me">MG</div></div></header>
 <div id="body"></div>
 <div class="foot" id="foot"></div>
 </div>

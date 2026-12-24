@@ -1,0 +1,167 @@
+/* Sen home.js v1.0 (2026-12-24) - what home.html shows, by account. Loaded after auth.js, auth-page.js, shell.js and day-list.js.
+ * The follow-up list and the people waiting are day-list.js (the same as in the CRM): this file only draws them shorter. Global names on purpose:
+ * day-list.js calls the page's $, apiGet, apiPostStrict, escapeHtml, jsArg, showToast, localISO, toIsoDate, daysAgo, fu5Box_, fu5Seen_ and ldShow_. */
+'use strict';
+const $ = id => document.getElementById(id), S = window.Sen;
+const escapeHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';'), jsArg = v => escapeHtml(JSON.stringify(String(v == null ? '' : v)));
+const toIsoDate = S.iso, localISO = d => (d || new Date()).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
+const daysAgo = v => { const d = S.iso(v); return d ? Math.round((Date.parse(S.today()) - Date.parse(d)) / 86400000) : null; };
+async function apiGet(action, params) { return Auth.get(action, params); }
+async function apiPostStrict(action, data) {
+  const j = await Auth.post(action, data);
+  if (!j || j.error || j.ok === false) throw new Error(j ? Auth.message(j) : 'Not saved (no reply from the server)');
+  return j;
+}
+let _toast = 0;
+function showToast(msg, type, ms) { const t = $('toast'); t.textContent = msg; t.className = 'show ' + (type || ''); clearTimeout(_toast); _toast = setTimeout(() => { t.className = ''; }, ms || 3000); }
+
+const N = () => S.phone() ? 3 : 5;
+const OPEN = {}, ALL = {}, TAP = {};   // rows shown in full; lists shown in full; when a row was last pressed
+const days = n => n < 1 ? 'today' : n === 1 ? '1 day' : n + ' days';
+// A second press right after the first one does nothing (a double press must not copy, record or undo twice)
+function once(key, fn) { return () => { if (Date.now() - (TAP[key] || 0) < 900) return; TAP[key] = Date.now(); fn(); }; }
+function block(id, title) {   // a heading (one thing may stand on its right) and the box that holds the list
+  const b = S.el('section'), h = S.add(S.el('div', 'p-h'), S.el('h2', null, title)), c = S.el('div', 'p-c'); b.id = id; h.id = id + '-h'; c.id = id + '-c';
+  c.appendChild(S.el('div', 'p-note', 'Loading…')); return S.add(b, h, c);
+}
+function headRight(id, node) { const h = $(id + '-h'); while (h.children.length > 1) h.lastChild.remove(); if (node) h.appendChild(node); }
+function note(text, cls) { return S.el('div', cls || 'p-note', text); }
+function problem(text, again) { const d = note('Could not load this list: ' + text + ' ', 'p-note p-bad'); if (again) d.appendChild(S.button('p-a', 'Try again', again)); return d; }
+
+// ---------- Follow up today ----------
+let fuOrder = [];
+function fu5Box_() { const c = $('fu-c'); if (!c) return null; c.id = 'fu5'; return c; }
+function fu5Seen_() {}
+function fuParts(x) {   // "Acme · FX-330 · MYR 185,000（26-9001）" → who, and the rest without the number
+  const p = String(x.line || '').split(' · '), d = /(\d+)\s*(?:天|days?)/.exec(x.why || '');
+  return [p[0] || x.customer, p.slice(1).join(' · ').replace(/\s*[（(][^（）()]*\d{2}-\d+[^（）()]*[）)]\s*$/, '') + (d ? ' · ' + days(+d[1]) : '')];
+}
+// Takes the place of the long card of day-list.js on this page
+fu5Render = function () {
+  const box = $('fu5') || fu5Box_(); if (!box) return; S.clear(box);
+  const list = FU5.items || [], left = list.filter(x => !x.done).length, keys = list.map(x => x.key);
+  if (FU5.err) box.appendChild(problem(FU5.err, fu5Load));
+  headRight('fu', null);
+  if (!list.length) { if (!FU5.err) box.appendChild(note(FU5.items ? 'Nobody to follow up today.' : 'No list yet today. It comes on working days at about 08:25.')); return; }
+  // What is left comes first. The order stays as it is while the page is open: a row must not move under the finger.
+  if (keys.slice().sort().join() !== fuOrder.slice().sort().join()) fuOrder = list.filter(x => !x.done).concat(list.filter(x => x.done)).map(x => x.key);
+  let n = 0; const shown = ALL.fu ? fuOrder : fuOrder.filter(k => fu5Item_(k).done ? n < N() : n++ < N());
+  if (shown.length < list.length) headRight('fu', S.button('', left + ' left · All ' + list.length, () => { ALL.fu = true; fu5Render(); }));
+  else headRight('fu', S.el('span', null, left ? left + ' left' : 'All done'));
+  shown.forEach(k => {
+    const x = fu5Item_(k), st = FU5.st[k] || {}, [who, what] = fuParts(x), wrap = S.el('div', 'fu5-i'); wrap.dataset.k = k;
+    const tx = S.button('p-tx', null, () => { OPEN[k] = !OPEN[k]; fu5Render(); }); tx.setAttribute('aria-expanded', String(!!OPEN[k])); tx.setAttribute('aria-label', who + ': show the message');
+    S.add(tx, S.el('span', 'p-t', who), S.el('span', 'p-m', what), x.warn && !x.done ? S.el('span', 'p-m w p-bad', 'Check before sending: ' + x.warn) : null);
+    const r = S.add(S.el('div', 'p-row'), tx); wrap.appendChild(r);
+    if (x.done) r.appendChild(S.el('span', 'p-ok', 'Done'));
+    else if (!x.draft) r.appendChild(S.el('span', 'p-g', 'No message'));
+    else {
+      const fail = st.s === 'fail', b = S.button('p-b k', fail ? 'Retry' : st.s === 'busy' ? 'Copied…' : 'Copy', once(k, () => fail ? fu5Record(k) : fu5Copy(k)));
+      b.disabled = st.s === 'busy'; b.setAttribute('aria-label', b.textContent + ': ' + who); r.appendChild(b);
+      if (fail) wrap.appendChild(S.el('div', 'p-more p-bad', 'Copied, but not recorded: ' + st.msg));
+      if (st.s === 'manual') {
+        const ta = S.el('textarea'); ta.readOnly = true; ta.rows = 5; ta.value = x.draft;
+        wrap.appendChild(S.add(S.el('div', 'p-more'), S.el('div', 'p-bad', 'Copying was refused, so nothing was recorded. Select the text and copy it, or press Copy again.'), ta));
+      }
+    }
+    if (x.done || OPEN[k]) {
+      const m = S.el('div', 'p-more'); wrap.appendChild(m);
+      if (OPEN[k]) S.add(m, S.el('div', 'p-m w', x.line), x.why ? S.el('div', 'p-m w', x.why) : null, x.draft ? S.el('div', 'p-d', x.draft) : null, x.to || x.zh ? S.el('div', 'p-m w', [x.to && 'Send to ' + x.to, x.zh].filter(Boolean).join(' · ')) : null);
+      if (x.done) {
+        const u = S.button('p-a', 'Undo', once(k, () => fu5Undo(k))); u.disabled = st.s === 'busy';
+        const line = S.add(S.el('div', 'p-ln'), S.el('span', 'p-m', 'Followed up ' + fu5Time_(x.done.at) + (x.done.via === 'Jarvis' ? ' in Jarvis' : '')), u);
+        if (OPEN[k] && x.draft) line.appendChild(S.button('p-a', 'Copy again', once(k, () => fu5Copy(k))));
+        m.appendChild(line);
+      }
+    }
+    box.appendChild(wrap);
+  });
+};
+
+// ---------- Waiting for your reply ----------
+let taskErr = false; const COPIED = {};
+async function loadTasks() {
+  try { const r = await apiGet('crm_getTasks'); if (!r || r.error || r.ok === false) throw new Error('refused'); TASKS_STATE.tasks = r.tasks || []; TASKS_STATE.loaded = true; taskErr = false; rebuildInquiriesFromTasks(); }
+  catch (e) { taskErr = true; }   // said on the page below
+  ldShow_();
+}
+function ldShow_() {
+  const box = $('wait-c'); if (!box) return;
+  if (!LEADS.err && (!LEADS.ok || !(TASKS_STATE.loaded || taskErr))) return;   // still loading
+  S.clear(box);
+  const L = LEADS.list, last = c => (c.p && c.p.last) || c.since, all = ldWaiting_().sort((a, b) => (a.sec === b.sec ? 0 : a.sec === 'lead' ? -1 : 1) || last(b) - last(a));
+  const bad = LEADS.err ? 'Could not load the newest list: ' + LEADS.err : !L ? 'WhatsApp, Facebook, Instagram and e-mail are missing: only website enquiries are here.' : Date.now() - L.readAt > LD_OLD_MS ? 'This list is old (read ' + S.day(new Date(L.readAt).toISOString()) + '): newer messages are not here.' : taskErr ? 'Website enquiries could not be read: there may be more.' : '';
+  if (LEADS.err && !LEADS.ok) { box.appendChild(problem(LEADS.err, () => { leadsLoad(); loadTasks(); })); headRight('wait', S.link('', 'All enquiries', 'crm-c.html#inquiries')); return; }
+  headRight('wait', S.link('', all.length > N() ? 'All ' + all.length : 'All enquiries', 'crm-c.html#inquiries'));
+  if (bad) box.appendChild(note(bad, 'p-note p-bad'));
+  if (!all.length) box.appendChild(note('Nobody is waiting.'));
+  all.slice(0, N()).forEach(c => {
+    const k = 'L' + c.key, p = c.p || {}, wrap = S.el('div'), tx = S.button('p-tx', null, () => { OPEN[k] = !OPEN[k]; ldShow_(); }), who = c.name + (c.country ? ' · ' + c.country : '');
+    tx.setAttribute('aria-expanded', String(!!OPEN[k])); S.add(tx, S.el('span', 'p-t', who), S.el('span', 'p-m', [c.want, days(c.days)].filter(Boolean).join(' · ')));
+    const copy = () => copyInTap_(p.draft).then(ok => { if (ok) COPIED[k] = 1; else { OPEN[k] = true; showToast('Copying was refused. Select the text and copy it.', 'error'); } ldShow_(); });
+    const b = p.draft ? S.button('p-b k', COPIED[k] ? 'Copied' : 'Copy', once(k, copy)) : S.link('p-b', 'Open', 'crm-c.html#inquiries');
+    b.setAttribute('aria-label', b.textContent + ': ' + c.name);
+    wrap.appendChild(S.add(S.el('div', 'p-row'), tx, b));
+    if (OPEN[k]) wrap.appendChild(S.add(S.el('div', 'p-more'), S.el('div', 'p-m w', [p.company !== c.name && p.company, (p.channels || ['Website']).join(' + ')].filter(Boolean).join(' · ')), p.said ? S.el('div', 'p-m w', p.said) : null, p.draft ? S.el('div', 'p-d', p.draft) : null, p.draftZh ? S.el('div', 'p-m w', p.draftZh) : null, S.link('p-a', 'Open in All enquiries', 'crm-c.html#inquiries')));
+    box.appendChild(wrap);
+  });
+}
+
+// ---------- Payments to record, Monthly invoices ----------
+const LISTEN = [];   // what to draw from the invoice list
+function failed(id, text, again) { const c = $(id + '-c'), old = c.querySelector('.p-bad'); if (old) old.remove(); if (c.querySelector('.p-note')) S.clear(c); c.insertBefore(problem(text, again), c.firstChild); }
+function drawPayments(r) {
+  const box = S.clear($('pay-c')), open = (r.invoices || []).filter(i => i.amount > 0 && i.payment !== 'Paid').sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : a.invoiceNo < b.invoiceNo ? 1 : -1), n = S.phone() ? 5 : 10;
+  headRight('pay', S.link('', open.length > n ? 'All ' + open.length : 'All invoices', 'invoices.html'));
+  if (!open.length) box.appendChild(note('Every invoice is recorded as paid.'));
+  open.slice(0, n).forEach(i => {
+    const b = S.link('p-b k', 'Record', 'invoices.html?pay=' + encodeURIComponent(i.invoiceNo)); b.setAttribute('aria-label', 'Record payment for ' + i.invoiceNo);
+    box.appendChild(S.row(i.customer, [i.invoiceNo, S.money(i.currency, i.amount) + (i.paid > 0 ? ' (' + S.money(i.currency, i.left) + ' left)' : ''), S.day(i.date)].filter(Boolean).join(' · '), b));
+  });
+}
+function drawMonths(r) {
+  const box = S.clear($('mon-c')), t = S.today(), y = +t.slice(0, 4), m = +t.slice(5, 7) - 1;
+  for (let i = 0; i < 3; i++) {
+    const d = new Date(Date.UTC(y, m - i, 1)), k = d.toISOString().slice(0, 7), next = new Date(Date.UTC(y, m - i + 1, 1)), n = (r.invoices || []).filter(x => String(x.date).slice(0, 7) === k).length;
+    const name = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    box.appendChild(S.row(name, n ? n + (n === 1 ? ' invoice' : ' invoices') : i ? 'Not in the CRM yet' : 'Add the Excel file on 1 ' + S.MON[next.getUTCMonth()], S.el('span', n ? 'p-ok' : 'p-warn', n ? 'Added' : 'Not yet')));
+  }
+}
+function loadInvoices(ids) { S.read('inv_list', 0, r => LISTEN.forEach(f => f(r)), text => ids.forEach(id => failed(id, text, () => loadInvoices(ids)))); }
+
+// ---------- Contracts ----------
+function drawContracts(r) {
+  const box = S.clear($('con-c')), all = S.contracts(r.contracts), n = S.phone() ? 5 : 8;
+  headRight('con', S.link('', 'All', 'crm-c.html#customers'));
+  if (!all.length) box.appendChild(note('No quotes or contracts yet.'));
+  all.slice(0, n).forEach(c => box.appendChild(S.row(c.company, [S.shortNo(c.contractNo), c.machineTitle, S.money(c.currency, c.amount)].filter(Boolean).join(' · '), 'Open', once('C' + c.contractNo, () => S.openContract(c.contractNo)))));
+}
+function loadContracts() { S.read('crm_getAllContracts', 30000, drawContracts, text => failed('con', text, loadContracts)); }
+
+// ---------- by account ----------
+let drawnFor = '';
+function draw(u, pages) {
+  const day = u.role === 'admin' && u.readOnly !== true, inv = u.role !== 'admin' && pages.includes('invoices'), pay = inv && u.canRecordPayments === true, rec = inv && u.canRecordInvoices === true, key = [u.uid, u.role, day, pay, rec, pages.join()].join('|');
+  if (key === drawnFor) return; drawnFor = key;
+  const main = S.clear($('main')), parts = [], load = [];
+  if (day) { parts.push(block('fu', 'Follow up today'), block('wait', 'Waiting for your reply')); load.push(fu5Load, leadsLoad, loadTasks); }
+  LISTEN.length = 0; const ids = [];
+  if (pay) { parts.push(block('pay', 'Payments to record')); LISTEN.push(drawPayments); ids.push('pay'); }
+  if (rec) { const b = block('mon', 'Monthly invoices'); b.appendChild(S.link('p-b x', 'Add Excel file', 'invoices.html')); parts.push(b); LISTEN.push(drawMonths); ids.push('mon'); }
+  if (ids.length) load.push(() => loadInvoices(ids));
+  if (!day && !pay && !rec) {
+    const agent = u.role === 'agent', b = block('con', agent ? 'Your contracts' : 'Latest quotes and contracts');
+    if (!agent && pages.includes('generator')) b.insertBefore(S.link('p-b x', 'New quote or contract', 'generator.html'), b.firstChild);
+    parts.push(b); load.push(loadContracts);
+  }
+  main.className = parts.length > 1 ? 'p-two' : ''; if (parts.length === 1) parts[0].className = 'p-one';
+  parts.forEach(p => main.appendChild(p)); load.forEach(f => f());
+}
+(function () {
+  if (SenPage.mode() === 'legacy') { location.replace('crm-c.html'); return; }   // an old-key device keeps the CRM as it was
+  if (SenPage.mode() !== 'session') return;   // on the way to sign in
+  const u = Auth.user(), p = Auth.knownPages();
+  if (u && p.length) draw(u, p); else $('main').appendChild(note('Loading…'));
+  SenPage.ready.then(r => draw(r.user, r.pages));
+  setTimeout(() => { if (!drawnFor) S.clear($('main')).appendChild(note('Cannot reach the server. Check your connection and reload this page.', 'p-note p-bad')); }, 25000);
+})();

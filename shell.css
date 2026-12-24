@@ -1,0 +1,79 @@
+/* Sen shell.css v1.0 (2026-12-24): the shared menu and search box (.sh…) and the plain lists of home, find and more (.p-…). Colours and font of invoices.html. */
+.sh{--k:#111214;--m:#63656b;--l:#e4e4e0;--l2:#d3d3ce;--r:#ed262c;position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:4px;height:62px;padding:0 22px;background:#fff;border-bottom:1px solid var(--l);font-family:"Geist","Segoe UI",system-ui,Arial,sans-serif;color:var(--k);font-size:15px;line-height:1.3;box-sizing:border-box}
+.sh *{box-sizing:border-box}
+.sh-logo{width:34px;height:34px;flex:none;border-radius:9px;background:var(--r);color:#fff;font-weight:800;font-size:16px;display:grid;place-items:center;margin-right:10px;text-decoration:none}
+.sh-nav{display:flex;gap:4px;flex:none}
+.sh-nav a{padding:9px 14px;border-radius:10px;font-weight:600;color:var(--m);text-decoration:none;white-space:nowrap}
+.sh-nav a:hover{color:var(--k)}
+.sh-nav a.on{background:#f0f0ed;color:var(--k)}
+.sh-nav svg{display:none;width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.sh-find{flex:1;margin:0 0 0 14px;max-width:760px}
+.sh-find[hidden]{display:none}
+.sh-find input{width:100%;height:42px;border:1.5px solid var(--l2);border-radius:12px;background:#fff;color:var(--k);padding:0 14px;font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
+.sh-find input::placeholder{color:var(--m);opacity:1}
+.sh a:focus-visible,.sh input:focus-visible{outline:2px solid var(--k);outline-offset:1px}
+@media screen and (max-width:899px){
+.sh{position:static;height:auto;padding:14px 16px 6px;background:none;border:0}
+.sh-logo{display:none}
+.sh-find{margin:0;max-width:none}.sh-find input{height:50px;border-radius:14px}
+.sh-nav{position:fixed;left:0;right:0;bottom:0;z-index:9;gap:0;background:#fff;border-top:1px solid var(--l);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.sh-nav a,.sh-nav a.on{flex:1;min-width:0;padding:5px 0;text-align:center;font-size:12.5px;background:none}
+.sh-nav a.on{color:var(--r)}
+.sh-nav svg{display:block;margin:0 auto 2px}
+html.sh-on body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+@media print{.sh{display:none!important}}
+/* the pages that keep their old menu for a device with the old access key (until 30 Dec): crm, today, quick inquiry, and the phone page of Deals */
+html.sh-on .sh-old,html.sh-on .topbar.sh-x,html.sh-on .tab-bar.sh-x{display:none!important}
+/* the generator: a column that fills the screen */
+body.cp-preview-only .sh{display:none!important}
+html.sh-on body.cp-preview-only{padding-bottom:0}
+
+/* home, find, more */
+body.p{margin:0;background:#f6f6f4;color:#111214;font:16px/1.45 "Geist","Segoe UI",system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+.p *{box-sizing:border-box}
+.p [hidden]{display:none!important}
+.p main{max-width:1240px;margin:0 auto;padding:10px 22px 60px}
+.p h1{font-size:26px;font-weight:700;letter-spacing:-.6px;margin:14px 0 2px;overflow-wrap:anywhere}
+.p-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px;align-items:start}
+.p-one{max-width:720px}
+.p-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:18px 0 9px}
+.p-h h2{font-size:20px;font-weight:700;letter-spacing:-.4px;margin:0}
+.p-h a,.p-h button,.p-h span{font:inherit;font-size:15px;color:#63656b;background:none;border:0;padding:6px 0;white-space:nowrap}
+.p-h a,.p-h button{text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.p-c{background:#fff;border:1px solid #e4e4e0;border-radius:16px;overflow:hidden}
+.p .p-c>*+*{border-top:1px solid #e4e4e0}
+.p-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;min-height:66px;background:none;border:0;font:inherit;color:inherit;text-align:left;text-decoration:none}
+a.p-row,button.p-row,button.p-tx{cursor:pointer}
+a.p-row:hover,button.p-row:hover{background:#fafaf8}
+.p-tx{flex:1;min-width:0;display:block;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left}
+.p-t,.p-m{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-t{font-weight:600;font-size:16.5px}
+.p-m{color:#63656b;font-size:14.5px}
+.p-m.w{white-space:normal;overflow-wrap:anywhere}
+.p-g,.p-ok,.p-warn{flex:none;font-size:15px;color:#63656b}
+.p-ok{color:#12753f;font-weight:600}.p-warn{color:#96590a;font-weight:600}
+.p-bad{color:#cf1f25;font-weight:600;font-size:15px}
+.p-note{padding:16px 14px;color:#63656b}
+.p-b{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;border:1.5px solid #d3d3ce;background:#fff;color:#111214;font:inherit;font-weight:600;font-size:15.5px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.p-b.k{background:#111214;border-color:#111214;color:#fff}
+.p-b.x{background:#d42027;border-color:#d42027;color:#fff;width:100%;min-height:58px;font-size:17.5px;border-radius:16px;margin:12px 0 4px}
+.p-b:disabled{opacity:.55;cursor:default}
+.p-a{background:none;border:0;padding:4px 0;font:inherit;font-size:15px;color:#111214;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.p-acts{display:flex;gap:8px;margin:12px 0 4px;flex-wrap:wrap}
+.p-more{padding:0 14px 14px;border-top:0!important;font-size:15.5px}
+.p-ln{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.p-d{background:#fafaf8;border:1px solid #eeeeeb;border-radius:10px;padding:10px 12px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.p-more textarea{width:100%;font:inherit;font-size:16px;border:1px solid #111214;border-radius:10px;padding:10px 12px;margin:6px 0}
+.p summary.p-row{list-style:none;cursor:pointer}.p summary::-webkit-details-marker{display:none}
+.p details .p-row+.p-row,.p details summary+.p-row{border-top:1px solid #eeeeeb;padding-left:30px}
+.p :focus-visible{outline:2px solid #111214;outline-offset:-2px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111214;color:#fff;border-radius:12px;padding:12px 18px;font-size:15.5px;font-weight:500;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:70}
+#toast.show{opacity:1}#toast.error{background:#cf1f25}
+@media screen and (max-width:899px){.p main{padding:0 16px 24px}.p-two{display:block}.p-acts .p-b{flex:1;padding:0 8px}#toast{bottom:100px;width:max-content}}
+@media screen and (min-width:1200px){body.p{zoom:1.1}}@media screen and (min-width:1500px){body.p{zoom:1.25}}
+.p-gap{height:12px}.p-who{flex:1;align-self:center;min-width:200px}
+@media screen and (min-width:900px){html.sh-on body.gx:not(.cp-preview-only) #app{height:calc(100vh - 62px)}}
+@media screen and (max-width:899px){html.sh-on .save{bottom:calc(74px + env(safe-area-inset-bottom))}}
+/* a contract opened from a list on a phone: the page was empty there (the phone layout hides the preview until "Live Preview" is pressed) */
+@media screen{body.gx.cp-preview-only #preview-panel{display:flex!important}}

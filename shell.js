@@ -1,0 +1,113 @@
+/* Sen shell.js v1.0 (2026-12-24) - the shared top part of every page: one menu (Home, Customers, New, Invoices, More) and one search box.
+ * On a phone the menu is fixed at the bottom, on a desktop it is at the top. Loaded as the first element of <body>, after auth.js:
+ *   <script src="shell.js" data-tab="home"></script>        data-tab: home | customers | new | invoices | more | find | today | crm (the CRM page: by its #part)
+ * Only for a signed-in account; a device that still uses the old access key keeps the page's own menu (html without the class "sh-on").
+ * A person sees only what the account may open (Auth.knownPages); the backend decides what is really allowed.
+ * window.Sen holds the few helpers that home, find and more share. Everything goes on screen with textContent. No secrets in this file. */
+(function (global) {
+  'use strict';
+  var A = global.Auth, doc = global.document, me = doc.currentScript, TAB = (me && me.getAttribute('data-tab')) || '';
+
+  /* ---------- helpers ---------- */
+  function el(tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; }
+  function add(p) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) p.appendChild(arguments[i]); return p; }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+  function link(cls, text, href) { var a = el('a', cls, text); a.href = href; return a; }
+  function button(cls, text, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  // One line of a list: name, small line below, something on the right. open = the whole line can be pressed (address or function).
+  function row(title, meta, right, open) {
+    var r = typeof open === 'string' ? link('p-row', null, open) : open ? button('p-row', null, open) : el('div', 'p-row');
+    return add(r, add(el('span', 'p-tx'), el('span', 'p-t', title), meta ? el('span', 'p-m', meta) : null), right && right.nodeType ? right : right ? el('span', 'p-g', right) : null);
+  }
+  function money(cur, n) { n = Number(String(n == null ? '' : n).replace(/,/g, '')); return n ? (cur || '') + ' ' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''; }
+  // A sheet date → Malaysia's calendar date "YYYY-MM-DD" ('' when it is not a date)
+  function iso(v) {
+    var s = String(v == null ? '' : v).trim(), m = /^(\d{4}-\d{2}-\d{2})$/.exec(s); if (m) return m[1];
+    m = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/.exec(s); if (m) return (m[3].length < 3 ? '20' + m[3] : m[3]) + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    var d = new Date(s); return !s || isNaN(d) ? '' : d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
+  }
+  function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }); }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function day(v) { var d = iso(v); return !d ? '' : Number(d.slice(8)) + ' ' + MON[Number(d.slice(5, 7)) - 1] + (d.slice(0, 4) === today().slice(0, 4) ? '' : ' ' + d.slice(0, 4)); }
+  function shortNo(no) { var m = /(\d{2}-\d{1,6}(?:\s*\([^)]*\))?)\s*$/.exec(String(no || '')); return m ? m[1] : String(no || ''); }
+  // The plain word for a contract's status (the CRM's own lists, crm.html WON_STATUSES / LOST_STATUSES)
+  var SIGNED = ['Confirmed', 'Deposit Received', 'In Production', 'Ready to Ship', 'Awaiting Payment', 'Delivered', 'Closed (Won)', 'Sales Contract'];
+  function status(c) {
+    var s = String(c.status || '');
+    if (s === 'Lost' || s === 'Cancelled') return ['Lost', 'p-g'];
+    if (s === 'Closed (Paid)') return ['Paid', 'p-ok'];
+    if (c.signedDate || SIGNED.indexOf(s) >= 0) return ['Signed', 'p-ok'];
+    if (/^on hold$/i.test(s)) return ['On hold', 'p-g'];
+    return s === 'Price List' ? ['Price list', 'p-g'] : ['Quoted', 'p-warn'];
+  }
+  // The same number twice in the sheets: the newest one counts (as in the CRM). Newest first.
+  function contracts(list) {
+    var by = {}, out = [];
+    function at(c) { var t = Date.parse(c.savedAt); return isNaN(t) ? 0 : t; }
+    (list || []).forEach(function (c) {
+      if (!c || !String(c.company || '').trim()) return;
+      var k = String(c.contractNo || '').trim(); if (!k) return;
+      if (by[k] === undefined) { by[k] = out.length; out.push(c); } else if (at(c) > at(out[by[k]])) out[by[k]] = c;
+    });
+    return out.sort(function (a, b) { var x = iso(a.date), y = iso(b.date); return x < y ? 1 : x > y ? -1 : at(b) - at(a); });
+  }
+  function openContract(no) { global.open('generator.html?preview=' + encodeURIComponent(no), '_blank'); }   // as the CRM does (openContractPDF)
+
+  // Read a list. Kept in this tab, so the next page shows it at once; it is then read again and shown again when it changed.
+  // show(answer); fail(short text, refused). ask again only after freshMs.
+  function read(action, freshMs, show, fail) {
+    var k = 'sen_q_' + action, u = A.user() || {}, old = null, done = false;
+    try { old = JSON.parse(global.sessionStorage.getItem(k) || 'null'); } catch (e) {}
+    if (old && old.uid !== u.uid) old = null;
+    if (old) { show(old.v); if (Date.now() - old.at < freshMs) return; }
+    var late = setTimeout(function () { bad('No answer from the server.'); }, 60000);
+    function bad(text, refused) { if (done) return; done = true; clearTimeout(late); fail(text, !!refused); }
+    A.get(action, {}).then(function (r) {
+      if (!r || r.ok === false || r.error) { bad(A.message(r), r && r.code === 'FORBIDDEN'); return; }
+      clearTimeout(late); done = true;
+      try { global.sessionStorage.setItem(k, JSON.stringify({ uid: u.uid, at: Date.now(), v: r })); } catch (e) { try { global.sessionStorage.removeItem(k); } catch (x) {} }
+      if (!old || JSON.stringify(old.v) !== JSON.stringify(r)) show(r);
+    }, function (e) { if (!/^(AUTH_|BAD_TOKEN$)/.test((e && e.code) || '')) bad((e && e.message) || 'No answer from the server.'); });
+  }
+
+  global.Sen = Object.freeze({ el: el, add: add, clear: clear, link: link, button: button, row: row, money: money, iso: iso, today: today, day: day, MON: MON, shortNo: shortNo,
+    status: status, contracts: contracts, openContract: openContract, read: read, phone: function () { return global.innerWidth < 900; } });
+
+  /* ---------- the menu and the search box ---------- */
+  if (!A || !A.hasSession() || global.__senRedirect) return;
+  // The old first screens give way to Home: the plain address of the CRM and of Today (bookmarks, phone icons). With a #part or a ?question they open as before.
+  var part = global.location.hash.slice(1);
+  if ((TAB === 'crm' && !/^(customers|customer=.+|crm|snapshot|target|dashboard|funnel|reps|inquiries|settings)$/.test(part) || TAB === 'today' && !part) && !global.location.search) { global.__senRedirect = 1; global.location.replace('home.html'); return; }
+  doc.documentElement.classList.add('sh-on');
+  var ITEMS = [
+    ['home', '', 'Home', 'home.html', 'M3 11 12 4l9 7v9h-6v-6H9v6H3z'],
+    ['customers', 'crm', 'Customers', 'crm-c.html#customers', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 7M19 15c2 1 3 3 3 6'],
+    ['new', 'generator', 'New', 'generator.html', 'M12 5v14M5 12h14'],
+    ['invoices', 'invoices', 'Invoices', 'invoices.html', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
+    ['more', '', 'More', 'more.html', 'M5 12h.01M12 12h.01M19 12h.01']];
+  function icon(d) {
+    var s = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p); return s;
+  }
+  function now() { return TAB === 'find' ? 'customers' : TAB === 'today' ? 'more' : TAB !== 'crm' ? TAB : /^#(snapshot|target|dashboard|funnel|reps|inquiries|settings)\b/.test(global.location.hash) ? 'more' : 'customers'; }
+  var nav = el('nav', 'sh-nav'), form = el('form', 'sh-find'), box = el('input');
+  nav.setAttribute('aria-label', 'Main menu');
+  form.setAttribute('role', 'search');
+  box.type = 'search'; box.name = 'q'; box.id = 'sh-q'; box.maxLength = 80; box.autocomplete = 'off'; box.placeholder = 'Search customer, contract or invoice'; box.setAttribute('aria-label', box.placeholder);
+  form.appendChild(box);
+  form.addEventListener('submit', function (e) { e.preventDefault(); if (TAB !== 'find' && box.value.trim()) global.location.href = 'find.html?q=' + encodeURIComponent(box.value.trim()); });
+  function draw() {
+    var pages = A.knownPages(), on = now(); clear(nav);
+    ITEMS.forEach(function (i) {
+      if (i[1] && pages.indexOf(i[1]) < 0) return;
+      var a = link(i[0] === on ? 'on' : '', null, i[3]); if (i[0] === on) a.setAttribute('aria-current', 'page');
+      nav.appendChild(add(a, icon(i[4]), el('span', null, i[2])));
+    });
+    form.hidden = pages.length > 0 && pages.indexOf('crm') < 0;   // no customers for this account: nothing to search
+  }
+  draw();
+  doc.addEventListener('sen-pages', draw); global.addEventListener('hashchange', draw);
+  var top = add(el('div', 'sh'), link('sh-logo', 'S', 'home.html'), nav, form);
+  top.firstChild.setAttribute('aria-label', 'Home');
+  doc.body.insertBefore(top, doc.body.firstChild);
+})(window);

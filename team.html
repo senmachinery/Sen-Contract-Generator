@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-btNwU1OKWK8I3rEcJg1Mip2EqbDTkShK4kesc43yZ2s='; style-src 'sha256-Pzd78IyEnRnBGkW0M3AQu19pbr0HTmiGsuHhA7KcQBc=' https://fonts.googleapis.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-btNwU1OKWK8I3rEcJg1Mip2EqbDTkShK4kesc43yZ2s='; style-src 'self' 'sha256-Pzd78IyEnRnBGkW0M3AQu19pbr0HTmiGsuHhA7KcQBc=' https://fonts.googleapis.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none';">
 <title>Sen Deals v1.4</title>
 <!-- Sen Deals v1.3.1 (2026-12-22, account login, plan 12 package F2): the phone page of the CRM's Deals tab. Signs in through auth.js
      (sid in the URL, from login.html); the old personal-link keys (sen_team_key / sen_team_url) and any #k=… in the address are removed.
@@ -76,9 +76,12 @@
   [hidden] { display:none !important; }
 @media screen and (max-width:1199px){body{zoom:1.15}}@media screen and (min-width:1200px){body{zoom:1.25}}@media screen and (min-width:1500px){body{zoom:1.35}}
 </style>
+<link rel="stylesheet" href="shell.css">
 </head>
 <body>
-<header><h1>Sen Deals<span class="ver">v1.4</span></h1><span id="hello"></span></header>
+<script src="auth.js"></script>
+<script src="shell.js" data-tab="more"></script>
+<header class="sh-old"><h1>Sen Deals<span class="ver">v1.4</span></h1><span id="hello"></span></header>
 <main>
   <div id="notice" class="notice" hidden></div>
 
@@ -127,7 +130,6 @@
     <footer><button class="btn sec" type="button" id="signout">Sign out on this phone</button></footer>
   </section>
 </main>
-<script src="auth.js"></script>
 
 <section id="panel" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="p-title">

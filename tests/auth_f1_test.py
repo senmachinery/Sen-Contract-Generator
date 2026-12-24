@@ -340,7 +340,7 @@ def email_code_sales_remember_and_old_key_removed(browser, base):
     env.page.wait_for_selector("#form-code:not([hidden])")
     env.page.check("#remember")
     env.page.fill("#code", "123456"); env.page.click("#btn-verify")
-    env.page.wait_for_url(re.compile(r"127\.0\.0\.1:\d+/Sen-Contract-Generator/deals\.html"))   # evil next ignored; sales -> deals.html (F2)
+    env.page.wait_for_url(re.compile(r"127\.0\.0\.1:\d+/Sen-Contract-Generator/home\.html"))   # evil next ignored; everybody -> home.html
     st = env.storage()
     assert "sen_sid" in st["localStorage"] and "sen_sid" not in st["sessionStorage"], st
     assert "sen_api_token" not in st["localStorage"], "non-admin sign-in must delete sen_api_token"
@@ -438,8 +438,8 @@ def users_pending_list_and_xss_is_text(browser, base):
         assert XSS in names, names                        # shown literally, not executed
         assert env.page.evaluate("window.__xss") is None
         assert env.page.locator("img[src='x']").count() == 0
-        nav = env.page.locator("#nav a").all_inner_texts()
-        assert nav == ["Today", "CRM", "Deals", "Users", "Quick inquiry"], nav
+        nav = [t.strip() for t in env.page.locator(".sh-nav a").all_inner_texts()]
+        assert nav == ["Home", "Customers", "New", "More"], nav
         sw = env.page.evaluate("document.documentElement.scrollWidth"); vw = env.page.evaluate("innerWidth")
         assert sw <= vw, "horizontal scroll %s > %s" % (sw, vw)
         shot(env, "users_pending_%s.png" % tag)
@@ -602,7 +602,7 @@ def sales_session_cannot_use_users_page(browser, base):
     env.page.wait_for_selector("#blocked:not([hidden])")
     assert "Not available for your account." in env.page.inner_text("#blocked")
     assert not any(c["action"] == "auth_users" for c in env.fake.calls)
-    assert env.page.locator("#nav a", has_text="Users").count() == 0
+    assert "Users" not in "".join(env.page.locator(".sh-nav a").all_inner_texts())
     shot(env, "users_sales_blocked_desktop.png")
     env.close()
 
@@ -671,7 +671,7 @@ def forbidden_and_server_errors_shown_as_text(browser, base):
 def logout_clears_everything(browser, base):
     env = admin_env(browser, base)
     env.page.evaluate("() => { sessionStorage.setItem('sen_login_pending', 'x'); localStorage.setItem('sen_team_key', 'x'); localStorage.setItem('sen_team_url', 'x'); }")
-    env.page.click("#btn-signout")
+    env.page.evaluate("Auth.logout()")   # Sign out is on more.html (tests/home_test.py)
     env.page.wait_for_url(re.compile(r"/login\.html$"))
     st = env.storage()
     assert not any(k.startswith("sen_sid") or k in ("sen_user", "sen_login_pending", "sen_team_key", "sen_team_url") for s in st.values() for k in s), st
@@ -702,7 +702,7 @@ def safe_next_blocks_open_redirects(browser, base):
         e2.page.fill("#email", "chong@example.com"); e2.page.click("#btn-send")
         e2.page.wait_for_selector("#form-code:not([hidden])")
         e2.page.fill("#code", "123456"); e2.page.click("#btn-verify")
-        e2.page.wait_for_url(re.compile(r"127\.0\.0\.1:\d+/Sen-Contract-Generator/deals\.html"))   # sales home (F2)
+        e2.page.wait_for_url(re.compile(r"127\.0\.0\.1:\d+/Sen-Contract-Generator/home\.html"))
         e2.close()
     env.close()
 

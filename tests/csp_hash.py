@@ -36,7 +36,7 @@ def fixed(html):
     def repl(m):
         csp = m.group(1)
         csp = re.sub(r"script-src [^;]*", "script-src 'self' " + " ".join(scripts), csp)
-        csp = re.sub(r"style-src [^;]*", "style-src " + " ".join(styles) + " https://fonts.googleapis.com", csp)
+        csp = re.sub(r"style-src [^;]*", "style-src 'self' " + " ".join(styles) + " https://fonts.googleapis.com", csp)
         csp = re.sub(r"connect-src [^;]*", "connect-src " + backend_dir() + " https://script.googleusercontent.com", csp)
         csp = csp.rstrip().rstrip(";") + ";"
         return '<meta http-equiv="Content-Security-Policy" content="' + csp + '">'

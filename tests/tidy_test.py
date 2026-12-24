@@ -77,7 +77,7 @@ class Fake(f3.Fake):
 
 
 class Env(f3.Env):
-    def __init__(self, br, fake, ident="admin", phone=False, page="crm-c.html", wait=True):
+    def __init__(self, br, fake, ident="admin", phone=False, page="crm-c.html#snapshot", wait=True):
         f3.DESKTOP, keep = (PHONE if phone else DESK), f3.DESKTOP
         try:
             super().__init__(br, fake, ident)
@@ -93,7 +93,7 @@ class Env(f3.Env):
             self.page.wait_for_timeout(500)
 
     def inq(self):
-        self.page.click(".tab[data-tab=inquiries]"); self.page.wait_for_timeout(300)
+        self.page.evaluate("document.querySelector('.tab[data-tab=inquiries]').click()"); self.page.wait_for_timeout(300)
         return self
 
     def card(self, key):
@@ -129,9 +129,10 @@ PAGES = {"admin": ["deals", "users", "invoices"], "sales": ["deals"], "agent": [
 
 @test
 def tabs_for_every_role(br):
+    """v2.83: the old tabs are only for a device with the old access key; signed-in accounts have the shared menu (tests/home_test.py)"""
     keep = {k: list(v) for k, v in f3.PAGES_OF.items()}
     try:
-        for ident, nav, more in [("admin", True, 4), ("sales", False, 3), ("clerk", True, 3), ("agent", False, 4), ("legacy-admin", True, 4)]:
+        for ident, nav, more in [("legacy-admin", True, 4)]:
             who = "sales" if ident == "clerk" else ident
             if who in f3.PAGES_OF:
                 f3.PAGES_OF[who] = [p for p in keep[who] if p != "invoices"] + (["invoices"] if nav else [])
@@ -193,8 +194,9 @@ def gone_means_gone(br):
         src = (f3.ROOT / page).read_text(encoding="utf-8")
         for w in ("jsdelivr", "importmap", "factory3d", "f3dOpen", 'data-tab="pipeline"', 'data-tab="tasks"', 'data-tab="packs"', 'id="tab-invoices"', "tasks-count", "pipeline-count"):
             assert w not in src, (page, w)
-    for h in ("#pipeline", "#tasks", "#factory3d", "#packs", "#invoices", "#nonsense", '#"]x', "", "#snapshot"):
-        e = Env(br, Fake(), page="crm-c.html" + h); assert e.page.is_visible("#tab-snapshot"), h; e.end()
+    for h in ("#pipeline", "#tasks", "#nonsense", '#"]x', ""):   # a part that is gone: the first screen
+        e = Env(br, Fake(), page="crm-c.html" + h, wait=False); e.page.wait_for_url("**/home.html"); e.end()
+        e = Env(br, Fake(), "legacy-admin", page="crm-c.html" + h); assert e.page.is_visible("#tab-snapshot"), h; e.end()
     for h, t in (("#inquiries", "inquiries"), ("#customers", "crm"), ("#funnel", "funnel")):
         e = Env(br, Fake(), page="crm-c.html" + h); assert e.page.is_visible("#tab-" + t) and (t != "inquiries" or e.card("L1").count() == 1), h; e.end()
     e = Env(br, Fake(), "sales", page="crm-c.html#reps"); assert e.page.is_visible("#tab-snapshot"); e.end()
@@ -233,7 +235,7 @@ def the_list(br):
             f.list["items"] = [x for x in f.list["items"] if x["id"] != "L5"]; f.tasks = [t for t in f.tasks if "Manual" not in t["customer"]]
             e.page.evaluate("TASKS_STATE.tasks=TASKS_STATE.tasks.filter(t=>!/Manual/.test(t.customer));rebuildInquiriesFromTasks();leadsLoad()"); e.page.wait_for_timeout(400)
             e.shot("inquiries_%s.png" % ("phone" if phone else "desktop")); e.shot("inquiries_%s_full.png" % ("phone" if phone else "desktop"), True)
-            e.page.click(".tab[data-tab=snapshot]"); e.page.wait_for_timeout(200); e.shot("today_%s.png" % ("phone" if phone else "desktop"), True)
+            e.page.evaluate("document.querySelector('.tab[data-tab=snapshot]').click()"); e.page.wait_for_timeout(200); e.shot("today_%s.png" % ("phone" if phone else "desktop"), True)
         e.end()
 
 

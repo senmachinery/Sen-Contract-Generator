@@ -1,0 +1,155 @@
+/* Sen find.js v1.0 (2026-12-24) - find.html: one search for a customer name, a contract number or an invoice number, and the page of one customer.
+ * Reads the lists the CRM already has (crm_getAllContracts, customerDB, inv_list, crm_getFollowups); the backend decides what this person gets, and
+ * a refused list is simply left out. One customer = the same name whatever the case, dots, spaces or PT / Sdn Bhd; when a name exists with two
+ * different company forms (PT X and X Sdn Bhd) they stay apart. Everything goes on screen with textContent. */
+(function () {
+  'use strict';
+  var S = window.Sen, A = window.Auth, main = document.getElementById('main'), box = document.getElementById('sh-q');
+  var D = { con: null, cust: null, inv: null, fu: null }, ERR = {}, G = null, want = new URLSearchParams(location.search), picked = want.get('c') || '', all = {}, seen = '', timer = 0;
+
+  /* ---------- names ---------- */
+  var FORMS = [[/\b(sdn|sendirian)\b.*$|\bs\s*\/?\s*b\b$|\bbhd\b$/, 'sdnbhd'], [/\b(pte|private)\s+(ltd|limited)$/, 'pte'], [/\bpvt\b.*$/, 'pvt'], [/\b(co\s+)?(ltd|limited)$/, 'ltd'], [/\b(co|company)\s+(inc|corp)$/, 'inc'], [/\b(inc|incorporated|corp|corporation)$/, 'inc'], [/\b(llc|gmbh|tbk|jsc|kk)$/, 'other']];
+  var KNOWN = {};
+  function name(s) {   // → { full: 'ptorchidduta', core: 'orchidduta', form: 'pt' }
+    s = String(s || ''); if (KNOWN[s]) return KNOWN[s];
+    var t = s.normalize('NFKC').toLowerCase().replace(/&/g, ' and ').replace(/[.'’`]/g, '').replace(/[^\p{L}\p{N}/]+/gu, ' ').trim(), full = t.replace(/[^\p{L}\p{N}]/gu, ''), form = '';
+    var m = /^(pt|cv|ud)\s+(?=\S)/.exec(t) || /\s(pt|cv)$/.exec(t); if (m) { form = m[1]; t = t.replace(m[0], ''); }
+    FORMS.forEach(function (f) { var u = t.replace(f[0], '').trim(); if (u && u !== t) { t = u; form = form || f[1]; } });
+    return (KNOWN[s] = { full: full, core: t.replace(/[^\p{L}\p{N}]/gu, '') || full, form: form });
+  }
+
+  /* ---------- customers ---------- */
+  function build() {   // the names of the lists → groups
+    var cons = S.contracts(D.con && D.con.contracts), cust = (D.cust && D.cust.customers) || [], forms = {}, by = {}, list = [], byNo = {};
+    function note(co) { var n = name(co); if (n.core) { var f = forms[n.core] = forms[n.core] || {}; if (n.form) f[n.form] = 1; } }
+    cust.forEach(function (c) { note(c.company); }); cons.forEach(function (c) { note(c.company); });
+    function key(co) { var n = name(co), f = Object.keys(forms[n.core] || {}); return n.core ? n.core + (f.length > 1 ? '|' + n.form : '') : ''; }
+    function group(co) { var k = key(co); if (!k) return null; if (!by[k]) { by[k] = { key: k, core: name(co).core, name: '', names: {}, file: null, con: [], inv: [], fu: [] }; list.push(by[k]); } by[k].names[co] = 1; return by[k]; }
+    cust.forEach(function (c) { var g = group(String(c.company || '').trim()); if (g && (!g.file || (!g.file.tel && c.tel))) { g.file = Object.assign({}, g.file || {}, c); g.name = g.name || c.company; } });
+    cons.forEach(function (c) { var g = group(String(c.company).trim()); if (g) { g.con.push(c); g.name = g.name || c.company; byNo[String(c.contractNo).trim()] = g; } });
+    // The invoice list uses short names: the linked contract says whose it is, else the same name. Never a guess: a name that only begins alike stays a customer of its own.
+    ((D.inv && D.inv.invoices) || []).forEach(function (i) {
+      var g = null; (i.contracts || []).some(function (no) { return (g = byNo[no] || null); });
+      if (!g) g = by[key(i.customer)];
+      g = g || group(String(i.customer || '').trim() || i.invoiceNo); if (!g) return; g.name = g.name || i.customer || i.invoiceNo; g.inv.push(i);
+    });
+    ((D.fu && D.fu.followups) || []).forEach(function (f) { var g = by[key(f.customer)] || byNo[String(f.contractNo || '').trim()]; if (g) g.fu.push(f); });
+    list.forEach(function (g) { g.inv.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }); g.fu.sort(function (a, b) { var x = S.iso(a.date), y = S.iso(b.date); return x < y ? 1 : x > y ? -1 : 0; }); });
+    G = list; G.byNo = byNo; G.of = function (co) { return by[key(co)]; };
+  }
+
+  /* ---------- search ---------- */
+  function flat(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function num(no) { var m = /(\d{2})-(\d{1,6})\s*((?:\([^)]*\))?[A-Z]?)\s*$/i.exec(String(no || '')); return m ? { y: m[1], n: m[2], x: flat(m[3]) } : null; }
+  // How well a number answers the question: 3 = exactly this one, 1 = begins like it, 0 = no
+  function hitNo(no, q) {
+    var f = flat(q), a = flat(no); if (!/\d/.test(q) || f.length < 3) return 0;
+    if (a === f) return 3;
+    var m = /^\D*?(?:(\d{2})\s*[-\/ ]\s*)?(\d{3,6})\s*(\(?[a-z]?\)?)$/i.exec(q.trim()), p = num(no);
+    if (m && p && (!/[a-z]/i.test(q.slice(0, q.search(/\d/))) || a.indexOf(flat(q.slice(0, q.search(/\d/)))) >= 0)) {
+      if (m[1] && m[1] !== p.y) return 0;
+      if (m[2] === p.n) return !m[3] || flat(m[3]) === p.x ? 3 : 0;
+      return m[2].length >= 3 && p.n.indexOf(m[2]) === 0 && !m[3] ? 1 : 0;
+    }
+    return f.length >= 5 && a.indexOf(f) >= 0 ? (a.slice(-f.length) === f ? 3 : 1) : 0;
+  }
+  function search(q) {   // → [{ g, why }]
+    var out = [], best = 0, n = name(q), words = q.normalize('NFKC').toLowerCase().replace(/[.'’`]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    G.forEach(function (g) {
+      var why = '', s = 0;
+      g.con.forEach(function (c) { var h = hitNo(c.contractNo, q); if (h > s) { s = h; why = S.shortNo(c.contractNo) + ' · ' + (c.machineTitle || ''); } });
+      g.inv.forEach(function (i) { var h = hitNo(i.invoiceNo, q); if (h > s) { s = h; why = i.invoiceNo + ' · ' + S.money(i.currency, i.amount); } });
+      var names = Object.keys(g.names).concat(g.name).map(name), t = 0;
+      if (n.full.length > 1) names.forEach(function (x) {
+        if (x.full === n.full || x.core === n.core) t = Math.max(t, 2.5);
+        else if (x.full.indexOf(n.full) >= 0 || (n.core.length > 1 && x.core.indexOf(n.core) >= 0) || (words.length > 1 && words.every(function (w) { return x.full.indexOf(w) >= 0; }))) t = Math.max(t, 2);
+      });
+      if (t >= s) { s = t; why = t ? '' : why; }
+      if (s) { out.push({ g: g, s: s, why: why }); best = Math.max(best, s); }
+    });
+    if (best === 3) out = out.filter(function (x) { return x.s >= 2; });   // the number itself was found: leave out the ones that only begin like it
+    return out.sort(function (a, b) { return b.s - a.s || latest(b.g).localeCompare(latest(a.g)) || a.g.name.localeCompare(b.g.name); });
+  }
+  function latest(g) { return g.con.length ? S.iso(g.con[0].date) : g.inv.length ? String(g.inv[0].date) : ''; }
+
+  /* ---------- country and telephone (short form of the CRM's own rules) ---------- */
+  var COUNTRY = [['Indonesia', /indonesia|jakarta|surabaya|bandung|tangerang|semarang|medan|bekasi|bogor|cikarang|karawang|sidoarjo/, '62'], ['Malaysia', /malaysia|selangor|penang|pinang|johor|kuala lumpur|klang|ipoh|melaka|kedah|perak|sabah|sarawak|puchong|shah alam|petaling|sdn\.? ?bhd/, '60'], ['Singapore', /singapore|pte\.? ?ltd/, '65'], ['Korea', /korea|seoul|busan|incheon|gyeonggi/, '82'], ['Japan', /japan|tokyo|osaka|nagoya/, '81'], ['Vietnam', /viet ?nam|hanoi|ho chi minh|hcmc|binh duong|dong nai/, '84'], ['Thailand', /thailand|bangkok|samut|chonburi/, '66'], ['Philippines', /philippines|manila|cebu|quezon|cavite|laguna/, '63'], ['India', /\bindia\b|mumbai|chennai|delhi|bangalore|pune|gujarat/, '91'], ['Bangladesh', /bangladesh|dhaka/, '880'], ['Pakistan', /pakistan|karachi|lahore/, '92'], ['Sri Lanka', /sri lanka|colombo/, '94'], ['Myanmar', /myanmar|yangon/, '95'], ['Cambodia', /cambodia|phnom penh/, '855'], ['Australia', /australia|sydney|melbourne/, '61'], ['Taiwan', /taiwan|taipei|taichung/, '886'], ['Hong Kong', /hong kong/, '852'], ['China', /\bchina\b|shanghai|guangzhou|shenzhen/, '86']];
+  function country(g) {
+    var own = {}, n = Object.keys(g.names).concat(g.name), i; try { own = JSON.parse(localStorage.getItem('sen_crm_country_overrides') || '{}') || {}; } catch (e) {}   // set by hand in the CRM
+    for (i = 0; i < n.length; i++) if (own[n[i]]) return String(own[n[i]]);
+    var t = ((g.file && g.file.addr) || '') + ' ' + n.join(' '), hit = COUNTRY.filter(function (c) { return c[1].test(t.toLowerCase()); })[0];
+    return hit ? hit[0] : n.some(function (x) { return name(x).form === 'pt'; }) ? 'Indonesia' : '';
+  }
+  function wa(tel, land) {   // country code + number, as waNumber() in crm.html
+    var d = String(tel || '').split(/[\/,;]| or /i)[0].replace(/[^0-9+]/g, ''); if (!d) return '';
+    if (d[0] === '+') return d.slice(1); if (d.slice(0, 2) === '00') return d.slice(2);
+    return d[0] === '0' ? ((COUNTRY.filter(function (c) { return c[0] === land; })[0] || [0, 0, '60'])[2]) + d.slice(1) : d;
+  }
+
+  /* ---------- on screen ---------- */
+  function head(title, right) { return S.add(S.el('div', 'p-h'), S.el('h2', null, title), right); }
+  function part(id, title, items, n, line) {   // the first n, then "All 6"
+    var c = S.el('div', 'p-c'), s = S.el('section'), show = all[id] ? items : items.slice(0, n); s.id = id;
+    show.forEach(function (x) { c.appendChild(line(x)); });
+    return S.add(s, head(title, items.length > n && !all[id] ? S.button('', 'All ' + items.length, function () { all[id] = true; draw(); }) : null), c);
+  }
+  function customer(g, q) {
+    var f = g.file || {}, land = country(g), tel = String(f.tel || '').trim(), num = wa(tel, land), pages = A.knownPages(), who = f.defaultRep || (g.con.filter(function (c) { return c.salesRep; })[0] || {}).salesRep || '';
+    var left = S.el('div'), right = S.el('div'), acts = S.el('div', 'p-acts'), two = S.add(S.el('div', 'p-two'), left, right), n = S.phone() ? 5 : 8, a;
+    S.add(left, S.el('h1', null, g.name), S.el('div', 'p-m w', [land, who && 'customer of ' + who].filter(Boolean).join(' · ')), [f.attn, tel, f.email].some(Boolean) ? S.el('div', 'p-m w', [f.attn, tel, f.email].filter(Boolean).join(' · ')) : null, acts);
+    if (num.length >= 8) { a = S.link('p-b k', 'WhatsApp', 'https://wa.me/' + num); a.target = '_blank'; a.rel = 'noopener'; S.add(acts, a, S.link('p-b', 'Call', 'tel:+' + num)); }
+    if (pages.indexOf('generator') >= 0) acts.appendChild(S.link('p-b', 'New quote', 'generator.html?customer=' + encodeURIComponent(g.name) + '&autofill=true'));
+    acts.appendChild(S.link('p-b', 'Details', 'crm-c.html#customer=' + encodeURIComponent(g.con.length ? g.con[0].company : g.name)));
+    if (g.con.length) {
+      var cs = g.con.slice().sort(function (x, y) { return (q ? hitNo(y.contractNo, q) : 0) - (q ? hitNo(x.contractNo, q) : 0); });   // the number that was typed stands first
+      left.appendChild(part('f-con', 'Quotes and contracts', cs, n, function (c) { var s = S.status(c); return S.row(c.machineTitle || 'Contract', [S.shortNo(c.contractNo), S.money(c.currency, c.amount), S.day(c.date)].filter(Boolean).join(' · '), S.el('span', s[1], s[0]), function () { S.openContract(c.contractNo); }); }));
+    } else if (D.con) S.add(left, head('Quotes and contracts'), S.add(S.el('div', 'p-c'), S.el('div', 'p-note', 'None yet.')));
+    if (g.inv.length) {
+      var is = g.inv.slice().sort(function (x, y) { return (q ? hitNo(y.invoiceNo, q) : 0) - (q ? hitNo(x.invoiceNo, q) : 0); }), u = A.user() || {};
+      right.appendChild(part('f-inv', 'Invoices and payments', is, n, function (i) {
+        var paid = i.payment === 'Paid', pays = (i.payments || []).map(function (p) { return 'paid ' + S.day(p.date); }), t = [S.money(i.currency, i.amount), S.day(i.date)].concat(pays.slice(-1)).filter(Boolean).join(' · ');
+        return S.row(i.invoiceNo, t, paid ? S.el('span', 'p-ok', 'Paid') : i.amount > 0 && u.canRecordPayments === true ? S.link('p-b', 'Record', 'invoices.html?pay=' + encodeURIComponent(i.invoiceNo)) : S.el('span', 'p-warn', i.paid > 0 ? 'Part paid' : 'Not recorded'));
+      }));
+    }
+    if (g.fu.length) right.appendChild(part('f-fu', S.phone() ? 'Last contact' : 'Contact history', g.fu, S.phone() ? 1 : 5, function (x) { var r = S.row([S.day(x.date), x.type].filter(Boolean).join(' · '), [x.description, x.outcome].filter(Boolean).join('. ')); if (r.querySelector('.p-m')) r.querySelector('.p-m').classList.add('w'); return r; }));
+    else if (D.fu) S.add(right, head('Last contact'), S.add(S.el('div', 'p-c'), S.el('div', 'p-note', 'Nothing noted yet.')));
+    return two;
+  }
+  function draw() {
+    var q = box ? box.value.trim() : '', loading = !D.con && !ERR.con || !D.cust && !ERR.cust || inv && !D.inv && !ERR.inv; S.clear(main);
+    Object.keys(ERR).forEach(function (k) { if (ERR[k] && ERR[k] !== 'refused') main.appendChild(S.add(S.el('div', 'p-note p-bad', { con: 'Could not load the contracts: ', cust: 'Could not load the customer file: ', inv: 'Could not load the invoices: ', fu: 'Could not load the contact history: ' }[k] + ERR[k] + ' '), S.button('p-a', 'Try again', function () { ERR[k] = ''; load(k); draw(); }))); });
+    if (picked && G) { var g = G.of(picked); if (g) { main.appendChild(customer(g, q)); return; } if (!loading) picked = ''; }
+    if (!q && !picked) { main.appendChild(S.el('div', 'p-note', 'Type a customer name, a contract number or an invoice number.')); return; }
+    if (!D.con && !D.cust && loading) { main.appendChild(S.el('div', 'p-note', 'Searching…')); return; }
+    var hits = search(q);
+    if (hits.length === 1 && !loading) { main.appendChild(customer(hits[0].g, q)); return; }
+    var c = S.el('div', 'p-c'), s = S.add(S.el('section', 'p-one'), head(hits.length ? hits.length + (hits.length === 1 ? ' match' : ' matches') : loading ? 'Searching…' : 'Nothing found', S.link('', 'All customers', 'crm-c.html#customers')), c);
+    hits.slice(0, all.hits ? 300 : 20).forEach(function (h) {
+      var n = h.g.con.length, r = S.row(h.g.name, h.why || [country(h.g), n ? n + (n === 1 ? ' quote or contract' : ' quotes and contracts') : ''].filter(Boolean).join(' · '), '›', function () { pick(h.g.name); }); c.appendChild(r);
+    });
+    if (hits.length > 20 && !all.hits) c.appendChild(S.button('p-row', 'Show all ' + hits.length, function () { all.hits = true; draw(); }));
+    if (!hits.length && !loading) c.appendChild(S.el('div', 'p-note', 'Nothing found for “' + q + '”. Try a shorter part of the name, or only the last numbers.'));
+    if (hits.length || !loading) main.appendChild(s); else main.appendChild(S.el('div', 'p-note', 'Searching…'));
+  }
+  function address(push) {
+    var p = new URLSearchParams(); if (box && box.value.trim()) p.set('q', box.value.trim()); if (picked) p.set('c', picked);
+    history[push ? 'pushState' : 'replaceState'](null, '', location.pathname + (String(p) ? '?' + p : ''));
+  }
+  function pick(n) { picked = n; all = {}; address(true); draw(); scrollTo(0, 0); }
+
+  /* ---------- lists ---------- */
+  var ACTION = { con: 'crm_getAllContracts', cust: 'customerDB', inv: 'inv_list', fu: 'crm_getFollowups' }, inv = false;
+  function load(k) { S.read(ACTION[k], k === 'inv' ? 0 : 45000, function (r) { D[k] = r; ERR[k] = ''; build(); draw(); }, function (t, refused) { ERR[k] = refused ? 'refused' : t; build(); draw(); }); }
+  function start() { if (seen) return; seen = 'x'; inv = A.knownPages().indexOf('invoices') >= 0; draw(); load('con'); load('cust'); if (inv) load('inv'); load('fu'); }
+
+  if (!A.hasSession()) { A.require(''); return; }
+  if (box) {
+    box.value = want.get('q') || '';
+    if (!box.value && !picked) box.focus();
+    box.addEventListener('input', function () { picked = ''; all = {}; clearTimeout(timer); timer = setTimeout(function () { address(); draw(); }, 200); });
+    box.form.addEventListener('submit', function (e) { e.preventDefault(); picked = ''; address(); draw(); box.blur(); });
+    window.addEventListener('popstate', function () { var p = new URLSearchParams(location.search); box.value = p.get('q') || ''; picked = p.get('c') || ''; all = {}; draw(); });
+  }
+  if (A.knownPages().length) start();
+  A.require('crm').then(start, function (e) { if (/^(AUTH_|BAD_TOKEN$)/.test((e && e.code) || '') || seen && e.code !== 'FORBIDDEN') return; seen = 'x'; S.clear(main).appendChild(S.el('div', 'p-note p-bad', (e && e.message) || 'Please reload the page.')); });
+})();

@@ -8,7 +8,8 @@
 <script src="day-list.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Sen Labels — CRM A v2.0</title>
-<!-- A v2.0: crm-c.html = crm.html v2.82 + style A skin (built by Tools/crm-redesign/a/build_crm_a.py; visual only). -->
+<!-- A v2.0: crm-c.html = crm.html v2.83 + style A skin (built by Tools/crm-redesign/a/build_crm_a.py; visual only). -->
+<!-- v2.83: SIMPLE (2026-12-24) — a signed-in account gets the shared menu and search box (shell.js) instead of this page's bar and tabs; the plain address opens home.html (the new first screen); #customers, #inquiries, #target, #dashboard, #funnel, #reps, #snapshot and #settings open that part, #customer=Name opens one customer. An old-key device sees the page as before. -->
 <!-- v2.82: SHARED DAY LIST (2026-12-23) — "Follow up today" and the counting of people waiting moved unchanged into day-list.js / day-list.css, which today.html uses too. -->
 <!-- v2.81: PAYMENTS (2026-12-23) — "+ Payment" on the customer page shows only for accounts that may record payments and opens the form on the Invoice list page (inv_pay); crm_updateInvoice is no longer used. Needs backend v11.24. -->
 <!-- v2.80: TIDY (2026-12-23) — tabs: Today, Deals, Customers, Inquiries, Invoices, More (Target, Dashboard, Funnel, Sales Reps). Pipeline, Tasks, Follow-up Packs and 3D Factory are gone from the screen (their data stays). Inquiries: everyone waiting on every channel in one list, Replied / Not a lead with Undo, catalogue downloads apart. Needs backend v11.23. -->
@@ -798,6 +799,7 @@ body.cx .f3d-row:hover{border-color:#c4c4be;background:#fafaf8}
 </style>
 </head>
 <body class="cx">
+<script src="shell.js" data-tab="crm"></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -881,8 +883,9 @@ body .tab-bar .tab #inquiries-count{display:inline-block;font-size:13px}
 @media(max-width:900px){body .tab-bar{position:relative;top:0!important} .more-wrap{position:static} .more-menu{left:12px;right:12px;top:calc(100% - 4px)}}
 </style>
 <link rel="stylesheet" href="day-list.css">
-<div class="topbar">
-  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">A v2.0 · base v2.82</span></h1>
+<link rel="stylesheet" href="shell.css">
+<div class="topbar sh-x">
+  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">A v2.0 · base v2.83</span></h1>
   <div class="topbar-right">
     <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
     <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Account and connection">Connecting…</span>
@@ -895,7 +898,7 @@ body .tab-bar .tab #inquiries-count{display:inline-block;font-size:13px}
   <button class="btn btn-sm" onclick="openSettings()"><svg class="ic"><use href="#i-settings"/></svg> Settings</button>
 </div>
 
-<div class="tab-bar">
+<div class="tab-bar sh-x">
   <button class="tab active" data-tab="snapshot"><svg class="ic"><use href="#i-sun"/></svg> Today</button>
   <a href="deals.html" class="deals-tab" data-sen-nav="deals" style="display:none" title="Deals: mark your deals Signed / Lost / Still talking">🤝 Deals</a>
   <button class="tab" data-tab="crm"><svg class="ic"><use href="#i-users"/></svg> Customers <span class="count" id="crm-count">—</span></button>
@@ -1903,6 +1906,7 @@ async function refreshData() {
     updateQuickFilterCounts();
     
     renderCustomerList();
+    wantCustomer_();   // v2.83
     
     // v1.5: Load tasks in background (inquiries live in the task list)
     // v2.70: when this load already brought the task list, render it (it used to be fetched twice more right here)
@@ -2066,6 +2070,10 @@ function crmBackToList() {   // v2.36 手机：从客户详情返回列表
   if (lay) lay.classList.remove('show-detail');
 }
 
+function wantCustomer_() {   // v2.83: #customer=Name (from the search page): opened as soon as the customers are here
+  const w = STATE.wantCustomer, k = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase(), c = w && (STATE.customers || []).find(x => k(x.company) === k(w));
+  if (c) { STATE.wantCustomer = ''; selectCustomer(c.company); }
+}
 async function selectCustomer(companyName) {
   STATE.activeCustomer = companyName;
   renderCustomerList();
@@ -5542,14 +5550,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     // v1.7: Phase 6 Today's Snapshot
     if (t.dataset.tab === 'snapshot') { renderSnapshot(); fu5Load(); }   // v2.79: + the day's follow-up list
     if (t.dataset.tab === 'target') renderTarget();
+    if (document.documentElement.classList.contains('sh-on') && !/^#customer=/.test(location.hash)) {   // v2.83: the shared menu shows where we are
+      history.replaceState(null, '', location.pathname + location.search + '#' + (t.dataset.tab === 'crm' ? 'customers' : t.dataset.tab)); document.dispatchEvent(new Event('sen-pages'));
+    }
   }));
   
   // v2.80: the More menu; a link such as crm.html#inquiries opens that tab, anything else (also a tab that is gone) stays on Today
   $('more-btn').addEventListener('click', () => moreSet_($('more-menu').hidden));
   document.addEventListener('click', e => { if (!$('more-wrap').contains(e.target)) moreSet_(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('more-menu').hidden) { moreSet_(false); $('more-btn').focus(); } });
-  const _hash = location.hash.slice(1) === 'customers' ? 'crm' : location.hash.slice(1), _go = [...$$('button.tab')].find(t => t.dataset.tab === _hash && getComputedStyle(t).display !== 'none');
-  if (_go) _go.click();
+  const goHash_ = () => {   // v2.83: also while the page is open (the shared menu)
+    const h = location.hash.slice(1), one = /^customer=(.+)$/.exec(h), t = [...$$('button.tab')].find(x => x.dataset.tab === (h === 'customers' || one ? 'crm' : h) && getComputedStyle(x).display !== 'none');
+    if (h === 'settings') { openSettings(); return; }
+    if (t && !t.classList.contains('active')) t.click();
+    if (one) { try { STATE.wantCustomer = decodeURIComponent(one[1]); } catch (e) {} wantCustomer_(); }
+  };
+  window.addEventListener('hashchange', goHash_); goHash_();
 
   // v1.2: ESC closes modal
   document.addEventListener('keydown', (e) => {

@@ -45,7 +45,7 @@ def run(browser, base, start, want):
 
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome")
-    r = [run(b, NEW, "/users.html", "/users.html"), run(b, NEW, "/", "/crm-c.html"), run(b, NEW, "/crm.html", "/crm-c.html"),
+    r = [run(b, NEW, "/users.html", "/users.html"), run(b, NEW, "/", "/home.html"), run(b, NEW, "/crm.html", "/home.html"),
          run(b, NEW, "/index.html", "/generator.html"), run(b, NEW, "/?contract=X1", "/generator.html?contract=X1"),
          run(b, OLD, "/users.html", "/users.html"), run(b, OLD, "/", "/generator.html")]
     b.close()
