@@ -25,7 +25,7 @@
     cust.forEach(function (c) { note(c.company); }); cons.forEach(function (c) { note(c.company); });
     function key(co) { var n = name(co), f = Object.keys(forms[n.core] || {}); return n.core ? n.core + (f.length > 1 ? '|' + n.form : '') : ''; }
     function group(co) { var k = key(co); if (!k) return null; if (!by[k]) { by[k] = { key: k, core: name(co).core, name: '', names: {}, file: null, con: [], inv: [], fu: [] }; list.push(by[k]); } by[k].names[co] = 1; return by[k]; }
-    cust.forEach(function (c) { var g = group(String(c.company || '').trim()); if (g && (!g.file || (!g.file.tel && c.tel))) { g.file = Object.assign({}, g.file || {}, c); g.name = g.name || c.company; } });
+    cust.forEach(function (c) { var g = group(String(c.company || '').trim()); if (!g) return; g.file = g.file || {}; g.name = g.name || c.company; Object.keys(c).forEach(function (k) { if (!g.file[k]) g.file[k] = c[k]; }); });
     cons.forEach(function (c) { var g = group(String(c.company).trim()); if (g) { g.con.push(c); g.name = g.name || c.company; byNo[String(c.contractNo).trim()] = g; } });
     // The invoice list uses short names: the linked contract says whose it is, else the same name. Never a guess: a name that only begins alike stays a customer of its own.
     ((D.inv && D.inv.invoices) || []).forEach(function (i) {
@@ -80,10 +80,20 @@
     var t = ((g.file && g.file.addr) || '') + ' ' + n.join(' '), hit = COUNTRY.filter(function (c) { return c[1].test(t.toLowerCase()); })[0];
     return hit ? hit[0] : n.some(function (x) { return name(x).form === 'pt'; }) ? 'Indonesia' : '';
   }
-  function wa(tel, land) {   // country code + number, as waNumber() in crm.html
-    var d = String(tel || '').split(/[\/,;]| or /i)[0].replace(/[^0-9+]/g, ''); if (!d) return '';
-    if (d[0] === '+') return d.slice(1); if (d.slice(0, 2) === '00') return d.slice(2);
-    return d[0] === '0' ? ((COUNTRY.filter(function (c) { return c[0] === land; })[0] || [0, 0, '60'])[2]) + d.slice(1) : d;
+  // Every telephone number in a text, with its country code. A local number (0…) of a customer whose country is not known gets none (cc ''): never guess, it would reach a stranger.
+  function phones(text, land) {
+    return (String(text || '').match(/(?:\+|\b00)?[(]?\d[\d\s().-]{6,}\d/g) || []).map(function (raw) {
+      var d = raw.replace(/[^0-9+]/g, '').replace(/^\+0(?!0)/, '0'), full = /^(\+|00)/.test(d), cc = (COUNTRY.filter(function (c) { return c[0] === land; })[0] || [])[2] || '';
+      if (d[0] === '+') d = d.slice(1); else if (d.slice(0, 2) === '00') d = d.slice(2); else if (d[0] === '0') return cc ? { n: cc + d.replace(/^0+/, ''), cc: cc } : { n: d, cc: '' };
+      cc = COUNTRY.map(function (c) { return c[2]; }).filter(function (c) { return d.indexOf(c) === 0; }).sort(function (a, b) { return b.length - a.length; })[0] || '?';
+      if (!full && (d.length < 10 || cc === '?')) return { n: d, cc: '' };   // no country code written: it may be a local number
+      return { n: cc === '?' ? d : cc + d.slice(cc.length).replace(/^0+/, ''), cc: cc };
+    }).filter(function (x) { return x.n.length >= 8 && x.n.length <= 15; });
+  }
+  var MOBILE = { 60: /^601/, 62: /^628/, 63: /^639/, 65: /^65[89]/, 66: /^66[689]/, 81: /^81[789]0/, 82: /^821/, 84: /^84[35789]/, 91: /^91[6-9]/, 61: /^614/, 86: /^861/, 92: /^923/, 94: /^947/, 880: /^8801/, 886: /^8869/ };   // elsewhere mobile and fixed lines look alike
+  function reach(f, land) {   // → { wa, call }: the company's number, else the contact person's; WhatsApp only on a mobile
+    var all = phones(f.tel, land).concat(phones(f.attn, land)), m = all.filter(function (x) { return x.cc && (!MOBILE[x.cc] || MOBILE[x.cc].test(x.n)); })[0], c = m || all[0];
+    return { wa: m ? m.n : '', call: c ? (c.cc ? '+' : '') + c.n : '' };
   }
 
   /* ---------- on screen ---------- */
@@ -94,10 +104,11 @@
     return S.add(s, head(title, items.length > n && !all[id] ? S.button('', 'All ' + items.length, function () { all[id] = true; draw(); }) : null), c);
   }
   function customer(g, q) {
-    var f = g.file || {}, land = country(g), tel = String(f.tel || '').trim(), num = wa(tel, land), pages = A.knownPages(), who = f.defaultRep || (g.con.filter(function (c) { return c.salesRep; })[0] || {}).salesRep || '';
+    var f = g.file || {}, land = country(g), tel = String(f.tel || '').trim(), to = reach(f, land), pages = A.knownPages(), who = f.defaultRep || (g.con.filter(function (c) { return c.salesRep; })[0] || {}).salesRep || '';
     var left = S.el('div'), right = S.el('div'), acts = S.el('div', 'p-acts'), two = S.add(S.el('div', 'p-two'), left, right), n = S.phone() ? 5 : 8, a;
     S.add(left, S.el('h1', null, g.name), S.el('div', 'p-m w', [land, who && 'customer of ' + who].filter(Boolean).join(' · ')), [f.attn, tel, f.email].some(Boolean) ? S.el('div', 'p-m w', [f.attn, tel, f.email].filter(Boolean).join(' · ')) : null, acts);
-    if (num.length >= 8) { a = S.link('p-b k', 'WhatsApp', 'https://wa.me/' + num); a.target = '_blank'; a.rel = 'noopener'; S.add(acts, a, S.link('p-b', 'Call', 'tel:+' + num)); }
+    if (to.wa) { a = S.link('p-b k', 'WhatsApp', 'https://wa.me/' + to.wa); a.target = '_blank'; a.rel = 'noopener'; acts.appendChild(a); }
+    if (to.call) acts.appendChild(S.link('p-b', 'Call', 'tel:' + to.call));
     if (pages.indexOf('generator') >= 0) acts.appendChild(S.link('p-b', 'New quote', 'generator.html?customer=' + encodeURIComponent(g.name) + '&autofill=true'));
     acts.appendChild(S.link('p-b', 'Details', 'crm-c.html#customer=' + encodeURIComponent(g.con.length ? g.con[0].company : g.name)));
     if (g.con.length) {
@@ -122,7 +133,7 @@
     if (!q && !picked) { main.appendChild(S.el('div', 'p-note', 'Type a customer name, a contract number or an invoice number.')); return; }
     if (!D.con && !D.cust && loading) { main.appendChild(S.el('div', 'p-note', 'Searching…')); return; }
     var hits = search(q);
-    if (hits.length === 1 && !loading) { main.appendChild(customer(hits[0].g, q)); return; }
+    if (hits.length === 1 && (D.con || ERR.con) && (D.cust || ERR.cust)) { main.appendChild(customer(hits[0].g, q)); return; }
     var c = S.el('div', 'p-c'), s = S.add(S.el('section', 'p-one'), head(hits.length ? hits.length + (hits.length === 1 ? ' match' : ' matches') : loading ? 'Searching…' : 'Nothing found', S.link('', 'All customers', 'crm-c.html#customers')), c);
     hits.slice(0, all.hits ? 300 : 20).forEach(function (h) {
       var n = h.g.con.length, r = S.row(h.g.name, h.why || [country(h.g), n ? n + (n === 1 ? ' quote or contract' : ' quotes and contracts') : ''].filter(Boolean).join(' · '), '›', function () { pick(h.g.name); }); c.appendChild(r);
