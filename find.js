@@ -1,4 +1,4 @@
-/* Sen find.js v1.0 (2026-12-24) - find.html: one search for a customer name, a contract number or an invoice number, and the page of one customer.
+/* Sen find.js v1.1 (2026-12-28: the customer's POs open from here; voided invoices are left out) - find.html: one search for a customer name, a contract number or an invoice number, and the page of one customer.
  * Reads the lists the CRM already has (crm_getAllContracts, customerDB, inv_list, crm_getFollowups); the backend decides what this person gets, and
  * a refused list is simply left out. One customer = the same name whatever the case, dots, spaces or PT / Sdn Bhd; when a name exists with two
  * different company forms (PT X and X Sdn Bhd) they stay apart. Everything goes on screen with textContent. */
@@ -29,7 +29,7 @@
     cons.forEach(function (c) { var g = group(String(c.company).trim()); if (g) { g.con.push(c); g.name = g.name || c.company; byNo[String(c.contractNo).trim()] = g; } });
     // The invoice list uses short names: the linked contract says whose it is, else the same name. Never a guess: a name that only begins alike stays a customer of its own.
     ((D.inv && D.inv.invoices) || []).forEach(function (i) {
-      var g = null; (i.contracts || []).some(function (no) { return (g = byNo[no] || null); });
+      if (i.void) return; var g = null; (i.contracts || []).some(function (no) { return (g = byNo[no] || null); });
       if (!g) g = by[key(i.customer)];
       g = g || group(String(i.customer || '').trim() || i.invoiceNo); if (!g) return; g.name = g.name || i.customer || i.invoiceNo; g.inv.push(i);
     });
@@ -118,8 +118,9 @@
     if (g.inv.length) {
       var is = g.inv.slice().sort(function (x, y) { return (q ? hitNo(y.invoiceNo, q) : 0) - (q ? hitNo(x.invoiceNo, q) : 0); }), u = A.user() || {};
       right.appendChild(part('f-inv', 'Invoices and payments', is, n, function (i) {
-        var paid = i.payment === 'Paid', pays = (i.payments || []).map(function (p) { return 'paid ' + S.day(p.date); }), t = [S.money(i.currency, i.amount), S.day(i.date)].concat(pays.slice(-1)).filter(Boolean).join(' · ');
-        return S.row(i.invoiceNo, t, paid ? S.el('span', 'p-ok', 'Paid') : i.amount > 0 && u.canRecordPayments === true ? S.link('p-b', 'Record', 'invoices.html?pay=' + encodeURIComponent(i.invoiceNo)) : S.el('span', 'p-warn', i.paid > 0 ? 'Part paid' : 'Not recorded'));
+        var po = i.po ? S.button('p-b', 'Open PO', function () { S.openPo(i.invoiceNo, po); }) : null, paid = i.payment === 'Paid', pays = (i.payments || []).map(function (p) { return 'paid ' + S.day(p.date); }), t = [S.money(i.currency, i.amount), S.day(i.date), i.po ? i.ref : ''].concat(pays.slice(-1)).filter(Boolean).join(' · ');
+        var line = S.row(i.invoiceNo, t, paid ? S.el('span', 'p-ok', 'Paid') : i.amount > 0 && u.canRecordPayments === true ? S.link('p-b', 'Record', 'invoices.html?pay=' + encodeURIComponent(i.invoiceNo)) : S.el('span', 'p-warn', i.paid > 0 ? 'Part paid' : 'Not recorded'));
+        if (po) { po.setAttribute('aria-label', 'Open the PO of ' + i.invoiceNo); line.appendChild(po); } return line;
       }));
     }
     if (g.fu.length) right.appendChild(part('f-fu', S.phone() ? 'Last contact' : 'Contact history', g.fu, S.phone() ? 1 : 5, function (x) { var r = S.row([S.day(x.date), x.type].filter(Boolean).join(' · '), [x.description, x.outcome].filter(Boolean).join('. ')); if (r.querySelector('.p-m')) r.querySelector('.p-m').classList.add('w'); return r; }));

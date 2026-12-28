@@ -514,6 +514,7 @@ def main():
                 no = "SEN/SC/NR/26-9001" if refkey == "legacy-admin" else "SEN/SC/NR/26-9005"
                 g = gen_grab(env, base_new, page, no)
                 r = ref[refkey][0]
+                r = dict(r, **{k: [x for x in r[k] if x != "Invoice"] for k in ("doctype", "gxdoc")})   # v13.47: Invoice is gone from Doc Type
                 for k in ["paper", "doctype", "status", "statusValue", "gxdoc", "saveDb", "importJson"]:
                     check("%s %s: %s same as today" % (tag, ident, k), g[k] == r[k], "" if k == "paper" else "%s vs %s" % (g[k], r[k]))
                 calls = sorted(c["action"] for c in f.calls if c["action"] != "auth_me")

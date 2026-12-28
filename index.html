@@ -19,7 +19,8 @@ html.sen-ro label:has(> #import-json-input), html.sen-ro .img-pick-del { display
 html.sen-ro #sen-status-hint { display:block; }
 </style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — Contract Generator v13.46</title>
+<title>Sen Labels — Contract Generator v13.47</title>
+<!-- v13.47: (2026-12-28) — "Invoice" is gone from Doc Type: invoices are made in AutoCount and typed on the CRM's Invoices page. An Invoice saved before still opens, prints and saves as an Invoice (the choice shows only on that document); a duplicate of it starts as a Sales Contract. -->
 <!-- v13.46: (2026-12-28) — saving a quote still notes "Quote sent" in the customer's follow-ups (other lists count the days from it), but no longer with a date to follow up in 3 days and no reminder task: those only piled up as overdue, spare-part quotes too. Who to follow up comes from the daily list on the CRM's Home. -->
 <!-- v13.45: (2026-12-28) — the year in a new contract number is Malaysia's year on every device (before: the device's own clock; one hour behind in Indonesia / Thailand / Vietnam, so on 1 January it gave 26-0001). When 1 January begins while the number is being fetched, it is asked again. Nothing else changed. -->
 <!-- v13.44: (2026-12-22) — (1) A Sales account can open an Agent Price List from the Library, see it and print it; the form is locked and Save Record is off for it (the backend refuses it too). (2) The auto-saved draft on this device is kept per account: another account signing in on the same browser is not offered it and does not overwrite it. A page without an account works as before. Contract paper, Excel and Word output unchanged. -->
@@ -595,7 +596,7 @@ function loadExtLib_(name) {
 
 <div id="topbar">
   <div>
-    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span style="font-size:10px;opacity:.6;font-weight:400">v13.46</span></h1>
+    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span style="font-size:10px;opacity:.6;font-weight:400">v13.47</span></h1>
     <div class="logo-sub">Sen Labels Machinery Sdn. Bhd. (809225H)</div>
   </div>
   <div class="topbar-actions">
@@ -673,7 +674,6 @@ function loadExtLib_(name) {
         <select id="f-doctype" onchange="onDoctypeChange()">
           <option value="Sales Contract">Sales Contract</option>
           <option value="Quotation">Quotation</option>
-          <option value="Invoice">Invoice</option>
           <option value="Agent Price List">Agent Price List</option>
         </select>
       </div>
@@ -5128,6 +5128,13 @@ function _markLoaded() {
   setTimeout(() => { try { saveCurrentMachineToState(); } catch (e) {} _loadedFp = _stateFp(); }, 400);   // after the form + async renders settle
 }
 // v13.27: a status the record row has but the select lacks (e.g. "Closed (Won)" set by the CRM) — add it, otherwise the select blanks it and a save writes "Quotation Sent"
+function _ensureDocType() {   // v13.47: only a document saved as an Invoice before shows that choice
+  const el = document.getElementById('f-doctype'), old = state.docType === 'Invoice'; if (!el || !el.options) return;
+  const o = Array.prototype.filter.call(el.options, x => x.value === 'Invoice')[0], b = document.querySelector('#gx-doc button[data-v="Invoice"]');
+  if (old && !o) { const n = document.createElement('option'); n.value = n.textContent = 'Invoice'; el.appendChild(n); } else if (!old && o) o.remove();
+  if (b && !old) b.remove();
+  if (old && !b && document.getElementById('gx-doc')) { const n = document.createElement('button'); n.type = 'button'; n.dataset.v = n.textContent = 'Invoice'; n.className = 'on'; n.addEventListener('click', () => { if (el.value !== 'Invoice') { el.value = 'Invoice'; el.dispatchEvent(new Event('change', { bubbles: true })); } }); document.getElementById('gx-doc').appendChild(n); }
+}
 function _ensureStatusOption(v) {
   const el = document.getElementById('f-status');
   if (!el || !v || !el.options) return;
@@ -5554,7 +5561,7 @@ function newContract() {
   document.getElementById('f-contract-no').value='';   // 清旧合同号→genContractNo 重填前缀(离线也不残留)、连网时 fetchNextNo 再补序号
   setVal('f-sales-rep','');
   { const pa=document.getElementById('price-advanced'); if(pa) pa.style.display='none'; const cc=document.querySelector('#price-adv-toggle .adv-caret'); if(cc) cc.innerHTML='&#9662;'; }   // 新合同高级区收起
-  setVal('f-doctype','Sales Contract');
+  _ensureDocType(); setVal('f-doctype','Sales Contract');
   setVal('f-status','Quotation Sent'); toggleSignedPDFSection('Quotation Sent');
   setVal('f-pay-cond','30/70'); setVal('f-deposit-amt','');
   setVal('f-validity','One (1) Month only');
@@ -5854,7 +5861,7 @@ function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&
 // details, exchange rates after a draft restore). The body is the v13.32 Library block, unchanged.
 function fillFormFromState_() {
   const sv = (id, val) => { const el=document.getElementById(id); if(el && val!=null) el.value=val; };
-  sv('f-admin',state.admin); sv('f-doctype',state.docType); _ensureStatusOption(state.status); sv('f-status',state.status);   // v13.27: keep CRM-only statuses
+  sv('f-admin',state.admin); _ensureDocType(); sv('f-doctype',state.docType); _ensureStatusOption(state.status); sv('f-status',state.status);   // v13.27: keep CRM-only statuses
   toggleSignedPDFSection(state.status);
   { const l=document.getElementById('signed-pdf-link'); if(l) l.innerHTML = state.signedPdfUrl ? `<a href="${safeHref_(state.signedPdfUrl)}" target="_blank" rel="noopener" style="color:#1a73e8">📄 View Signed PDF</a>` : '';   // v13.35: a contract without a signed PDF no longer shows the previous contract's link
     const st=document.getElementById('signed-pdf-status'); if(st) st.textContent=''; }
@@ -7452,7 +7459,7 @@ function restoreAutosaveDraft() {
   ['admin','doctype','status','contract-no','date','revised','company','addr','tel','fax','email','attn','port','currency','deposit-pct','pay-cond','validity','delivery','remarks','notes','tradein-desc','tradein-value']
     .forEach(k => sv('f-'+k, state[k.replace(/-([a-z])/g,(_,c)=>c.toUpperCase())] || state[k] || ''));
   sv('f-contract-no', state.contractNo); sv('f-date', state.date);
-  sv('f-doctype', state.docType);   // v13.20: the loop above looks up state['doctype'] (wrong case) — restore the real Doc Type
+  _ensureDocType(); sv('f-doctype', state.docType);   // v13.20: the loop above looks up state['doctype'] (wrong case) — restore the real Doc Type
   sv('f-deposit-pct', state.depositPct); sv('f-deposit-amt', state.depositAmt||''); depZeroSyncUI_(); sv('f-pay-cond', state.payCond);   // v13.32
   sv('f-tradein-desc', state.tradeinDesc); sv('f-tradein-value', state.tradeinValue);
   fillFormFromState_();   // v13.33: everything the lines above miss (instalment tick box / options / rows, balance label, payment-terms text, warranty, bank details, exchange rates, custom payment rows, sales rep) — the draft now comes back as it was saved
@@ -7498,6 +7505,7 @@ function duplicateAsNew() {
   dup.date = localISODate_();
   dup.revised = '';
   dup.status = 'Quotation Sent';
+  if (dup.docType === 'Invoice') dup.docType = 'Sales Contract';   // v13.47
   dup.signedPdfUrl = '';
   // Reset images to avoid duplicate references
   (dup.machines||[]).forEach(m => { m.images = []; });

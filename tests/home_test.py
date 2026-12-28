@@ -129,7 +129,7 @@ test = lambda f: TESTS.append(f) or f
 @test
 def each_role_sees_its_own_home(br):
     full = ["Home", "Customers", "New", "Invoices", "More"]
-    want = dict(admin=(full, ["Follow up today", "Waiting for your reply"]), payer=(full, ["Payments to record"]), clerk=(full, ["Monthly invoices"]), both=(full, ["Payments to record", "Monthly invoices"]),
+    want = dict(admin=(full, ["Follow up today", "Waiting for your reply"]), payer=(full, ["Payments to record"]), clerk=(full, ["Invoices"]), both=(full, ["Payments to record", "Invoices"]),
                 sales=(["Home", "Customers", "New", "More"], ["Latest quotes and contracts"]), agent=(["Home", "Customers", "New", "More"], ["Your contracts"]))
     for who, (menu, heads) in want.items():
         for phone in (True, False):
@@ -187,7 +187,7 @@ def lists_that_cannot_be_loaded(br):
 def payments_and_months(br):
     e = Env(br, Fake(), "both", False); t = e.text("#pay")
     assert "All 12" in t and t.index("TULIP") < t.index("ROSE") < t.index("Walk-in") and "ORCHID" not in t and "USD 3,150 (USD 3,000 left)" in t and e.page.locator("#pay-c .p-row").count() == 10, t
-    m = e.page.locator("#mon-c .p-row").all_inner_texts(); assert len(m) == 3 and "Not yet" in m[0] and "Add the Excel file on 1 " in m[0] and "13 invoices" in m[1] and "Added" in m[1] and "Not in the CRM yet" in m[2], m
+    m = e.page.locator("#mon-c .p-row").all_inner_texts(); assert len(m) == 2 and "None yet" in m[0] and "13 invoices" in m[1] and e.page.locator("#mon .x").inner_text() == "Add invoice", m
     assert e.page.locator("#pay-c .p-b").first.get_attribute("href") == "invoices.html?pay=S26-2204" and e.page.locator("#mon .x").get_attribute("href") == "invoices.html"
     e.end()
 

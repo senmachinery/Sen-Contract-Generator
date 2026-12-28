@@ -1,4 +1,4 @@
-/* Sen home.js v1.1 (2026-12-28) - what home.html shows, by account. v1.1: "Waiting for your reply" says who is waiting; the reply is written in Jarvis. Loaded after auth.js, auth-page.js, shell.js and day-list.js.
+/* Sen home.js v1.2 (2026-12-28): "Invoices" (Add invoice, how many this month) for the person who types them. v1.1 (2026-12-28) - what home.html shows, by account. v1.1: "Waiting for your reply" says who is waiting; the reply is written in Jarvis. Loaded after auth.js, auth-page.js, shell.js and day-list.js.
  * The follow-up list and the people waiting are day-list.js (the same as in the CRM): this file only draws them shorter. Global names on purpose:
  * day-list.js calls the page's $, apiGet, apiPostStrict, escapeHtml, jsArg, showToast, localISO, toIsoDate, daysAgo, fu5Box_, fu5Seen_ and ldShow_. */
 'use strict';
@@ -110,7 +110,7 @@ function ldShow_() {
   });
 }
 
-// ---------- Payments to record, Monthly invoices ----------
+// ---------- Payments to record, Invoices ----------
 const LISTEN = [];   // what to draw from the invoice list
 function failed(id, text, again) { const c = $(id + '-c'), old = c.querySelector('.p-bad'); if (old) old.remove(); if (c.querySelector('.p-note')) S.clear(c); c.insertBefore(problem(text, again), c.firstChild); }
 function drawPayments(r) {
@@ -124,10 +124,9 @@ function drawPayments(r) {
 }
 function drawMonths(r) {
   const box = S.clear($('mon-c')), t = S.today(), y = +t.slice(0, 4), m = +t.slice(5, 7) - 1;
-  for (let i = 0; i < 3; i++) {
-    const d = new Date(Date.UTC(y, m - i, 1)), k = d.toISOString().slice(0, 7), next = new Date(Date.UTC(y, m - i + 1, 1)), n = (r.invoices || []).filter(x => String(x.date).slice(0, 7) === k).length;
-    const name = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    box.appendChild(S.row(name, n ? n + (n === 1 ? ' invoice' : ' invoices') : i ? 'Not in the CRM yet' : 'Add the Excel file on 1 ' + S.MON[next.getUTCMonth()], S.el('span', n ? 'p-ok' : 'p-warn', n ? 'Added' : 'Not yet')));
+  for (let i = 0; i < 2; i++) {
+    const d = new Date(Date.UTC(y, m - i, 1)), k = d.toISOString().slice(0, 7), n = (r.invoices || []).filter(x => String(x.date).slice(0, 7) === k && !x.void).length;
+    box.appendChild(S.row(d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }), n ? n + (n === 1 ? ' invoice' : ' invoices') : 'None yet'));
   }
 }
 function loadInvoices(ids) { S.read('inv_list', 0, r => LISTEN.forEach(f => f(r)), text => ids.forEach(id => failed(id, text, () => loadInvoices(ids)))); }
@@ -150,7 +149,7 @@ function draw(u, pages) {
   if (day) { parts.push(block('fu', 'Follow up today'), block('wait', 'Waiting for your reply')); load.push(fu5Load, leadsLoad, loadTasks); }
   LISTEN.length = 0; const ids = [];
   if (pay) { parts.push(block('pay', 'Payments to record')); LISTEN.push(drawPayments); ids.push('pay'); }
-  if (rec) { const b = block('mon', 'Monthly invoices'); b.appendChild(S.link('p-b x', 'Add Excel file', 'invoices.html')); parts.push(b); LISTEN.push(drawMonths); ids.push('mon'); }
+  if (rec) { const b = block('mon', 'Invoices'); b.appendChild(S.link('p-b x', 'Add invoice', 'invoices.html')); parts.push(b); LISTEN.push(drawMonths); ids.push('mon'); }
   if (ids.length) load.push(() => loadInvoices(ids));
   if (!day && !pay && !rec) {
     const agent = u.role === 'agent', b = block('con', agent ? 'Your contracts' : 'Latest quotes and contracts');

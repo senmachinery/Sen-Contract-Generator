@@ -1,4 +1,4 @@
-/* Sen shell.js v1.0 (2026-12-24) - the shared top part of every page: one menu (Home, Customers, New, Invoices, More) and one search box.
+/* Sen shell.js v1.1 (2026-12-28, openPo) - the shared top part of every page: one menu (Home, Customers, New, Invoices, More) and one search box.
  * On a phone the menu is fixed at the bottom, on a desktop it is at the top. Loaded as the first element of <body>, after auth.js:
  *   <script src="shell.js" data-tab="home"></script>        data-tab: home | customers | new | invoices | more | find | today | crm (the CRM page: by its #part)
  * Only for a signed-in account; a device that still uses the old access key keeps the page's own menu (html without the class "sh-on").
@@ -53,6 +53,19 @@
   }
   function openContract(no) { global.open('generator.html?preview=' + encodeURIComponent(no), '_blank'); }   // as the CRM does (openContractPDF)
 
+  // The customer's PO of an invoice (PDF or photo) in a new tab. It is asked from the backend with this sign-in: nobody needs a Drive link.
+  function openPo(no, b) {
+    var w = global.open('', '_blank'), was = b.textContent; b.disabled = true; b.textContent = 'Opening…';
+    function end(text) { b.disabled = false; b.textContent = was; if (text) { if (w) w.close(); global.alert(text); } }
+    A.get('inv_poGet', { invoiceNo: no }).then(function (r) {
+      if (!r || r.ok !== true || !/^(application\/pdf|image\/(jpeg|png))$/.test(r.type)) { end('Could not open the PO: ' + A.message(r)); return; }
+      var s = global.atob(r.base64), a = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+      var u = global.URL.createObjectURL(new Blob([a], { type: r.type })); setTimeout(function () { global.URL.revokeObjectURL(u); }, 600000);
+      if (w && !w.closed) w.location.replace(u); else { var l = el('a'); l.href = u; l.download = r.name; doc.body.appendChild(l); l.click(); l.remove(); }   // the browser allowed no new tab: save the file
+      end();
+    }, function (e) { end('Could not open the PO: ' + ((e && e.message) || '')); });
+  }
+
   // Read a list. Kept in this tab, so the next page shows it at once; it is then read again and shown again when it changed.
   // show(answer); fail(short text, refused). ask again only after freshMs.
   function read(action, freshMs, show, fail) {
@@ -71,7 +84,7 @@
   }
 
   global.Sen = Object.freeze({ el: el, add: add, clear: clear, link: link, button: button, row: row, money: money, iso: iso, today: today, day: day, MON: MON, shortNo: shortNo,
-    status: status, contracts: contracts, openContract: openContract, read: read, phone: function () { return global.innerWidth < 900; } });
+    status: status, contracts: contracts, openContract: openContract, openPo: openPo, read: read, phone: function () { return global.innerWidth < 900; } });
 
   /* ---------- the menu and the search box ---------- */
   if (!A || !A.hasSession() || global.__senRedirect) return;

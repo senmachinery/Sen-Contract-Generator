@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<!-- v2.0 (2026-12-28): the page opens with a form for the next invoice and the month as in the office's own Excel file (invoice-entry.js), with Export (invoice-export.js).
+     The Excel import is still here, one step back. Customer POs are kept and opened from here. Needs backend v11.26. -->
 <!-- v1.1 (2026-12-23): "Record payment" and Undo per invoice, filter "Not paid", received per contract, for the admin and people with "Can record payments" (users.html).
      Needs backend v11.24. -->
 <!-- Sen Invoice list v1.0 (2026-12-22): AutoCount issues the invoices; here the monthly Excel listing is added to the CRM and linked to contracts.
@@ -9,11 +11,11 @@
      amount, above, invoiced but contract still open). The file is read in the browser (invoice-import.js); its rows go to Invoice.js through auth.js.
      For the admin and people with "Can record invoices" (users.html); the backend decides. Nothing is saved before the Save button, and the same file twice
      changes nothing, so a retry is always safe. Every value is put on screen with textContent. After editing an inline block run tests/invoices_test.py --fix-csp. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-m0fJxeVuQXwpBenJ/YqDLeHmOAkmhtfWF76rj9lI5n0='; style-src 'self' 'sha256-3qpuAbRduQRu0b7+QHHl/lapuSOZZGrrbQ7ooEeseBU=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xoxWjd2LwM8QSfCLlvMbNOMbYq6zmhUcAaeysEa3AKk='; style-src 'self' 'sha256-tfj1hr3vjLN/Vd+pdbBKJA4t6L6XkWCFMae6ovhFJdw=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Sen Labels CRM — Invoice list</title>
+<title>Sen Labels CRM — Invoices</title>
 <link rel="icon" type="image/png" href="icon-crm-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -94,6 +96,28 @@ td .btn+.btn{margin-top:6px}
 .pd{font-size:13px;margin-top:3px}
 .pd .btn{margin-left:6px}
 tr.done td,tbody tr.done:hover td{background:var(--ok2)}
+/* v2.0: typing invoices */
+#e-form{padding:16px 18px;scroll-margin-top:74px}#e-form h3{display:inline-block;margin-right:16px}
+.seg{display:inline-flex;gap:4px;background:var(--soft);border-radius:11px;padding:3px;vertical-align:middle}
+.seg .btn{border-color:transparent;background:none;color:var(--mut);padding:6px 12px}.seg .btn.on{background:#fff;color:var(--ink);border-color:var(--line2)}
+.line{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-start;margin-top:12px}
+.f{position:relative;min-width:0}.f>label{display:block;font-size:12.5px;color:var(--mut);margin-bottom:3px}
+.f input:not([type=file]){width:100%;min-height:42px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink);padding:7px 10px;font-size:15.5px;font-weight:500}
+.f input::placeholder{color:#76787e;font-weight:400}
+.w1{flex:1 1 140px;max-width:170px}.w3{flex:3 1 230px}.w2{flex:2 1 200px}
+.brk{flex:1 1 100%;height:0;margin-top:-10px}.ams{display:flex;gap:8px;flex:0 1 520px;min-width:0}.ams .f{flex:1}.ams .f:first-child{flex:1.35}.ams input{text-align:right;font-variant-numeric:tabular-nums}
+.act{display:flex;gap:8px;align-self:flex-end}.act .btn{min-height:42px}.act .go{padding:9px 24px}
+.con{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.con>input{flex:1 1 120px;width:auto!important}
+.pofile{display:flex;gap:6px;align-items:center;min-width:0}.pofile .btn{min-height:34px}.fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px;font-size:13px}
+.pick{position:absolute;left:0;right:0;top:100%;min-width:300px;z-index:8;background:#fff;border:1px solid var(--line2);border-radius:12px;margin-top:4px;max-height:320px;overflow:auto;box-shadow:0 14px 34px -14px rgba(0,0,0,.35)}
+.opt{padding:9px 12px;cursor:pointer;border-bottom:1px solid #eeeeeb}.opt:last-child{border:0}.opt b{display:block;font-weight:600}.opt span{display:block;font-size:13px;color:var(--mut)}.opt.on,.opt:hover{background:var(--soft)}
+.hint{margin-top:8px;font-size:13.5px}.hint .w{font-size:13.5px}#e-form .bad{color:var(--bad);font-weight:600;font-size:14px;margin-top:6px}#e-form .bad:empty{display:none}
+.void{margin-top:10px}.void summary{font-size:13.5px;font-weight:500;color:var(--mut)}.void .bar{margin:8px 0 0}.void select{min-height:38px;border:1px solid var(--line2);border-radius:10px;background:#fff;padding:6px 10px}
+#e-queue{padding:4px 18px}#e-queue .why{color:var(--mut);font-size:12px}#e-queue .w{font-size:14px}.offer,.ask.bar{margin:8px 0}.qi,.li{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:10px 0}.qi+.qi,.li+.li{border-top:1px solid #eeeeeb}.grow{flex:1;min-width:200px}
+#p-new h4{font-size:15px;font-weight:600;margin:20px 0 2px}.mt td{padding:7px 8px}.mt td.no{font-weight:600}.mt td.ac{text-align:right}.mt .co{max-width:320px}
+.mt .tot td,.mt tbody .tot:hover td{border-top:1px solid var(--line2);font-weight:700;background:#fafaf8}
+tr.void td{color:#76787e}tr.void td.no,tr.void td.amt,tr.void td.co{text-decoration:line-through}
+#e-count{color:var(--mut);margin-right:auto}.lnk{background:none;border:0;color:var(--mut);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 0;font-size:13.5px}
 .sum{font-size:18px;font-weight:600;margin-bottom:10px}
 .form{display:flex;gap:12px 16px;flex-wrap:wrap;margin:10px 0}
 .form label{display:block;font-size:13px;color:var(--mut)}
@@ -110,7 +134,12 @@ tr.done td,tbody tr.done:hover td{background:var(--ok2)}
 @media (max-width:760px){.nums{grid-template-columns:1fr 1fr}main{padding:16px 14px 60px}
 #l-box thead{display:none}#l-box table,#l-box tbody,#l-box tr,#l-box td{display:block}
 #l-box tr{border-bottom:1px solid var(--line2);padding:12px 0}#l-box td{border:0;padding:2px 0;text-align:left;white-space:normal}
-#l-box td.amt{font-size:18px;font-weight:600}#l-box td .btn{min-height:42px;font-size:14.5px;margin:6px 8px 0 0}#l-box tr.link,#l-box tr.done{padding:12px;border-radius:12px}}
+#l-box td.amt{font-size:18px;font-weight:600}#l-box td .btn{min-height:42px;font-size:14.5px;margin:6px 8px 0 0}#l-box tr.link,#l-box tr.done{padding:12px;border-radius:12px}
+.w1,.w2,.w3,.ams{flex:1 1 100%;max-width:none}.f.w1{flex:1 1 40%}.f input:not([type=file]){font-size:16px;min-height:46px}.act,.act .go{width:100%;justify-content:center}.act .go{min-height:50px}.seg{display:flex;margin-top:8px}.seg .btn{flex:1;justify-content:center;padding:8px 2px;font-size:12.5px}
+.ams{flex-wrap:wrap}.ams .f{flex:1 1 40%}.ams .f:first-child{flex:1 1 100%}
+.pick{min-width:0}.con>input{flex:1 1 100%}
+.mt thead{display:none}.mt,.mt tbody,.mt tr{display:block}.mt tr{display:flex;flex-wrap:wrap;gap:2px 10px;padding:11px 0;border-bottom:1px solid var(--line)}.mt td{border:0!important;padding:0;background:none!important}
+.mt .co{order:-1;flex:1 1 100%;font-size:15.5px;max-width:none}.mt td.amt:empty,.mt .tot td:empty{display:none}.mt td.amt{font-weight:600}.mt td.amt::before{content:attr(data-c) " "}.mt td.ac{margin-left:auto}.mt td .btn{min-height:40px}.mt tr>td:nth-child(7){flex:1 1 70%}}
 @media screen and (max-width:979px){body{zoom:1.15}}@media screen and (min-width:1200px){body{zoom:1.2}}@media screen and (min-width:1500px){body{zoom:1.35}}
 </style>
 <link rel="stylesheet" href="shell.css">
@@ -120,16 +149,27 @@ tr.done td,tbody tr.done:hover td{background:var(--ok2)}
 <script src="shell.js" data-tab="invoices"></script>
 
 <main id="main" hidden>
-  <h2>Invoice list</h2>
+  <h2>Invoices</h2>
   <p class="lead">This only records invoices already made in AutoCount. It does not issue an invoice and sends nothing to LHDN / MyInvois.</p>
   <div class="parts" id="parts">
-    <button class="tab active" type="button" data-p="add">1. Add monthly file</button>
-    <button class="tab" type="button" data-p="list">2. All invoices</button>
-    <button class="tab" type="button" data-p="con">3. By contract</button>
+    <button class="tab active" type="button" data-p="new">Add invoices</button>
+    <button class="tab" type="button" data-p="list">All invoices</button>
+    <button class="tab" type="button" data-p="con">By contract</button>
   </div>
   <div id="msg" class="msg" role="alert" hidden></div>
 
-  <section id="p-add">
+  <section id="p-new">
+    <div class="card" id="e-form"></div>
+    <div class="card" id="e-queue" hidden></div>
+    <div class="card">
+      <div class="bar"><select id="e-ym" aria-label="Month"></select><span id="e-count"></span><button class="btn" type="button" id="e-xm" disabled>Export this month</button><button class="btn" type="button" id="e-xy" disabled>Export year</button></div>
+      <div id="e-month"></div>
+    </div>
+    <div id="e-lists"></div>
+    <button class="lnk" type="button" id="to-add" data-p="add">Import a monthly Excel file instead</button>
+  </section>
+
+  <section id="p-add" hidden>
     <div id="drop" class="drop">
       <h3>Drop the monthly Excel file here</h3>
       <p>The usual sales record listing (.xlsx), one sheet per month. You can use the same file again: invoices already recorded are skipped.</p>
@@ -164,6 +204,8 @@ tr.done td,tbody tr.done:hover td{background:var(--ok2)}
 <div id="blocked" class="blocked card" hidden><h3 id="blocked-title"></h3><p id="blocked-text" class="sub"></p><a class="btn" href="crm.html">Back to CRM</a></div>
 
 <script src="invoice-import.js"></script>
+<script src="invoice-export.js"></script>
+<script src="invoice-entry.js"></script>
 <script>
 (function () {
   'use strict';
@@ -366,12 +408,15 @@ tr.done td,tbody tr.done:hover td{background:var(--ok2)}
     box.appendChild(table([['Date'], ['Invoice'], ['Customer'], ['Type'], ['Amount', 'amt'], ['Contract / PO'], ['Payment'], ['']], rows.slice(0, 300).map(invLine)));
   }
   function invLine(i) {   // the row of one invoice; i.tr = where it is now, so that a payment changes this row only
-    var con = add(el('div'), i.contracts.length ? el('div', null, i.contracts.join(', ')) : el('div', 'mut', i.ref || '—'), i.link === 'check' ? el('span', 'pill warn', 'Contract to check') : null);
+    var con = add(el('div'), i.contracts.length ? el('div', null, i.contracts.join(', ')) : el('div', 'mut', i.ref || '—'), i.link === 'check' ? el('span', 'pill warn', 'Contract to check') : null, i.po ? btn('Open PO', 'sm', function () { Sen.openPo(i.invoiceNo, this); }) : null);
     var act = el('div'), b;
     if (may.pay && notPaid(i)) act.appendChild(b = btn('Record payment', 'pay', function () { openPay(i); })).setAttribute('aria-label', 'Record payment for ' + i.invoiceNo);
-    if (may.rec) act.appendChild(b = btn(i.contracts.length ? 'Change link' : 'Link', 'sm', function () { openLink(this, i); })).setAttribute('aria-label', 'Link ' + i.invoiceNo + ' to a contract');
+    if (may.rec && (i.typed || i.void)) act.appendChild(b = btn(i.void ? 'Put back' : 'Edit', 'sm', function () { openEdit(i); })).setAttribute('aria-label', (i.void ? 'Put back ' : 'Edit ') + i.invoiceNo);
+    else if (may.rec) act.appendChild(b = btn(i.contracts.length ? 'Change link' : 'Link', 'sm', function () { openLink(this, i); })).setAttribute('aria-label', 'Link ' + i.invoiceNo + ' to a contract');
     return i.tr = line([[dmy(i.date), 'nw'], [i.invoiceNo, 'nw'], [i.customer, 'co'], [CAT[i.category] || i.category], [amt(i.currency, i.amount), 'amt'], [con], [payCell(i)], [act]]);
   }
+
+  function openEdit(i) { go('new'); InvoiceEntry.month(i.date.slice(0, 7)); if (!i.void) InvoiceEntry.edit(i.invoiceNo); }   // a voided one: its line in the month has the button
 
   /* ---------- payments (v1.1) ---------- */
   var shown = [];   // the invoices the search and the other filters leave, paid or not
@@ -388,7 +433,7 @@ tr.done td,tbody tr.done:hover td{background:var(--ok2)}
     $('l-sum').textContent = n ? 'Not yet recorded as paid: ' + Object.keys(s).sort().map(function (x) { return amt(x, s[x]); }).join(' · ') + ' (' + plural(n, 'invoice', 'invoices') + ')' : 'Every invoice here is recorded as paid.';
   }
   function payCell(i) {
-    var d = el('div'), st = i.amount <= 0 ? 'Credit note' : i.payment === 'Paid' || i.payment === 'Partial' ? i.payment : 'Not recorded';
+    var d = el('div'), st = i.void ? 'Void' : i.amount <= 0 ? 'Credit note' : i.payment === 'Paid' || i.payment === 'Partial' ? i.payment : 'Not recorded';
     d.appendChild(el('span', st === 'Paid' ? 'pill ok' : st === 'Partial' ? 'pill warn' : 'mut', st));
     (i.payments || []).forEach(function (p) {
       var x = el('div', 'pd', [dmy(p.date), amt(i.currency, p.amount), p.ref].filter(String).join(' · '));
@@ -543,13 +588,15 @@ tr.done td,tbody tr.done:hover td{background:var(--ok2)}
   /* ---------- page ---------- */
   function go(p) {
     if (busy || paying) return;
-    ['add', 'list', 'con'].forEach(function (x) { $('p-' + x).hidden = x !== p; });
+    ['new', 'add', 'list', 'con'].forEach(function (x) { $('p-' + x).hidden = x !== p; });
     each($('parts').children, function (b) { b.classList.toggle('active', b.dataset.p === p); });
     msg('');
+    if (p === 'new') InvoiceEntry.show();
     if (p === 'list') loadList();
     if (p === 'con') loadTotals();
   }
   each($('parts').children, function (b) { b.addEventListener('click', function () { go(b.dataset.p); }); });
+  $('to-add').addEventListener('click', function () { go('add'); window.scrollTo(0, 0); });
   $('btn-file').addEventListener('click', function () { $('file').click(); });
   $('file').addEventListener('change', function () { var f = this.files[0]; takeFile(f); this.value = ''; });
   ['dragenter', 'dragover'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); $('drop').classList.add('over'); }); });
@@ -557,19 +604,20 @@ tr.done td,tbody tr.done:hover td{background:var(--ok2)}
   document.addEventListener('drop', function (e) { e.preventDefault(); $('drop').classList.remove('over'); if (!$('p-add').hidden && e.dataTransfer) takeFile(e.dataTransfer.files[0]); });
   $('l-q').addEventListener('input', renderList); $('c-q').addEventListener('input', renderTotals);
   ['l-month', 'l-cat', 'l-link', 'l-pay'].forEach(function (x) { $(x).addEventListener('change', renderList); }); $('c-show').addEventListener('change', renderTotals);
-  window.addEventListener('beforeunload', function (e) { if (busy || paying) e.preventDefault(); });
+  window.addEventListener('beforeunload', function (e) { if (busy || paying || InvoiceEntry.busy()) e.preventDefault(); });
 
   function blocked(title, text) { $('main').hidden = true; $('blocked').hidden = false; $('blocked-title').textContent = title; $('blocked-text').textContent = text; }
   Auth.require('invoices').then(function (u) {
     may.rec = u.canRecordInvoices === true; may.pay = u.canRecordPayments === true;
-    var add1 = document.querySelector('#parts [data-p=add]'), want = new URLSearchParams(location.search).get('pay');
+    var add1 = document.querySelector('#parts [data-p=new]'), want = new URLSearchParams(location.search).get('pay');
     if (want) { openFor = want.slice(0, 40); history.replaceState(null, '', location.pathname); }
-    if (!may.rec) { add1.hidden = true; $('l-pay').value = 'not'; each($('parts').children, function (b) { b.textContent = b.textContent.replace(/^\d\. /, ''); }); }   // the accountant starts with what is not recorded as paid
-    if (!may.rec || openFor) go('list');
+    if (!may.rec) { add1.hidden = true; $('l-pay').value = 'not'; }
+    else InvoiceEntry.start({ $: $, el: el, add: add, clear: clear, btn: btn, api: api, isAuth: isAuth, msg: msg, money: money, dmy: dmy, monthName: monthName, plural: plural, newId: newId, today: today, openPo: Sen.openPo, day: function (d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? Number(m[3]) + ' ' + MON[m[2] - 1] + ' ' + m[1] : String(d || ''); } }, u);   // the accountant starts with what is not recorded as paid
+    if (!may.rec || openFor) go('list'); else InvoiceEntry.show();
     $('main').hidden = false; }, function (e) {
     if (isAuth(e)) return;   // auth.js is sending the visitor to sign in
     if (e && e.code === 'FORBIDDEN') { blocked('Not available for your account.', 'Max can turn on "Can record invoices" or "Can record payments" for you on the Users page.'); return; }
-    blocked('Could not open the invoice list', ((e && e.message) || '') + ' Please reload the page.');
+    blocked('Could not open the invoices', ((e && e.message) || '') + ' Please reload the page.');
   });
 })();
 </script>

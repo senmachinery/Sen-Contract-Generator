@@ -69,11 +69,11 @@ def listing(rows, extra=()):
 
 NOV = listing(
     [["02.11.2026", "S26-1800", 1000, None, None, "ORCHID            ", SC + "4001"],
-     ["03.11.2026", "S26-1801", 318, None, None, "DAISY", "PO: 05636"],
+     ["03.11.2026", "S26-1801", 321, None, None, "DAISY", "PO: 07042"],
      ["04.11.2026", "S26-1802", None, 41400, None, "VIOLET", SC + "4070"],
      ["05.11.2026", "S26-1803", 500, None, None, "FERN", SC + "4050"],
-     ["06.11.2026", "S26-1169", 540, None, None, "OLD CUSTOMER", None]],
-    [["Sales Record - Nov'2026 (Inv: IN/N/26-0090 ~ ) *New machine"], HEAD, ["30.11.2026", "IN/N/26-0091", None, None, 10000, "TULIP   (DP)", SC + "4060 & 26-4061"]])
+     ["06.11.2026", "S26-1169", 543, None, None, "OLD CUSTOMER", None]],
+    [["Sales Record - Nov'2026 (Inv: IN/N/26-0090 ~ ) *New machine"], HEAD, ["30.11.2026", "IN/N/26-0091", None, None, 10440, "TULIP   (DP)", SC + "4060 & 26-4061"]])
 C1 = dict(contractNo=SC + "4070", customer="PEONY SDN BHD", currency="USD", amount=41400, status="Closed (Paid)", date="2026-08-24")
 C2 = dict(contractNo=SC + "4070(B)", customer="VIOLET SOLUTION", currency="USD", amount=20700, status="Quotation Sent", date="2026-08-24")
 
@@ -89,7 +89,7 @@ class Fake:
             "S-PAYER": dict(uid="u6", name="Payer", email="payer@example.com", method="email", role="sales", reps=[], agentId="", readOnly=False, canRecordInvoices=False, canRecordPayments=True),
             "S-SALES": dict(uid="u5", name="Seller", email="seller@example.com", method="email", role="sales", reps=["Wilson"], agentId="", readOnly=False, canRecordInvoices=False, canRecordPayments=False)}
         self.invoices = [
-            dict(invoiceNo="S26-1169", date="2026-11-06", customer="OLD CUSTOMER", category="Parts/Consumables", currency="MYR", amount=540, contracts=[], ref="", link="", payment="Paid"),
+            dict(invoiceNo="S26-1169", date="2026-11-06", customer="OLD CUSTOMER", category="Parts/Consumables", currency="MYR", amount=543, contracts=[], ref="", link="", payment="Paid"),
             dict(invoiceNo="S26-1700", date="2026-10-20", customer=XSS, category="Parts/Consumables", currency="MYR", amount=12.5, contracts=[], ref=XSS, link="check", payment="Not recorded"),
             dict(invoiceNo="IN/R/26-0090", date="2026-10-02", customer="PEONY", category="Refurb Machine", currency="USD", amount=41400, contracts=[SC + "4070"], ref=SC + "4070", link="number", payment="Not recorded"),
             dict(invoiceNo="S26-1701", date="2026-10-21", customer="DAISY", category="Parts/Consumables", currency="MYR", amount=99, contracts=[], ref="PO: 1", link="po", payment="Not recorded")]
@@ -155,6 +155,8 @@ class Fake:
             n = 0 if self.saved else len([r for r in b["rows"] if self.item(r)["state"] == "new"])
             self.saved = True
             return dict(ok=True, added=n, changed=len(b["accept"]), same=len(b["rows"]) - n, notAccepted=0, notRead=0)
+        if action == "inv_form":
+            return dict(ok=True, today=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).date().isoformat(), customers=["PEONY SDN BHD"], contracts=[])
         if action == "inv_list":
             return dict(ok=True, invoices=[self.out(i, me) for i in self.invoices], rates=dict(USD=4.7))
         if action in ("inv_pay", "inv_unpay"):
@@ -213,6 +215,8 @@ class Env:
         self.page.wait_for_selector(sel)
 
     def give(self, data, name="listing.xlsx"):
+        if self.page.is_visible("#to-add"):
+            self.page.click("#to-add")
         self.page.set_input_files("#file", dict(name=name, mimeType="application/octet-stream", buffer=data))
 
     def close(self):
@@ -235,7 +239,7 @@ def test(fn):
 def file_rows_are_read_exactly(browser, base):
     env = Env(browser, base)
     env.open()
-    odd = listing([[datetime.datetime(2026, 11, 7), "S26-1810", "1,234.50", None, None, "ROSE", "05469"],     # a real Excel date, an amount typed as text, a leading zero
+    odd = listing([[datetime.datetime(2026, 11, 7), "S26-1810", "1,234.50", None, None, "ROSE", "07431"],     # a real Excel date, an amount typed as text, a leading zero
                    ["8/11/2026", "S26-1811", 7, None, None, "ROSE\nLABELS", None], ["31.02.2026", "S26-1812", 7, None, None, "ROSE", None],
                    ["09.11.2026", "S26-1813", 7, 8, None, "ROSE", None], [None, None, 55, None, None, None, None], ["10.11.2026", "S26-1814", 0, None, None, "ROSE", None], ["10.11.2026", "S26-1816", "1e3", None, None, "ROSE", None], ["10.11.2026", "S26-1817", "1,2,3", None, None, "ROSE", None],
                    ["11.01.2027", "S27-1815", 9, None, None, "ROSE", "PO: 1"]])
@@ -244,9 +248,9 @@ def file_rows_are_read_exactly(browser, base):
     rows = env.fake.last("inv_check")["body"]["rows"]
     got = [(r["invoiceNo"], r["date"], r["currency"], r["amount"], r["customer"], r["ref"]) for r in rows]
     assert got == [
-        ("S26-1800", "2026-11-02", "MYR", 1000, "ORCHID", SC + "4001"), ("S26-1801", "2026-11-03", "MYR", 318, "DAISY", "PO: 05636"), ("S26-1802", "2026-11-04", "USD", 41400, "VIOLET", SC + "4070"),
-        ("S26-1803", "2026-11-05", "MYR", 500, "FERN", SC + "4050"), ("S26-1169", "2026-11-06", "MYR", 540, "OLD CUSTOMER", ""), ("IN/N/26-0091", "2026-11-30", "SGD", 10000, "TULIP (DP)", SC + "4060 & 26-4061"),
-        ("S26-1810", "2026-11-07", "MYR", 1234.5, "ROSE", "05469"), ("S26-1811", "2026-11-08", "MYR", 7, "ROSE LABELS", ""), ("S26-1812", "", "MYR", 7, "ROSE", ""),
+        ("S26-1800", "2026-11-02", "MYR", 1000, "ORCHID", SC + "4001"), ("S26-1801", "2026-11-03", "MYR", 321, "DAISY", "PO: 07042"), ("S26-1802", "2026-11-04", "USD", 41400, "VIOLET", SC + "4070"),
+        ("S26-1803", "2026-11-05", "MYR", 500, "FERN", SC + "4050"), ("S26-1169", "2026-11-06", "MYR", 543, "OLD CUSTOMER", ""), ("IN/N/26-0091", "2026-11-30", "SGD", 10440, "TULIP (DP)", SC + "4060 & 26-4061"),
+        ("S26-1810", "2026-11-07", "MYR", 1234.5, "ROSE", "07431"), ("S26-1811", "2026-11-08", "MYR", 7, "ROSE LABELS", ""), ("S26-1812", "", "MYR", 7, "ROSE", ""),
         ("S26-1813", "2026-11-09", "MYR", 7, "ROSE", ""), ("S26-1814", "2026-11-10", "MYR", 0, "ROSE", ""), ("S26-1816", "2026-11-10", "MYR", 0, "ROSE", ""), ("S26-1817", "2026-11-10", "MYR", 0, "ROSE", ""), ("S27-1815", "2027-01-11", "MYR", 9, "ROSE", "PO: 1")], got
     assert [r.get("problem") for r in rows if r["invoiceNo"] == "S26-1813"] == ["Two amounts on one line."] and rows[0]["where"] == "Nov'26, row 5"
     assert "2 sheets" in env.page.inner_text("#check .lead"), "the sheet without a listing is not counted"
@@ -500,7 +504,7 @@ def one_after_another_in_a_long_list(browser, base):
 def payments_are_not_for_the_clerk(browser, base):
     env = Env(browser, base)
     env.open()
-    assert env.page.is_visible("#p-add")
+    assert env.page.is_visible("#p-new")
     env.page.click("[data-p=list]"); env.page.wait_for_selector("#l-box tbody tr")
     assert env.page.locator(".btn.pay").count() == 0 and env.page.is_hidden("#l-sum") and "Paid" in env.page.inner_text("#l-box") and env.page.get_by_role("button", name="Undo").count() == 0
     env.page.select_option("#l-pay", "not"); assert env.page.locator("#l-box tbody tr").count() == 3
@@ -576,7 +580,7 @@ def same_size_and_look_as_deals(browser, base):
 
 @test
 def static_rules(browser, base):
-    src = PAGE.read_text(encoding="utf-8") + (ROOT / "invoice-import.js").read_text(encoding="utf-8")
+    src = PAGE.read_text(encoding="utf-8") + "".join((ROOT / n).read_text(encoding="utf-8") for n in ("invoice-import.js", "invoice-export.js", "invoice-entry.js"))
     for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "sen_api_token", "token="):
         assert bad not in src, bad
     html = re.sub(r"<script>.*?</script>", "", PAGE.read_text(encoding="utf-8"), flags=re.S)
