@@ -168,8 +168,8 @@ def copy_undo_and_double_press(br):
     e.tap(row.nth(1).locator("button.k")); assert "Done" in row.nth(1).inner_text() and f.sent[-1][1]["rid"] == f.sent[-2][1]["rid"]
     e.page.evaluate("window.__mode='refused'"); n = len(f.sent)
     e.tap(row.nth(2).locator("button.k")); assert "nothing was recorded" in row.nth(2).inner_text() and len(f.sent) == n
-    e.page.evaluate("window.__mode='ok'"); e.tap(e.page.locator("#wait-c button.k").first); assert "Copied" in e.text("#wait-c") and e.clip()[-1]["t"] == "Hi 1"
-    e.go("home.html"); assert "Rose" not in e.text("#fu5"), "after a reload what is left comes first"
+    assert e.page.locator("#wait-c button.k").count() == 0, "no Copy for the people waiting (calm_test.py)"
+    e.page.evaluate("window.__mode='ok'"); e.go("home.html"); assert "Rose" not in e.text("#fu5"), "after a reload what is left comes first"
     e.end()
 
 

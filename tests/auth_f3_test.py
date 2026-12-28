@@ -25,7 +25,7 @@ AGENT_PAGES = ["crm", "generator", "agent"]
 TOKEN_ADMIN, TOKEN_AGENT = "TEST-LEGACY-ADMIN", "TEST-LEGACY-AGENT"
 PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 TABS = ["snapshot", "target", "crm", "inquiries", "dashboard", "funnel", "reps"]
-CHANGED = {"snapshot", "inquiries"}   # crm v2.80 changed these two on purpose (tests/tidy_test.py); the others stay as they were
+CHANGED = {'crm', 'funnel', 'inquiries', 'snapshot'}   # crm v2.80 changed these two on purpose (tests/tidy_test.py); the others stay as they were   # crm, funnel: v2.84 years, v2.85 nothing counts what is late (year_test.py, calm_test.py)
 COST_RE = re.compile(r"^(cost|margin|profit|commission)", re.I)
 REASON = "Closed deals can only be changed by Max."   # a made-up backend reason
 XSS = '<img src=x onerror="window.__xss=(window.__xss||0)+1">'

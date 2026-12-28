@@ -8,7 +8,8 @@
 <script src="day-list.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Sen Labels — CRM A v2.0</title>
-<!-- A v2.0: crm-c.html = crm.html v2.84 + style A skin (built by Tools/crm-redesign/a/build_crm_a.py; visual only). -->
+<!-- A v2.0: crm-c.html = crm.html v2.85 + style A skin (built by Tools/crm-redesign/a/build_crm_a.py; visual only). -->
+<!-- v2.85: CALM (2026-12-28) — nothing on any page counts what is late: no Overdue button, badge, box, card or red date, no Cold / Frozen tags, no red "N days waiting", and nobody is sorted first for being late. The one list to work through is "Follow up today" on Home. The customer list keeps only the year buttons and the search (QF_SHOWN brings Hot / Active / Cold / Closed back). A next follow-up date shows while it is still to come. Unpaid invoices are unchanged. -->
 <!-- v2.84: YEAR (2026-12-28) — the customer list opens with this year (Malaysia time) and everything older that is still open; the "All" button became three: this year, last year, All. A search and the other buttons (Overdue, Hot, Active, Cold, Closed) look at every year as before. Only the list changes: customer pages, amounts, targets and counts do not. -->
 <!-- v2.83: SIMPLE (2026-12-24) — a signed-in account gets the shared menu and search box (shell.js) instead of this page's bar and tabs; the plain address opens home.html (the new first screen); #customers, #inquiries, #target, #dashboard, #funnel, #reps, #snapshot and #settings open that part, #customer=Name opens one customer. An old-key device sees the page as before. -->
 <!-- v2.82: SHARED DAY LIST (2026-12-23) — "Follow up today" and the counting of people waiting moved unchanged into day-list.js / day-list.css, which today.html uses too. -->
@@ -107,13 +108,10 @@
   .qf-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
   .qf-chip .qf-count { background: rgba(0,0,0,.1); padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 700; }
   .qf-chip.active .qf-count { background: rgba(255,255,255,.25); }
-  .qf-chip.qf-overdue { border-color: var(--danger); color: var(--danger); }
-  .qf-chip.qf-overdue.active { background: var(--danger); color: #fff; }
   .qf-chip.qf-hot { border-color: var(--warning); color: var(--warning); }
   .qf-chip.qf-hot.active { background: var(--warning); color: #fff; }
   
   /* v1.2: Customer item enhancements */
-  .customer-overdue-badge { background: var(--danger); color: #fff; padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 700; }
   .customer-due-badge { background: var(--warning); color: #fff; padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 700; }
   .customer-status-pill { font-size: 10px; padding: 1px 6px; border-radius: 8px; font-weight: 600; display: inline-block; margin-top: 2px; }
   
@@ -219,7 +217,6 @@
   /* v1.8: Phase 7 — Inquiries */
   .inquiry-card { background: #fff; padding: 13px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 10px; border-left: 4px solid var(--info); transition: transform .12s, box-shadow .12s; }
   .inquiry-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
-  .inquiry-card.overdue { border-left-color: var(--danger); background: #fff5f5; }
   .inquiry-card.converted { border-left-color: var(--success); opacity: .72; }
   .inquiry-card.urgent-high { border-left-color: var(--danger); }
   .inquiry-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
@@ -230,7 +227,6 @@
   .inquiry-notes { font-size: 12px; color: var(--text-secondary); margin-top: 8px; padding: 7px 9px; background: var(--bg); border-radius: 6px; }
   .inquiry-status-badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 10px; font-weight: 700; }
   .inquiry-status-badge.pending { background: #fff8e1; color: #f57f17; }
-  .inquiry-status-badge.overdue { background: #ffebee; color: #c62828; }
   .inquiry-status-badge.converted { background: #e8f5e9; color: #2e7d32; }
   .inquiry-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
   .inquiry-temp-no { font-family: monospace; font-size: 10px; color: var(--text-faint); background: var(--bg); padding: 1px 6px; border-radius: 4px; }
@@ -252,9 +248,6 @@
   .kanban-card.inquiry-card-mini.overdue { border-left-color: var(--danger); }
 
   /* v1.7: Phase 6 — Cold tags + Aging alerts + Snapshot */
-  .cold-tag { display: inline-block; padding: 2px 7px; background: #e3f2fd; color: #1565c0; border-radius: 10px; font-size: 10px; font-weight: 600; margin-left: 6px; }
-  .cold-tag.cold { background: #e3f2fd; color: #1565c0; }
-  .cold-tag.frozen { background: #d1c4e9; color: #4527a0; }
   
   .aging-tag { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 600; margin-left: 6px; }
   .aging-tag.warn { background: #fff8e1; color: #f57f17; border: 1px solid #ffe082; }
@@ -455,7 +448,6 @@
 .qf-chip{border-radius:8px;font-weight:600;padding:7px 12px;gap:6px;}
 .qf-chip .ic{width:14px;height:14px;}
 .qf-chip.active{background:var(--primary);border-color:var(--primary);}
-.qf-chip.qf-overdue.active{background:var(--danger);}
 .qf-chip.qf-hot{border-color:var(--warning);color:var(--warning);}
 .qf-chip.qf-hot.active{background:var(--warning);}
 
@@ -494,12 +486,9 @@
 .customer-detail h2,.customer-detail .meta-row{letter-spacing:-0.01em;}
 
 /* Cold / aging tags refined */
-.cold-tag.cold{background:#e8f0f6;color:#356a93;}
-.cold-tag.frozen{background:#efeafc;color:#6d3fd1;}
 
 /* Inquiry status badges refined */
 .inquiry-status-badge.pending{background:#fbf1de;color:#b5740d;}
-.inquiry-status-badge.overdue{background:#fbeae8;color:#c0392b;}
 .inquiry-status-badge.converted{background:#e6f4ec;color:#0f8a54;}
 
 /* Toasts */
@@ -842,7 +831,7 @@ body.cx .f3d-row:hover{border-color:#c4c4be;background:#fafaf8}
 body{--z:1}
 @media screen{body{zoom:var(--z)} .modal{max-height:calc(90vh / var(--z))}}
 @media screen and (max-width:1199px){body{--z:1.15} .dashboard-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px} }
-@media screen and (min-width:1200px){body{--z:1.25} .tab-bar{flex-wrap:wrap;overflow-x:visible} .customer-list{max-height:calc(75vh / var(--z))} #tab-snapshot .dashboard-grid{grid-template-columns:repeat(4,1fr)} .topbar{position:static!important} body .tab-bar{top:0!important} }
+@media screen and (min-width:1200px){body{--z:1.25} .tab-bar{flex-wrap:wrap;overflow-x:visible} .customer-list{max-height:calc(75vh / var(--z))} #tab-snapshot .dashboard-grid{grid-template-columns:repeat(2,1fr)} .topbar{position:static!important} body .tab-bar{top:0!important} }
 @media screen and (min-width:1500px){body{--z:1.35}}
 @media print{.deals-tab{display:none!important}}
 </style>
@@ -868,7 +857,6 @@ body .tab-bar .tab #inquiries-count{display:inline-block;font-size:13px}
 .ld-h{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
 .ld-h b{font-size:17px;font-weight:600;overflow-wrap:anywhere}
 .ld-w{font-weight:600;font-size:14.5px;white-space:nowrap}
-.ld-w.late{color:#cf1f25}
 .ld-w.ok{color:#12753f}
 .ld-want{font-weight:500;margin-top:6px;overflow-wrap:anywhere}
 .ld-said{color:#3c3e43;margin-top:2px;overflow-wrap:anywhere}
@@ -886,7 +874,7 @@ body .tab-bar .tab #inquiries-count{display:inline-block;font-size:13px}
 <link rel="stylesheet" href="day-list.css">
 <link rel="stylesheet" href="shell.css">
 <div class="topbar sh-x">
-  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">A v2.0 · base v2.84</span></h1>
+  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">A v2.0 · base v2.85</span></h1>
   <div class="topbar-right">
     <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
     <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Account and connection">Connecting…</span>
@@ -1042,7 +1030,7 @@ body .tab-bar .tab #inquiries-count{display:inline-block;font-size:13px}
 <script>
 
 // ═══════════════════════════════════════════════════════════════════
-// CRM v2.2 — Real data connection + Quick Filters + Overdue alerts
+// CRM v2.2 — Real data connection + Quick Filters
 // ═══════════════════════════════════════════════════════════════════
 
 // ─── State ─────────────────────────────────────────────────────
@@ -1051,12 +1039,12 @@ const STATE = {
   customers: [],      // unique customer list (derived from contracts)
   contracts: [],      // all contracts (SC + Q)
   followups: {},      // { customerName: [followups...] }
-  allFollowups: [],   // flat list of all followups (loaded once for "overdue" check)
+  allFollowups: [],   // flat list of all followups (loaded once)
   salesReps: [],      // sales reps from CRM_SalesReps
   countries: new Set(),
   activeCustomer: null,
   loading: false,
-  quickFilter: 'all',  // 'all' | 'hot' | 'active' | 'overdue' | 'cold' | 'closed'
+  quickFilter: 'all',  // 'all' | 'hot' | 'active' | 'cold' | 'closed'
   yearView: 'cur'  // v2.84: 'cur' | 'prev' | 'all', used while quickFilter is 'all'; not kept, the page always opens with this year
 };
 
@@ -1164,11 +1152,10 @@ function fxRecalc_() {
 function _addOpenRM_(cust, c) {
   if (['Quotation Sent', 'Quotation', 'Following Up'].includes(c.status)) { const _rm = _toRMKnown(c.amount, c.currency); if (_rm !== null) cust.openValueRM += _rm; }
 }
-// v2.32: 催单视角排序——逾期优先 → 在谈金额大 → 最近活动(原排序保底)
+// v2.85: biggest open amount first, then the latest activity (late follow-ups no longer come first)
 function _custSorted_(list) {
   return list.slice().sort((a,b) =>
-    (Number(b.overdueFollowups > 0) - Number(a.overdueFollowups > 0))
-    || ((b.openValueRM || 0) - (a.openValueRM || 0))
+    ((b.openValueRM || 0) - (a.openValueRM || 0))
     || (b.lastDate || '').localeCompare(a.lastDate || ''));
 }
 
@@ -1824,7 +1811,7 @@ async function refreshData() {
           company: c.company, contracts: [], country: c.country,
           flag: flagFor(c.country), totalSpent: 0, totalConfirmed: 0,
           lastDate: null, latestContract: null, latestStatus: '',
-          latestMachine: '', overdueFollowups: 0, nextDueDate: null,
+          latestMachine: '', nextDueDate: null,
           activeContracts: 0, openValueRM: 0,
           defaultRep: CUSTOMER_DEFAULT_REP[repKey(c.company)] || '',
           tel: _ct.tel || '', attn: _ct.attn || '', email: _ct.email || ''   // v2.54
@@ -1851,14 +1838,11 @@ async function refreshData() {
       }
     });
     
-    // Apply followups: compute overdueFollowups + nextDueDate per customer
+    // Apply followups: the next date still to come, per customer
     const today = localISO();
     allFollowups.forEach(f => {
       const cust = custMap[custKey(f.customer || '')];
       if (!cust) return;
-      if (f.nextFollowupDate && f.nextFollowupDate < today) {
-        cust.overdueFollowups++;
-      }
       // Track soonest upcoming
       if (f.nextFollowupDate && f.nextFollowupDate >= today) {
         if (!cust.nextDueDate || f.nextFollowupDate < cust.nextDueDate) {
@@ -1880,7 +1864,7 @@ async function refreshData() {
         company: co, contracts: [], country: _ctry,
         flag: flagFor(_ctry), totalSpent: 0, totalConfirmed: 0,
         lastDate: null, latestContract: null, latestStatus: '',
-        latestMachine: '', overdueFollowups: 0, nextDueDate: null,
+        latestMachine: '', nextDueDate: null,
         activeContracts: 0, openValueRM: 0,
         defaultRep: CUSTOMER_DEFAULT_REP[repKey(co)] || '',
         tel: _ct0.tel || '', attn: _ct0.attn || '', email: _ct0.email || ''   // v2.54
@@ -1916,7 +1900,7 @@ async function refreshData() {
     _tasksReady.catch(e => console.warn('Tasks load failed:', e));
     // v1.6: Load reps in background (for tab count badge)
     loadReps().catch(e => console.warn('Reps load failed:', e));
-    // v1.6: Pre-load ALL followups so Today shows overdue ones without clicking each customer
+    // v1.6: Pre-load ALL followups once
     if (_missing.includes('Follow-ups')) preloadAllFollowups().catch(e => console.warn('Followups preload failed:', e));   // v2.70: only as a retry — the list above is the same call
     // v1.7: Phase 6 — Load CRM settings (cold threshold, aging days etc)
     loadCrmSettings().catch(e => console.warn('Settings load failed:', e));
@@ -1950,6 +1934,10 @@ async function refreshData() {
   }
 }
 
+// v2.85: only the years are shown. Hot / Active / Cold went by the date of the last quote alone (a call or a WhatsApp did not count, On Hold counted as
+// active), so they only piled up. To bring them back: const QF_SHOWN = ['hot', 'active', 'cold', 'closed'];
+const QF_SHOWN = [];
+
 // v1.2: Quick filter logic
 function updateQuickFilterCounts() {
   const today = localISO();
@@ -1957,13 +1945,11 @@ function updateQuickFilterCounts() {
   
   let countHot = 0;     // active deals with recent followup (≤7 days)
   let countActive = 0;  // has active contracts
-  let countOverdue = 0; // has overdue followups
   let countCold = 0;    // no activity > 30 days
   let countClosed = 0;  // only closed deals
   
   STATE.customers.forEach(c => {
     const daysSince = daysAgo(c.lastDate);
-    if (c.overdueFollowups > 0) countOverdue++;
     if (c.activeContracts > 0) countActive++;
     if (c.activeContracts > 0 && daysSince !== null && daysSince <= 7) countHot++;
     if (daysSince !== null && daysSince > COLD_DAYS && c.activeContracts > 0) countCold++;
@@ -1971,12 +1957,11 @@ function updateQuickFilterCounts() {
   });
   
   const chips = [
-    { id: 'overdue', icon: '🚨', label: 'Overdue', count: countOverdue, extraClass: 'qf-overdue' },
     { id: 'hot', icon: '🔥', label: 'Hot', count: countHot, extraClass: 'qf-hot' },
     { id: 'active', icon: '⏳', label: 'Active', count: countActive, extraClass: '' },
     { id: 'cold', icon: '❄', label: 'Cold', count: countCold, extraClass: '' },
     { id: 'closed', icon: '✅', label: 'Closed', count: countClosed, extraClass: '' }
-  ];
+  ].filter(ch => QF_SHOWN.includes(ch.id));
   
   // v2.84: this year / last year / All in place of the one "All" button
   const _y = yearNow_();
@@ -2021,7 +2006,7 @@ function setQuickFilter(filter) {
   renderCustomerList();
 }
 
-// ─── Customer List (v1.2: with status, overdue, latest machine) ────
+// ─── Customer List (v1.2: with status, latest machine) ────
 function renderCustomerList() {
   const q = ($('crm-search').value || '').toLowerCase().trim();
   const country = $('crm-country').value;
@@ -2043,7 +2028,6 @@ function renderCustomerList() {
     
     // Quick filter
     const daysSince = daysAgo(c.lastDate);
-    if (STATE.quickFilter === 'overdue' && c.overdueFollowups === 0) return false;
     if (STATE.quickFilter === 'hot' && !(c.activeContracts > 0 && daysSince !== null && daysSince <= 7)) return false;
     if (STATE.quickFilter === 'active' && c.activeContracts === 0) return false;
     if (STATE.quickFilter === 'cold' && !(daysSince !== null && daysSince > COLD_DAYS && c.activeContracts > 0)) return false;
@@ -2069,7 +2053,6 @@ function renderCustomerList() {
     const displayName = getDisplayName(c.company);
     const isRenamed = displayName !== c.company;
     const showAddressWarning = !isRenamed && looksLikeAddress(c.company);
-    const coldStatus = getCustomerColdStatus(c);  // v1.7
     
     return `
       <div class="customer-item ${isActive ? 'active' : ''}" onclick="selectCustomer(${jsArg(c.company)})">
@@ -2077,11 +2060,9 @@ function renderCustomerList() {
           <span style="overflow:hidden;text-overflow:ellipsis">
             ${c.flag} ${showAddressWarning ? '<span title="Looks like an address — click to set proper name" style="color:var(--warning)">⚠</span> ' : ''}${escapeHtml(displayName)}
             ${isRenamed ? '<span title="Renamed (original: ' + escapeHtml(c.company) + ')" style="font-size:9px;color:var(--info);margin-left:4px">✏️</span>' : ''}
-            ${renderColdTag(coldStatus)}
           </span>
           <span style="display:flex;gap:4px;flex-shrink:0">
-            ${c.overdueFollowups > 0 ? `<span class="customer-overdue-badge" title="${c.overdueFollowups} overdue follow-up(s)">🚨 ${c.overdueFollowups}</span>` : ''}
-            ${c.nextDueDate && c.overdueFollowups === 0 ? `<span class="customer-due-badge" title="Next follow-up: ${escapeHtml(c.nextDueDate)}">📅 ${daysAgoText(c.nextDueDate).replace(' ago','')}</span>` : ''}
+            ${c.nextDueDate ? `<span class="customer-due-badge" title="Next follow-up: ${escapeHtml(c.nextDueDate)}">📅 ${escapeHtml(fmtDate(c.nextDueDate))}</span>` : ''}
             ${c.activeContracts > 0 ? `<span class="pill pill-info" style="margin:0">${c.activeContracts}</span>` : ''}
           </span>
         </div>
@@ -2154,8 +2135,7 @@ function renderCustomerDetail(c, followups) {
   const telNum = telRaw.replace(/[^\d+]/g, '');
   const showAddressWarning = !isRenamed && looksLikeAddress(c.company);
   
-  // Compute overdue / upcoming follow-ups
-  const overdueFollowups = followups.filter(f => f.nextFollowupDate && f.nextFollowupDate < today);
+  // Follow-ups still to come (v2.85: a date that has passed is not shown)
   const upcomingFollowups = followups.filter(f => f.nextFollowupDate && f.nextFollowupDate >= today);
 
   // v2.34: 该客户的未收款（发票）。发票懒加载——没加载就拉一次再重渲染本客户(按 activeCustomer 守卫)。
@@ -2225,19 +2205,7 @@ function renderCustomerDetail(c, followups) {
       </div>
     ` : ''}
     
-    ${overdueFollowups.length > 0 ? `
-      <div style="background:#fed7d7;border:1px solid #fc8181;color:#742a2a;padding:10px 12px;border-radius:var(--radius);margin:12px 0;font-size:13px">
-        <strong>🚨 ${overdueFollowups.length} Overdue Follow-up${overdueFollowups.length > 1 ? 's' : ''}</strong>
-        ${overdueFollowups.slice(0, 2).map(f => `
-          <div style="margin-top:6px;font-size:12px">
-            • ${escapeHtml(fmtDate(f.nextFollowupDate))} (${daysAgoText(f.nextFollowupDate)}) — ${escapeHtml(String(f.description||'').substring(0, 80))}${String(f.description||'').length > 80 ? '...' : ''}
-          </div>
-        `).join('')}
-        ${overdueFollowups.length > 2 ? `<div style="font-size:11px;margin-top:4px">+ ${overdueFollowups.length - 2} more</div>` : ''}
-      </div>
-    ` : ''}
-    
-    ${upcomingFollowups.length > 0 && overdueFollowups.length === 0 ? `
+    ${upcomingFollowups.length > 0 ? `
       <div style="background:#fef3c7;border:1px solid #fbbf24;color:#78350f;padding:10px 12px;border-radius:var(--radius);margin:12px 0;font-size:13px">
         <strong>📅 Next follow-up:</strong> ${escapeHtml(fmtDate(upcomingFollowups[0].nextFollowupDate))} (in ${Math.abs(daysAgo(upcomingFollowups[0].nextFollowupDate))} days)
       </div>
@@ -2294,9 +2262,9 @@ function renderCustomerDetail(c, followups) {
     <div style="font-size:11px;color:var(--text-muted);margin:0 0 10px">Tip: the Follow-up / Won / Lost buttons for each contract are in the contract list above ↑</div>
     ${followups.length === 0 ? '<div class="empty">No follow-ups yet — click "Add Follow-up" to log one</div>' :
       followups.map(f => {
-        const isOverdue = f.nextFollowupDate && f.nextFollowupDate < today;
+        const _next = f.nextFollowupDate && f.nextFollowupDate >= today ? f.nextFollowupDate : '';   // v2.85
         return `
-        <div class="followup-row" ${isOverdue ? 'style="background:#fff5f5;border-left:3px solid var(--danger)"' : ''}>
+        <div class="followup-row">
           <div class="followup-info">
             <div style="display:flex;justify-content:space-between;align-items:center">
               <span class="followup-type">${typeIcon(f.type)} ${escapeHtml(f.type)}</span>
@@ -2308,7 +2276,7 @@ function renderCustomerDetail(c, followups) {
             <div class="followup-desc">${escapeHtml(f.description)}</div>
             <div style="font-size:11px;margin-top:4px;color:var(--text-muted)">
               ${f.contractNo ? `📋 ${escapeHtml(f.contractNo)}` : ''}
-              ${f.nextFollowupDate ? ` · Next: <strong style="color:${isOverdue ? 'var(--danger)' : 'inherit'}">${escapeHtml(fmtDate(f.nextFollowupDate))}${isOverdue ? ' ⚠ OVERDUE' : ''}</strong>` : ''}
+              ${_next ? ` · Next: <strong>${escapeHtml(fmtDate(_next))}</strong>` : ''}
               ${f.outcome ? ` · <span class="pill pill-${f.outcome==='Positive'?'success':f.outcome==='Negative'?'danger':'gray'}">${escapeHtml(f.outcome)}</span>` : ''}
             </div>
           </div>
@@ -3219,7 +3187,7 @@ function renderFunnel() {
         <td style="${tdS}" title="${escapeHtml(c.machine)}">${escapeHtml(String(c.machine || '').length > 90 ? String(c.machine).slice(0, 90) + '…' : c.machine)}</td>
         <td style="${tdS};white-space:nowrap">${escapeHtml(c.status)}</td>
         <td style="${tdS};white-space:nowrap;font-weight:600">${escapeHtml(fmtMoney(c.amount, c.currency))}${s.usd !== null && String(c.currency || 'USD').toUpperCase() !== 'USD' ? `<div style="font-size:10.5px;color:var(--text-muted);font-weight:400">≈ USD ${Math.round(s.usd).toLocaleString('en-US')}</div>` : ''}</td>
-        <td style="${tdS};white-space:nowrap">${escapeHtml(fmtDate(s.last))} <span style="color:#c0392b;font-weight:600">${s.days}d</span></td>
+        <td style="${tdS};white-space:nowrap">${escapeHtml(fmtDate(s.last))} <span style="color:var(--text-muted)">${s.days}d</span></td>
         <td style="${tdS};white-space:nowrap">${escapeHtml(s.x.rep)} <a href="#" title="Don't chase — hide from this list" onclick="fnlHide(${jsArg(c.company)});return false" style="color:var(--text-faint);text-decoration:none;margin-left:4px">✕</a></td></tr>`; }).join('')}
     </table></div>` : '<div class="empty" style="padding:12px">No stuck quotations 🎉</div>';
 
@@ -3659,7 +3627,7 @@ function ldCard_(c) {
   const waits = c.sec === 'lead' || c.sec === 'customer', settled = c.st.s !== 'open';
   const meta = [p.company && p.company !== p.name ? p.company : '', p.country, p.channels.join(' + '), waits && p.times > 1 ? 'wrote ' + p.times + ' times' : ''].filter(Boolean).map(escapeHtml).join(' · ');
   return `<div class="ld-c" data-k="${escapeHtml(c.key)}">
-    <div class="ld-h"><b>${escapeHtml(c.name)}</b><span class="ld-w ${c.st.s === 'replied' ? 'ok' : waits && c.days >= INQUIRY_OVERDUE_DAYS ? 'late' : ''}">${waits && !settled ? ldDays_(c.days) : ldState_(c)}</span></div>
+    <div class="ld-h"><b>${escapeHtml(c.name)}</b><span class="ld-w ${c.st.s === 'replied' ? 'ok' : ''}">${waits && !settled ? ldDays_(c.days) : ldState_(c)}</span></div>
     <div class="ld-m">${meta}${!waits && !settled ? ' · ' + escapeHtml(ldDate_(p.last)) : ''}</div>
     ${p.want ? `<div class="ld-want">${escapeHtml(p.want)}</div>` : ''}${!settled && p.said && p.said !== p.want && c.sec !== 'catalog' ? `<div class="ld-said">“${escapeHtml(p.said)}”</div>` : ''}
     ${c.inqs.map(ldInq_).join('')}
@@ -3711,8 +3679,6 @@ async function leadMark(key, mark) {
 // This needs ZERO Apps Script changes — reuses crm_addTask/getTasks/updateTask.
 
 
-const INQUIRY_OVERDUE_DAYS = 3; // Inquiry older than this with no conversion → overdue alert
-
 // Generate the next temp inquiry number (INQ-YY-NNNN)
 function nextInquiryNo() {
   const yy = localISO().slice(2, 4);   // v2.73: Malaysia's year (was the device's)
@@ -3722,14 +3688,6 @@ function nextInquiryNo() {
     if (m) { const n = parseInt(m[1], 10); if (n > maxN) maxN = n; }
   }
   return `INQ-${yy}-${String(maxN + 1).padStart(4, '0')}`;
-}
-
-function inquiryIsOverdue(inq) {
-  if (inq.converted) return false;
-  const d = inq.inquiryDate;
-  if (!d) return false;
-  const days = daysAgo(d);
-  return days !== null && days >= INQUIRY_OVERDUE_DAYS;
 }
 
 function loadInquiries() {
@@ -3793,8 +3751,8 @@ function renderInquiries() {
 }
 
 function renderInquiryCard(inq, c) {   // v2.80: c = its card from ldCards_ (Replied / Not a lead)
-  const settled = !!c && (c.st.s !== 'open' || c.sec === 'catalog' || c.sec === 'aside'), overdue = !settled && inquiryIsOverdue(inq);
-  const cardClass = inq.converted ? 'converted' : (overdue ? 'overdue' : (inq.priority === 'high' ? 'urgent-high' : ''));
+  const settled = !!c && (c.st.s !== 'open' || c.sec === 'catalog' || c.sec === 'aside');
+  const cardClass = inq.converted ? 'converted' : (inq.priority === 'high' ? 'urgent-high' : '');
   const prioDot = { high: '🔴', normal: '🟡', low: '⚪' }[inq.priority] || '';
   
   let statusBadge, dateText;
@@ -3804,10 +3762,6 @@ function renderInquiryCard(inq, c) {   // v2.80: c = its card from ldCards_ (Rep
   } else if (settled) {
     statusBadge = `<span class="inquiry-status-badge ${c.st.s === 'replied' ? 'converted' : ''}">${ldState_(c)}</span>`;
     dateText = inq.inquiryDate ? 'Inquiry ' + fmtDate(inq.inquiryDate) : '';
-  } else if (overdue) {
-    const days = daysAgo(inq.inquiryDate);
-    statusBadge = `<span class="inquiry-status-badge overdue">🚨 ${days}d waiting</span>`;
-    dateText = 'Inquiry ' + fmtDate(inq.inquiryDate);
   } else {
     statusBadge = `<span class="inquiry-status-badge pending">⏳ Pending</span>`;
     dateText = inq.inquiryDate ? 'Inquiry ' + fmtDate(inq.inquiryDate) + ' (' + daysAgoText(inq.inquiryDate) + ')' : 'No date';
@@ -4182,11 +4136,7 @@ function printInquiries() {
   if (search) {
     list = list.filter(i => ((i.customer+' '+i.machine+' '+i.detail+' '+i.country+' '+i.attn).toLowerCase().includes(search)));
   }
-  list.sort((a,b) => {
-    const ao = inquiryIsOverdue(a)?0:1, bo = inquiryIsOverdue(b)?0:1;
-    if (ao!==bo) return ao-bo;
-    return (b.inquiryDate||'').localeCompare(a.inquiryDate||'');
-  });
+  list.sort((a,b) => (b.inquiryDate||'').localeCompare(a.inquiryDate||''));
 
   if (!list.length) { showToast('No inquiries to print', 'error'); return; }
 
@@ -4197,8 +4147,7 @@ function printInquiries() {
   list.forEach((inq, idx) => {
     const flag = typeof flagFor === 'function' ? (flagFor(inq.country) || '') : '';
     const prio = inq.priority === 'high' ? '🔴 High' : (inq.priority === 'low' ? '🔵 Low' : '🟡 Normal');
-    const overdue = inquiryIsOverdue(inq) ? ' style="background:#fff5f5"' : '';
-    rows += `<tr${overdue}>
+    rows += `<tr>
       <td style="text-align:center">${idx+1}</td>
       <td><b>${escapeHtml(inq.customer || '—')}</b>${inq.country ? '<br><span style="color:#888;font-size:11px">'+flag+' '+escapeHtml(inq.country)+'</span>' : ''}</td>
       <td>${escapeHtml(inq.machine || '—')}${inq.quantity ? ' <span style="color:#666">× '+escapeHtml(inq.quantity)+'</span>' : ''}</td>
@@ -4687,49 +4636,6 @@ async function loadCrmSettings() {
 }
 
 // ─── COLD DETECTION ───────────────────────────────────────────
-// A customer is "Cold" if their most-recent active contract has no activity for > cold_threshold_days
-// Activity = latest contract savedAt date OR latest followup date
-function getCustomerColdStatus(customer) {
-  const activeStages = ['Quotation Sent', 'Following Up', 'Negotiating', 'Confirmed',
-                        'Deposit Received', 'In Production', 'Ready to Ship', 'Awaiting Payment'];
-  const contracts = customer.contracts || [];
-  const activeContracts = contracts.filter(c => activeStages.includes(c.status));
-  if (activeContracts.length === 0) return null; // No active deal — can't be cold
-  
-  // Find latest activity across contracts + followups
-  let latestActivity = null;
-  for (const c of activeContracts) {
-    const dates = [toIsoDate(c.date)].filter(Boolean);  // v2.30: contracts have no savedAt; use contract date
-    for (const d of dates) {
-      if (!latestActivity || d > latestActivity) latestActivity = d;
-    }
-  }
-  // Also check followups
-  const fups = STATE.followups[customer.company] || [];
-  for (const f of fups) {
-    const d = toIsoDate(f.loggedAt) || toIsoDate(f.date);
-    if (d && (!latestActivity || d > latestActivity)) latestActivity = d;
-  }
-  if (!latestActivity) return null;
-  
-  const daysInactive = daysAgo(latestActivity);
-  if (daysInactive === null || daysInactive < 0) return null;
-  
-  const coldDays = CRM_SETTINGS.cold_threshold_days || 30;
-  const frozenDays = coldDays * 3; // Frozen = 3x cold threshold
-  
-  if (daysInactive >= frozenDays) return { level: 'frozen', days: daysInactive };
-  if (daysInactive >= coldDays)   return { level: 'cold',   days: daysInactive };
-  return null;
-}
-
-function renderColdTag(coldStatus) {
-  if (!coldStatus) return '';
-  const icon = coldStatus.level === 'frozen' ? '🧊' : '🥶';
-  const label = coldStatus.level === 'frozen' ? 'Frozen' : 'Cold';
-  return `<span class="cold-tag ${coldStatus.level}" title="No activity for ${coldStatus.days} days">${icon} ${label} ${coldStatus.days}d</span>`;
-}
-
 // ─── AGING DETECTION (Awaiting Payment) ───────────────────────
 function getContractAgingStatus(contract) {
   if (contract.status !== 'Awaiting Payment') return null;
@@ -4780,25 +4686,8 @@ function renderSnapshot() {
     return;
   }
   
-  const today = localISO();
   const weekAgo = localISO(new Date(Date.now() - 7*86400000));
   
-  // 3. Overdue follow-ups (across all customers)
-  const overdueFollowups = [];
-  for (const cust of STATE.customers) {
-    const fups = STATE.followups[cust.company] || [];
-    for (const f of fups) {
-      const d = toIsoDate(f.nextFollowupDate);
-      if (d && d < today && f.status !== 'completed') {
-        overdueFollowups.push({ customer: cust, followup: f });
-      }
-    }
-  }
-  // v2.39: 逾期跟进按"在谈金额(RM粗折算)"大→小排，再按逾期天数多→少，免大单被 top-8 截掉
-  overdueFollowups.sort((a, b) =>
-    ((b.customer.openValueRM || 0) - (a.customer.openValueRM || 0)) ||
-    ((toIsoDate(a.followup.nextFollowupDate) || '').localeCompare(toIsoDate(b.followup.nextFollowupDate) || '')));
-
   // 4. Recently won deals (last 7 days)
   const recentlyWon = (STATE.contracts || []).filter(c => {
     if (!isWonDeal_(c)) return false;   // v2.72: shared won definition (was Delivered / Closed (Paid) / Closed (Won) only)
@@ -4815,13 +4704,6 @@ function renderSnapshot() {
     return d && d >= weekAgo;
   });
   
-  // 6. Cold customers
-  const coldCustomers = [];
-  for (const cust of STATE.customers) {
-    const cold = getCustomerColdStatus(cust);
-    if (cold) coldCustomers.push({ customer: cust, cold });
-  }
-  
   // 7. Aging payments
   const agingPayments = [];
   for (const c of (STATE.contracts || [])) {
@@ -4832,7 +4714,6 @@ function renderSnapshot() {
   // 8. Pending inquiries (v1.8) — rebuild from tasks first
   rebuildInquiriesFromTasks();
   const pendingInquiries = ldWaiting_().sort((a, b) => a.since - b.since);   // v2.80: the same people as on the Inquiries tab
-  const overdueInquiries = pendingInquiries.filter(c => c.days >= INQUIRY_OVERDUE_DAYS);
   
   // Quick stats
   const allActive = (STATE.contracts || []).filter(c => activeStages.includes(c.status));
@@ -4847,66 +4728,32 @@ function renderSnapshot() {
   content.innerHTML = `
     <!-- Quick stats row -->
     <div class="dashboard-grid" style="margin-bottom:14px">
-      <div class="stat-card warning">
-        <div class="stat-value">${overdueFollowups.length}</div>
-        <div class="stat-label">Overdue Follow-ups</div>
-        <div class="stat-sublabel">${new Set(overdueFollowups.map(x => x.customer.company)).size} customers waiting</div>
-      </div>
       <div class="stat-card info">
         <div class="stat-value">${allActive.length}</div>
         <div class="stat-label">Open Deals</div>
         <div class="stat-sublabel">${pipelineStr}</div>
       </div>
-      <div class="stat-card danger">
-        <div class="stat-value">${coldCustomers.length}</div>
-        <div class="stat-label">Cold Customers 🥶</div>
-        <div class="stat-sublabel">${coldCustomers.filter(x => x.cold.level === 'frozen').length} frozen, ${coldCustomers.filter(x => x.cold.level === 'cold').length} cold</div>
-      </div>
-      <div class="stat-card ${overdueInquiries.length > 0 ? 'warning' : 'info'}">
+      <div class="stat-card info">
         <div class="stat-value">${pendingInquiries.length}</div>
         <div class="stat-label">Waiting Inquiries</div>
-        <div class="stat-sublabel">${overdueInquiries.length} waiting >${INQUIRY_OVERDUE_DAYS} days</div>
+        <div class="stat-sublabel">On every channel</div>
       </div>
     </div>
     
     <div class="snapshot-grid">
       <!-- Pending Inquiries (v1.8) -->
-      <div class="snapshot-section ${overdueInquiries.length > 0 ? 'urgent' : 'info'}">
+      <div class="snapshot-section info">
         <h3>📞 Waiting Inquiries <span class="badge">${pendingInquiries.length}</span></h3>
         ${pendingInquiries.length === 0 ? '<div class="snapshot-empty">Nobody is waiting</div>' :
           pendingInquiries.slice(0, 8).map(c => `
               <div class="snapshot-item">
                 <div class="snapshot-item-title">${escapeHtml(c.name)}${c.country ? ' · ' + escapeHtml(c.country) : ''}</div>
-                <div class="snapshot-item-meta">${escapeHtml(c.want.substring(0, 60))} · <span${c.days >= INQUIRY_OVERDUE_DAYS ? ' style="color:var(--danger)"' : ''}>${ldDays_(c.days)}</span></div>
+                <div class="snapshot-item-meta">${escapeHtml(c.want.substring(0, 60))} · ${ldDays_(c.days)}</div>
               </div>`).join('')
         }
         ${pendingInquiries.length ? `<div class="snapshot-item-meta" style="text-align:center;margin-top:8px"><a href="#inquiries" onclick="document.querySelector('[data-tab=&quot;inquiries&quot;]').click();return false">${pendingInquiries.length > 8 ? 'Open all ' + pendingInquiries.length : 'Open Inquiries'}</a></div>` : ''}
       </div>
 
-      <!-- Overdue Follow-ups -->
-      <div class="snapshot-section ${overdueFollowups.length > 0 ? 'urgent' : ''}">
-        <h3>📨 Overdue Follow-ups <span class="badge">${overdueFollowups.length}</span></h3>
-        ${overdueFollowups.length === 0 ? '<div class="snapshot-empty">All follow-ups on track ✅</div>' :
-          overdueFollowups.slice(0, 8).map(x => {
-            const days = Math.abs(daysAgo(toIsoDate(x.followup.nextFollowupDate)));
-            const dispName = getDisplayName(x.customer.company);
-            return `
-              <div class="snapshot-item">
-                <div class="snapshot-item-title">${x.customer.flag} ${escapeHtml(dispName)}</div>
-                <div class="snapshot-item-meta">🚨 ${days} day${days!==1?'s':''} late${x.customer.openValueRM > 0 ? ` · <b style="color:var(--info)" title="${escapeHtml(fxNote_())}">💰RM${Math.round(x.customer.openValueRM).toLocaleString()}</b>` : ''} · ${escapeHtml((x.followup.description||'follow-up').substring(0,80))}</div>
-                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">
-                  <button onclick="waWithScript(${jsArg(x.customer.company)})" style="font-size:10px;padding:3px 8px;border-radius:4px;border:1px solid #a5d6a7;background:#e8f5e9;color:#2e7d32;cursor:pointer" title="WhatsApp (with script)">💬 WhatsApp</button>
-                  <button onclick="snoozeFollowup(${jsArg(x.customer.company)},3)" style="font-size:10px;padding:3px 8px;border-radius:4px;border:1px solid #d7ccc8;background:#efebe9;color:#5d4037;cursor:pointer" title="Snooze 3 days">⏰ +3d</button>
-                  <button onclick="snoozeFollowup(${jsArg(x.customer.company)},7)" style="font-size:10px;padding:3px 8px;border-radius:4px;border:1px solid #d7ccc8;background:#efebe9;color:#5d4037;cursor:pointer" title="Snooze 1 week">⏰ +1wk</button>
-                  <button onclick="selectCustomer(${jsArg(x.customer.company)});document.querySelector('[data-tab=&quot;crm&quot;]').click()" style="font-size:10px;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:#fff;color:var(--text-secondary);cursor:pointer" title="Open this customer">👤 Open</button>
-                </div>
-              </div>
-            `;
-          }).join('')
-        }
-        ${overdueFollowups.length > 8 ? `<div class="snapshot-item-meta" style="text-align:center;margin-top:6px">... +${overdueFollowups.length - 8} more</div>` : ''}
-      </div>
-      
       <!-- Hot Deals (recent activity) -->
       <div class="snapshot-section ${hotDeals.length > 0 ? 'success' : 'info'}">
         <h3>🔥 Hot Deals (last 7 days) <span class="badge">${hotDeals.length}</span></h3>
@@ -4946,19 +4793,6 @@ function renderSnapshot() {
         }
       </div>
       
-      <!-- Cold Customers -->
-      <div class="snapshot-section ${coldCustomers.length > 0 ? 'warning' : 'info'}">
-        <h3>🥶 Cold Customers <span class="badge">${coldCustomers.length}</span></h3>
-        ${coldCustomers.length === 0 ? '<div class="snapshot-empty">No cold customers ✅</div>' :
-          coldCustomers.sort((a,b) => b.cold.days - a.cold.days).slice(0, 8).map(x => `
-            <div class="snapshot-item">
-              <div class="snapshot-item-title">${x.customer.flag} ${escapeHtml(getDisplayName(x.customer.company))} ${renderColdTag(x.cold)}</div>
-              <div class="snapshot-item-meta">Active deals stuck for ${x.cold.days} days</div>
-            </div>
-          `).join('')
-        }
-        ${coldCustomers.length > 8 ? `<div class="snapshot-item-meta" style="text-align:center;margin-top:6px">... +${coldCustomers.length - 8} more</div>` : ''}
-      </div>
     </div>
   `;
 }
@@ -5235,23 +5069,6 @@ function waWithScript(company) {
   if (wa.length < 8) { showToast('This customer has no valid phone number', 'error'); return; }
   const msg = defaultScriptText(company);
   window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank');
-}
-
-// ---- F2: one-tap snooze (push the next follow-up date forward) ----
-async function snoozeFollowup(company, days) {
-  const c = STATE.customers.find(x => x.company === company);
-  const latest = c && (c.contracts || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
-  const nextDate = localISO(new Date(Date.now() + days * 86400000));
-  const today = localISO();
-  const fu = { customer: company, date: today, type: 'Follow-up', contractNo: latest ? latest.contractNo : '',
-    description: '⏰ Snoozed follow-up → ' + fmtDate(nextDate), outcome: '', nextFollowupDate: nextDate, supersede: true };
-  showToast('⏳ Snoozing…', '');
-  try {
-    const r = await apiPost('crm_addFollowup', { followup: fu });
-    if (!r.ok) throw new Error(r.error || 'Failed');
-    showToast('✅ Snoozed to ' + fmtDate(nextDate), 'success');
-    await refreshAfterChange(company);
-  } catch (e) { showToast('Failed: ' + e.message, 'error'); }
 }
 
 

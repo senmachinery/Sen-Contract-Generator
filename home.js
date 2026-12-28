@@ -1,4 +1,4 @@
-/* Sen home.js v1.0 (2026-12-24) - what home.html shows, by account. Loaded after auth.js, auth-page.js, shell.js and day-list.js.
+/* Sen home.js v1.1 (2026-12-28) - what home.html shows, by account. v1.1: "Waiting for your reply" says who is waiting; the reply is written in Jarvis. Loaded after auth.js, auth-page.js, shell.js and day-list.js.
  * The follow-up list and the people waiting are day-list.js (the same as in the CRM): this file only draws them shorter. Global names on purpose:
  * day-list.js calls the page's $, apiGet, apiPostStrict, escapeHtml, jsArg, showToast, localISO, toIsoDate, daysAgo, fu5Box_, fu5Seen_ and ldShow_. */
 'use strict';
@@ -79,7 +79,10 @@ fu5Render = function () {
 };
 
 // ---------- Waiting for your reply ----------
-let taskErr = false; const COPIED = {};
+// v1.1: Max answers in Jarvis (it shows the whole chat and notes that he answered), so there is no Copy here. The address of Jarvis is not in this public
+// file: it comes with the list, for an admin only (backend Leads.js). Without it, or for a website form that is not on the radar yet: Open, as before.
+let taskErr = false;
+function jarvis_(c) { const u = (LEADS.list || {}).jarvis; return c.p && /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/.test(u || '') ? u + '/?wait=' + encodeURIComponent(c.p.id) : ''; }
 async function loadTasks() {
   try { const r = await apiGet('crm_getTasks'); if (!r || r.error || r.ok === false) throw new Error('refused'); TASKS_STATE.tasks = r.tasks || []; TASKS_STATE.loaded = true; taskErr = false; rebuildInquiriesFromTasks(); }
   catch (e) { taskErr = true; }   // said on the page below
@@ -98,11 +101,11 @@ function ldShow_() {
   all.slice(0, N()).forEach(c => {
     const k = 'L' + c.key, p = c.p || {}, wrap = S.el('div'), tx = S.button('p-tx', null, () => { OPEN[k] = !OPEN[k]; ldShow_(); }), who = c.name + (c.country ? ' · ' + c.country : '');
     tx.setAttribute('aria-expanded', String(!!OPEN[k])); S.add(tx, S.el('span', 'p-t', who), S.el('span', 'p-m', [c.want, days(c.days)].filter(Boolean).join(' · ')));
-    const copy = () => copyInTap_(p.draft).then(ok => { if (ok) COPIED[k] = 1; else { OPEN[k] = true; showToast('Copying was refused. Select the text and copy it.', 'error'); } ldShow_(); });
-    const b = p.draft ? S.button('p-b k', COPIED[k] ? 'Copied' : 'Copy', once(k, copy)) : S.link('p-b', 'Open', 'crm-c.html#inquiries');
+    const j = jarvis_(c), b = j ? S.link('p-b k', 'Reply in Jarvis', j) : S.link('p-b', 'Open', 'crm-c.html#inquiries');
+    if (j) { b.target = '_blank'; b.rel = 'noopener noreferrer'; }
     b.setAttribute('aria-label', b.textContent + ': ' + c.name);
     wrap.appendChild(S.add(S.el('div', 'p-row'), tx, b));
-    if (OPEN[k]) wrap.appendChild(S.add(S.el('div', 'p-more'), S.el('div', 'p-m w', [p.company !== c.name && p.company, (p.channels || ['Website']).join(' + ')].filter(Boolean).join(' · ')), p.said ? S.el('div', 'p-m w', p.said) : null, p.draft ? S.el('div', 'p-d', p.draft) : null, p.draftZh ? S.el('div', 'p-m w', p.draftZh) : null, S.link('p-a', 'Open in All enquiries', 'crm-c.html#inquiries')));
+    if (OPEN[k]) wrap.appendChild(S.add(S.el('div', 'p-more'), S.el('div', 'p-m w', [p.company !== c.name && p.company, (p.channels || ['Website']).join(' + ')].filter(Boolean).join(' · ')), p.said ? S.el('div', 'p-m w', p.said) : null, S.link('p-a', 'Open in All enquiries', 'crm-c.html#inquiries')));
     box.appendChild(wrap);
   });
 }

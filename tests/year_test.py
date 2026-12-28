@@ -62,7 +62,7 @@ class Fake(ht.Fake):
         if kind == "session" and action == "customerDB":
             return dict(customers=[dict(c) for c in CUSTS])
         if kind == "session" and action == "crm_getFollowups":
-            return dict(ok=True, followups=[dict(f) for f in FOLLOW])
+            return dict(ok=True, followups=[dict(f) for f in FOLLOW if not q.get("customer") or f["customer"] == q["customer"]])
         if kind == "session" and action == "nextNo" and self.nextno:
             r = self.nextno.pop(0); return r() if callable(r) else r
         return super().reply(method, action, q, b, kind, role if role in ("admin", "agent") else "sales" if role else role)
@@ -88,7 +88,7 @@ class Env(f3.Env):
     def names(self):
         return set(self.page.evaluate("[...document.querySelectorAll('#customer-list .customer-item')].map(e => /selectCustomer\\((.*?)\\)$/.exec(e.getAttribute('onclick'))[1]).map(s => JSON.parse(s))"))
 
-    def chips(self):   # {'2027': 13, ..., 'Overdue': 1}
+    def chips(self):   # {'2027': 13, '2026': 20, 'All': 27}: since v2.85 only the years
         return {" ".join(t.split()[:-1]).split(" ")[-1]: int(t.split()[-1]) for t in self.page.locator("#quick-filters .qf-chip").all_inner_texts()}
 
     def on(self):
@@ -146,7 +146,7 @@ def device_in_another_zone(br):   # the year is Malaysia's, not the device's
 
 
 @test
-def search_and_the_other_buttons_see_every_year(br):
+def a_search_sees_every_year(br):
     e = Env(br, MID); box = e.page.locator("#crm-search")
     for v in ("cur", "prev", "all"):
         e.press("[data-year=%s]" % v)
@@ -154,8 +154,7 @@ def search_and_the_other_buttons_see_every_year(br):
             box.fill(q); same(e.names(), want); assert "still open" not in e.head() and "2026" not in e.head(), e.head()
         box.fill("")
     e.press("[data-year=cur]"); same(e.names(), VIEW[2027]["cur"]); assert "Paid" not in e.names()
-    e.press(".qf-overdue"); same(e.names(), {"Paid"}); assert len(e.on()) == 1, e.on()   # the chase list keeps a customer of last year
-    e.press("[data-year=cur]"); same(e.names(), VIEW[2027]["cur"])
+    assert list(e.chips()) == ["2027", "2026", "All"], e.chips()
     e.page.select_option("#crm-country", "Malaysia"); e.press("[data-year=prev]"); assert e.names() <= VIEW[2027]["prev"]; e.end()
     e = Env(br, MID, page="crm-c.html#customer=Old%20paid", wait="#customer-detail h2"); assert "Old paid" in e.page.inner_text("#customer-detail h2"); e.end()   # a link to one customer opens it whatever the year
 
@@ -167,22 +166,23 @@ def the_page_follows_midnight(br):
 
 
 @test
-def nothing_else_changes(br):   # against the version before: every other page part, count and customer page is the same in all three views
+def nothing_else_changes(br):   # against the version before: every other page part, count and customer page is the same in all three views. The parts v2.85 changed on purpose (calm_test.py) are left out: Day overview, the colour of the days in the Funnel, and the customer with a late follow-up
     tmp = tempfile.mkdtemp(prefix="year_old_")
     tarfile.open(fileobj=io.BytesIO(subprocess.run(["git", "archive", os.environ.get("BASE_REF", "main")], cwd=ROOT, capture_output=True, check=True).stdout)).extractall(tmp, filter="data")
     old_base = f3.serve(tmp)
     GRAB = """async names => { const o = {}, t = id => document.getElementById(id).innerHTML; const wait = ms => new Promise(r => setTimeout(r, ms));
         renderSnapshot(); renderTarget(); renderDashboard(); renderFunnel(); await wait(200);
-        for (const id of ['tab-snapshot', 'tab-target', 'tab-dashboard', 'tab-funnel', 'tab-reps', 'crm-count', 'target-count', 'crm-country']) o[id] = t(id);
-        for (const n of names) { await selectCustomer(n); await wait(30); o['c:' + n] = t('customer-detail'); }
-        o.sums = JSON.stringify(STATE.customers.map(c => [c.company, c.contracts.length, c.openValueRM, c.activeContracts, c.overdueFollowups, c.totalSpent, c.totalConfirmed, c.latestStatus]));
+        for (const id of ['tab-target', 'tab-dashboard', 'tab-funnel', 'tab-reps', 'crm-count', 'target-count', 'crm-country']) o[id] = t(id).replace(/color:#c0392b;font-weight:600|color:var\\(--text-muted\\)/g, '');
+        for (const n of names) { await selectCustomer(n); await wait(30); o['c:' + n] = t('customer-detail').replace(/\\s+/g, ' '); }
+        o.sums = JSON.stringify(STATE.customers.map(c => [c.company, c.contracts.length, c.openValueRM, c.activeContracts, c.totalSpent, c.totalConfirmed, c.latestStatus]).sort());
         return o; }"""
+    CALM = [n for n in NAMES if n != "Paid"]
     for at in (DEC28, MID):
-        a = Env(br, at, base=old_base); want, wc = a.page.evaluate(GRAB, NAMES), a.chips(); all_old = a.names(); a.end()
+        a = Env(br, at, base=old_base); want, wc = a.page.evaluate(GRAB, CALM), a.chips(); a.press("[data-year=all]"); all_old = a.names(); a.end()
         b = Env(br, at); c = b.chips(); b.press("[data-year=all]"); same(b.names(), all_old); b.end()
-        assert {k: v for k, v in c.items() if not k.isdigit()} == wc, (c, wc)
+        assert c == {k: wc[k] for k in list(wc)[:3]}, (c, wc)
         for v in ("cur", "prev", "all"):
-            b = Env(br, at); b.press("[data-year=%s]" % v); got = b.page.evaluate(GRAB, NAMES); b.end()
+            b = Env(br, at); b.press("[data-year=%s]" % v); got = b.page.evaluate(GRAB, CALM); b.end()
             assert [k for k in want if want[k] != got[k]] == [], (at, v, [k for k in want if want[k] != got[k]])
 
 

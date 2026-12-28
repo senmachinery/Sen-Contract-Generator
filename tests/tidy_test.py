@@ -221,7 +221,7 @@ def the_list(br):
         assert heads == ["New enquiries 4", "Customers waiting for you 2", "Replied 2", "Unclear, voice only or set aside 1", "Only downloaded a catalogue 2"], heads
         p = e.card("L1").inner_text()
         assert all(x in p for x in ("Rose Labels", "India", "WhatsApp", "Waiting 1 day", "6 colours", "What labels do you print")), p
-        assert "late" not in e.card("L1").locator(".ld-w").get_attribute("class") and "late" in e.card("L4").locator(".ld-w").get_attribute("class")
+        assert "late" not in e.card("L1").locator(".ld-w").get_attribute("class") and "late" not in e.card("L4").locator(".ld-w").get_attribute("class") and "Waiting" in e.card("L4").inner_text()   # v2.85: days without red
         assert "late" not in e.card("L8").locator(".ld-w").get_attribute("class") and "Replied" in e.card("L8").inner_text() and e.card("L8").get_by_role("button", name="Undo").count() == 0
         bold = e.page.locator(".inquiry-card", has_text="Bold Printing"); assert "overdue" not in bold.get_attribute("class") and "Replied" in bold.inner_text()
         wa = e.card("L1").locator("a.ld-b").get_attribute("href")

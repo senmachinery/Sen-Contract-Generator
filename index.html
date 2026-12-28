@@ -19,7 +19,8 @@ html.sen-ro label:has(> #import-json-input), html.sen-ro .img-pick-del { display
 html.sen-ro #sen-status-hint { display:block; }
 </style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — Contract Generator v13.45</title>
+<title>Sen Labels — Contract Generator v13.46</title>
+<!-- v13.46: (2026-12-28) — saving a quote still notes "Quote sent" in the customer's follow-ups (other lists count the days from it), but no longer with a date to follow up in 3 days and no reminder task: those only piled up as overdue, spare-part quotes too. Who to follow up comes from the daily list on the CRM's Home. -->
 <!-- v13.45: (2026-12-28) — the year in a new contract number is Malaysia's year on every device (before: the device's own clock; one hour behind in Indonesia / Thailand / Vietnam, so on 1 January it gave 26-0001). When 1 January begins while the number is being fetched, it is asked again. Nothing else changed. -->
 <!-- v13.44: (2026-12-22) — (1) A Sales account can open an Agent Price List from the Library, see it and print it; the form is locked and Save Record is off for it (the backend refuses it too). (2) The auto-saved draft on this device is kept per account: another account signing in on the same browser is not offered it and does not overwrite it. A page without an account works as before. Contract paper, Excel and Word output unchanged. -->
 <!-- v13.43: ACCOUNT LOGIN (2026-12-22, plan 12 package F3) — (1) the page loads auth.js + auth-page.js: a signed-in account reaches the backend with its session (?sid=, fixed backend address in auth.js, never a token); a device with no session is sent to login.html, except that during the 24-30 Dec coexistence a device that still holds the old access key keeps working exactly as before (switch LEGACY_TOKEN_OK in auth-page.js). (2) Settings: the Web App URL box and the Access Token box are gone (the Sheet ID box stays); the dialog shows the signed-in account with Sign out. (3) A Sales account (html.sen-ro) does not get the Agent Price List doc type, "Save This Machine to DB", "Import JSON Files" in the Library or the image delete button in the Drive picker, and the Contract Status list offers only "Quotation Sent" (the status of a saved deal is changed on the Deals page; the backend keeps it). (4) With a session the answer of save / saveState is read: a refused save shows the backend's reason ("Not available for your account." when it gives none) instead of an unconfirmed save. (5) Content-Security-Policy (connect-src: script.google.com, script.googleusercontent.com, open.er-api.com for the daily exchange rate). Admin and Agent accounts, and old-key devices, see the page as before. Contract paper, Excel and Word output unchanged. -->
@@ -594,7 +595,7 @@ function loadExtLib_(name) {
 
 <div id="topbar">
   <div>
-    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span style="font-size:10px;opacity:.6;font-weight:400">v13.45</span></h1>
+    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span style="font-size:10px;opacity:.6;font-weight:400">v13.46</span></h1>
     <div class="logo-sub">Sen Labels Machinery Sdn. Bhd. (809225H)</div>
   </div>
   <div class="topbar-actions">
@@ -5323,13 +5324,12 @@ async function _saveToSheetsRun_(silent) {
         body: JSON.stringify({ action:'saveState', contractNo: finalNo, state: cleanState, recordId: record.recordId }) });   // v13.27: awaited (was fire-and-forget), 30 s timeout
     } catch (e) { _stateSendFailed = true; }   // timeout / network → reported as "Could not verify save" below
     senRefusedSave_(_stateResp && await senReply_(_stateResp));   // v13.43
-    // Auto-create a first follow-up reminder 3 days out (Apps Script de-dupes by contractNo)
+    // Note "Quote sent" once (Apps Script de-dupes by contractNo). v13.46: without a next date, so no reminder and no task
     if (finalNo && _src.company && !_isApl) {   // v13.17: no auto follow-up for an agent price list
-      const fuDate = localISODate_(new Date(Date.now() + 3*86400000));
       fetch(gsUrl, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain'},
         body: JSON.stringify({ action:'crm_autoFollowupFromQuote', followup: {
           customer: _src.company, contractNo: finalNo, date: _src.date,
-          currency: _src.currency, amount: totalAmt, nextFollowupDate: fuDate
+          currency: _src.currency, amount: totalAmt, nextFollowupDate: ''
         } }) });
     }
     // v13.38: another contract on the page by now → the message names the contract this save was for
