@@ -350,10 +350,11 @@ def crm_grab(env, base, page, shot=None):
         pg.evaluate("document.querySelector('.tab[data-tab=\"%s\"]').click()" % t)
         pg.wait_for_timeout(500)
         if t == "crm":
+            pg.evaluate("window.setYearView&&setYearView('all')")   # crm v2.84: the year buttons (tests/year_test.py) took the place of "All"; the list under All is compared
             pg.evaluate("(()=>{const e=[...document.querySelectorAll('.customer-item')].find(x=>/Acme/.test(x.textContent));e&&e.click()})()")
             pg.wait_for_timeout(900)
         # crm v2.79: the "Follow up today" card (#fu5, admin only, tests/followday_test.py) is left out of the comparison with the old page
-        out[t] = norm(pg.evaluate("(()=>{const e=document.getElementById('tab-%s').cloneNode(true);e.querySelectorAll('#fu5').forEach(x=>x.remove());return e.innerHTML})()" % t))
+        out[t] = norm(pg.evaluate("(()=>{const e=document.getElementById('tab-%s').cloneNode(true);e.querySelectorAll('#fu5').forEach(x=>x.remove());const q=e.querySelector('#quick-filters');if(q){[...q.querySelectorAll('.qf-chip')].filter(x=>x.dataset.year||/'all'/.test(x.getAttribute('onclick'))).forEach(x=>x.remove());q.innerHTML=q.innerHTML.trim();e.querySelector('#crm-search').placeholder=''}return e.innerHTML})()" % t))
     if shot:   # only after every tab was read: a screenshot makes Chrome re-serialise inline style attributes
         pg.evaluate("document.querySelector('.tab[data-tab=\"crm\"]').click()")
         pg.wait_for_timeout(400)
