@@ -8,7 +8,8 @@
 <script src="day-list.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Sen Labels — CRM A v2.0</title>
-<!-- A v2.0: crm-c.html = crm.html v2.83 + style A skin (built by Tools/crm-redesign/a/build_crm_a.py; visual only). -->
+<!-- A v2.0: crm-c.html = crm.html v2.84 + style A skin (built by Tools/crm-redesign/a/build_crm_a.py; visual only). -->
+<!-- v2.84: YEAR (2026-12-28) — the customer list opens with this year (Malaysia time) and everything older that is still open; the "All" button became three: this year, last year, All. A search and the other buttons (Overdue, Hot, Active, Cold, Closed) look at every year as before. Only the list changes: customer pages, amounts, targets and counts do not. -->
 <!-- v2.83: SIMPLE (2026-12-24) — a signed-in account gets the shared menu and search box (shell.js) instead of this page's bar and tabs; the plain address opens home.html (the new first screen); #customers, #inquiries, #target, #dashboard, #funnel, #reps, #snapshot and #settings open that part, #customer=Name opens one customer. An old-key device sees the page as before. -->
 <!-- v2.82: SHARED DAY LIST (2026-12-23) — "Follow up today" and the counting of people waiting moved unchanged into day-list.js / day-list.css, which today.html uses too. -->
 <!-- v2.81: PAYMENTS (2026-12-23) — "+ Payment" on the customer page shows only for accounts that may record payments and opens the form on the Invoice list page (inv_pay); crm_updateInvoice is no longer used. Needs backend v11.24. -->
@@ -885,7 +886,7 @@ body .tab-bar .tab #inquiries-count{display:inline-block;font-size:13px}
 <link rel="stylesheet" href="day-list.css">
 <link rel="stylesheet" href="shell.css">
 <div class="topbar sh-x">
-  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">A v2.0 · base v2.83</span></h1>
+  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">A v2.0 · base v2.84</span></h1>
   <div class="topbar-right">
     <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
     <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Account and connection">Connecting…</span>
@@ -941,7 +942,7 @@ body .tab-bar .tab #inquiries-count{display:inline-block;font-size:13px}
     <div class="filter-bar">
       <div class="grow">
         <label>Search</label>
-        <input type="text" id="crm-search" placeholder="Search customer name…" style="width:100%">
+        <input type="text" id="crm-search" placeholder="Search customer name, all years…" style="width:100%">
       </div>
       <div>
         <label>Country</label>
@@ -1055,7 +1056,8 @@ const STATE = {
   countries: new Set(),
   activeCustomer: null,
   loading: false,
-  quickFilter: 'all'  // 'all' | 'hot' | 'active' | 'overdue' | 'cold' | 'closed'
+  quickFilter: 'all',  // 'all' | 'hot' | 'active' | 'overdue' | 'cold' | 'closed'
+  yearView: 'cur'  // v2.84: 'cur' | 'prev' | 'all', used while quickFilter is 'all'; not kept, the page always opens with this year
 };
 
 const $ =(id) => document.getElementById(id);
@@ -1953,7 +1955,6 @@ function updateQuickFilterCounts() {
   const today = localISO();
   const COLD_DAYS = 30;
   
-  let countAll = STATE.customers.length;
   let countHot = 0;     // active deals with recent followup (≤7 days)
   let countActive = 0;  // has active contracts
   let countOverdue = 0; // has overdue followups
@@ -1970,7 +1971,6 @@ function updateQuickFilterCounts() {
   });
   
   const chips = [
-    { id: 'all', icon: '👥', label: 'All', count: countAll, extraClass: '' },
     { id: 'overdue', icon: '🚨', label: 'Overdue', count: countOverdue, extraClass: 'qf-overdue' },
     { id: 'hot', icon: '🔥', label: 'Hot', count: countHot, extraClass: 'qf-hot' },
     { id: 'active', icon: '⏳', label: 'Active', count: countActive, extraClass: '' },
@@ -1978,13 +1978,42 @@ function updateQuickFilterCounts() {
     { id: 'closed', icon: '✅', label: 'Closed', count: countClosed, extraClass: '' }
   ];
   
-  $('quick-filters').innerHTML = chips.map(ch => `
+  // v2.84: this year / last year / All in place of the one "All" button
+  const _y = yearNow_();
+  const years = [['cur', _y, `Customers with a quote or contract of ${_y}, or an older one still open`], ['prev', _y - 1, `Customers with a quote or contract of ${_y - 1}`], ['all', 'All', 'Every customer, every year']];
+  $('quick-filters').innerHTML = years.map(([v, label, tip]) => `
+    <button class="qf-chip ${STATE.quickFilter === 'all' && STATE.yearView === v ? 'active' : ''}" data-year="${v}" title="${tip}" onclick="setYearView('${v}')">
+      ${label} <span class="qf-count">${STATE.customers.filter(c => inYearView_(c, v)).length}</span>
+    </button>
+  `).join('') + chips.map(ch => `
     <button class="qf-chip ${ch.extraClass} ${STATE.quickFilter === ch.id ? 'active' : ''}" 
             onclick="setQuickFilter('${ch.id}')">
       ${ch.icon} ${ch.label} <span class="qf-count">${ch.count}</span>
     </button>
   `).join('');
 }
+
+// v2.84: the year of the customer list. A record belongs to the year in its number (SEN/SC/NR/26-0817 → 2026) and also to the year of its date
+// and of its signing, so a 26- contract signed in January 2027 is in both years. A record with none of the three is in every year: never hidden.
+const NOT_OPEN = ['on hold', 'lost', 'cancelled', 'closed (paid)', 'price list'];   // finished; every other status, also an unknown one, is still open
+function yearNow_() { return +localISO().slice(0, 4); }   // Malaysia's year
+function dateYear_(v) {   // "2026-12-17", "…T16:00:00.000Z" (Malaysia's date), "24/1/2026", "24/1/26" → 2026; not readable → 0
+  const s = String(normDate_(v == null ? '' : v)).trim(), m = /(?:^|\D)(20\d{2})(?!\d)/.exec(s) || /^\d{1,2}[\/.-]\d{1,2}[\/.-](\d{2})$/.exec(s);
+  return m ? 2000 + +m[1] % 2000 : 0;
+}
+function recordYears_(c) {
+  const m = /(?:^|\/)\s*(\d{2})-/.exec(c.contractNo || '');
+  return [m ? 2000 + +m[1] : 0, dateYear_(c.date), dateYear_(c.signedDate)].filter(Boolean);
+}
+function inYearView_(cust, view) {   // is one of the customer's records in this view? A customer with no record at all is only under All
+  if (view === 'all') return true;
+  const y = yearNow_();
+  return cust.contracts.some(c => {
+    const ys = recordYears_(c); if (!ys.length) return true;
+    return view === 'prev' ? ys.includes(y - 1) : ys.some(x => x >= y) || !NOT_OPEN.includes(String(c.status || '').trim().toLowerCase());
+  });
+}
+function setYearView(v) { STATE.yearView = v; setQuickFilter('all'); }
 
 function setQuickFilter(filter) {
   STATE.quickFilter = filter;
@@ -1998,6 +2027,8 @@ function renderCustomerList() {
   const country = $('crm-country').value;
   const today = localISO();
   const COLD_DAYS = 30;
+  const _yv = !q && STATE.quickFilter === 'all' ? STATE.yearView : 'all';   // v2.84
+  const yearNote = _yv === 'cur' ? ` · ${yearNow_()} and still open` : _yv === 'prev' ? ` · ${yearNow_() - 1}` : '';
   
   const filtered = STATE.customers.filter(c => {
     if (q) {
@@ -2006,6 +2037,9 @@ function renderCustomerList() {
       if (!c.company.toLowerCase().includes(q) && !displayName.toLowerCase().includes(q)) return false;
     }
     if (country && c.country !== country) return false;
+    
+    // v2.84: the year is only for the plain list: a search and the other buttons look at every year
+    if (_yv !== 'all' && !inYearView_(c, _yv)) return false;
     
     // Quick filter
     const daysSince = daysAgo(c.lastDate);
@@ -2021,14 +2055,14 @@ function renderCustomerList() {
   const list = $('customer-list');
   if (filtered.length === 0) {
     list.innerHTML = `
-      <div class="customer-list-header">Customers (0)</div>
-      <div class="empty">No customers match the filters</div>
+      <div class="customer-list-header">Customers (0)${yearNote}</div>
+      <div class="empty">No customers match the filters${yearNote ? '. Press All to see every year.' : ''}</div>
     `;
     return;
   }
   
   list.innerHTML = `
-    <div class="customer-list-header">Customers (${filtered.length})</div>
+    <div class="customer-list-header">Customers (${filtered.length})${yearNote}</div>
   ` + filtered.map(c => {
     const isActive = c.company === STATE.activeCustomer;
     const statusClass = statusColor(c.latestStatus);
