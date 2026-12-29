@@ -84,11 +84,14 @@ def two_and_three_machines(br):
         assert "Deposit" in r[-4] and "60,000.00" in r[-4] and "104,999.50" in r[-1], r                  # 200,000 - 60,000 - 35,000.50
         assert "<b>PRO" not in g["paper"] and g["word"].count("~ Trade-In :") == 2 and g["excel"].count("~ Trade-In :") == 2 and "104,999.50" in g["word"] and "104,999.50" in g["excel"]
         st = json.loads(g["state"]); assert st["tradeinValue"] == 35000.5 and st["tradeinDesc"] == "Shiki <b>PRO</b> 2008 + Iwasaki LR3" and len(st["tradeins"]) == 2
-        assert "35,000.50" in p.text_content("#tradein-total") and "2 machines" in p.text_content("#tradein-total")
+        assert "35,000.50" in p.text_content("#tradein-total") and "2 lines" in p.text_content("#tradein-total")
+        put(".ti-value", ""); assert "(1 line on" in p.text_content("#tradein-total") and "without a value" in p.text_content("#tradein-total")
+        put(".ti-value", "15000.5"); put(".ti-desc", ""); put("#f-tradein-desc", ""); assert "Type the machine names" in p.text_content("#tradein-total") and "~ Trade-In" not in p.evaluate("buildContractHTML()")
+        put(".ti-desc", TWO[1]["desc"]); put("#f-tradein-desc", TWO[0]["desc"])
         p.evaluate("tiAdd_()"); put(".ti-desc", "Third", 1); put(".ti-value", "1000", 1)
         g3 = p.evaluate(GRAB, None); assert g3["paper"].count("~ Trade-In :") == 3 and "103,999.50" in g3["paper"]
         if SHOTS and page == PAGES[0]:
-            SHOTS.mkdir(parents=True, exist_ok=True); p.evaluate("try{switchTab('price')}catch(x){}; document.getElementById('price-advanced').style.display='block'; document.getElementById('tradein-add').scrollIntoView({block:'center'})")
+            SHOTS.mkdir(parents=True, exist_ok=True); p.evaluate("[...document.querySelectorAll('*')].filter(e => !e.children.length && e.textContent.trim() === 'Price').forEach(e => e.click()); try{switchTab('price')}catch(x){}; document.getElementById('price-advanced').style.display='block'; document.getElementById('tradein-add').scrollIntoView({block:'center'})")
             p.wait_for_timeout(800); p.screenshot(path=str(SHOTS / ("tradein_%s.png" % ("phone" if dev is yt.PHONE else "desk"))))
         # an empty extra line changes nothing; removing goes back to one
         p.evaluate("tiAdd_()"); assert p.evaluate(GRAB, None)["paper"] == g3["paper"]

@@ -3836,7 +3836,10 @@ function tiTotal_() {   // row numbers and the total under the rows
   if (!el) return;
   const a = tiMany_(state);
   el.style.display = rows.length && a ? '' : 'none';
-  if (a) el.textContent = 'Trade-in total: ' + formatMoney(state.tradeinValue, state.currency) + ' (' + a.length + ' machines, one line each on the contract)';
+  if (!a) return;
+  const lines = tiLines_().length;
+  el.textContent = !state.tradeinDesc ? 'Type the machine names: without a name the trade-in is not on the contract.'
+    : 'Trade-in total: ' + formatMoney(state.tradeinValue, state.currency) + ' (' + lines + (lines === 1 ? ' line' : ' lines') + ' on the contract)' + (lines < a.length ? '. A machine without a value is not printed.' : '');
 }
 
 // ============================================================
