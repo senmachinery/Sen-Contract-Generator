@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var A = window.Auth, S = window.Sen, el = S.el, add = S.add, clear = S.clear, $ = function (id) { return document.getElementById(id); };
-  var WORD = { quoted: ['Quoted', ''], signed: ['Signed', 'ok'], paid: ['Paid', 'ok'], hold: ['On hold', ''], lost: ['Lost', ''], unsure: ['Not marked', 'warn'], price: ['Price list', ''], cancelled: ['Cancelled', ''], removed: ['Removed', ''] };
+  var WORD = { quoted: ['Quoted', ''], signed: ['Signed', 'ok'], paid: ['Paid', 'ok'], hold: ['On hold', ''], lost: ['Lost', ''], unsure: ['Not sure if signed', 'warn'], price: ['Price list', ''], cancelled: ['Cancelled', ''], removed: ['Removed', ''] };
   var PICK = ['quoted', 'signed', 'hold', 'lost'], CUR = ['MYR', 'USD', 'SGD', 'IDR'], WAIT = 45000, MAX = 6 * 1024 * 1024, DRAFT = 'sen_q_ctr_draft', LIST = 'sen_q_ctr_list';
   var UNSURE = 'Not sure if it was saved (no clear answer). ';
   var D = { rows: [], gone: [], by: {}, cust: [], rep: {}, reps: [], today: S.today(), ok: false }, shown = 50, open = '', panel = null, fresh = '', keepMsg = false, readAt = 0, line = Promise.resolve();
@@ -188,7 +188,7 @@
     }
     function amount() {
       var ui = el('div', 'two'), s = select(CUR.map(function (x) { return [x, x]; }), '', 'Currency'), i = input('text', '', 'Amount'), c; i.inputMode = 'decimal'; add(ui, s, i);
-      c = field('Amount', '', ui, ['currency', 'amount'], function () { var n = num(i.value); return i.value.trim() === '' ? null : { currency: s.value, amount: n === null ? i.value.trim() : n }; }, function (x) { s.value = x.currency; if (s.value !== x.currency) s.value = 'MYR'; i.value = money('', x.amount); });
+      c = field('Amount', '', ui, ['currency', 'amount'], function () { var n = num(i.value); return i.value.trim() === '' ? null : { currency: s.value || r.currency || '', amount: n === null ? i.value.trim() : n }; }, function (x) { if (s.options[0].value === '') s.removeChild(s.firstChild); if (CUR.indexOf(x.currency) < 0) s.insertBefore(opt('', x.currency || 'Choose'), s.firstChild); s.value = CUR.indexOf(x.currency) < 0 ? '' : x.currency; i.value = money('', x.amount); });
       [s, i].forEach(function (z) { z.addEventListener('change', function () { c.save(); }); }); return c;
     }
     function customer() {
@@ -269,6 +269,7 @@
     function v(o, k) { var x = o[k]; return k === 'dep' ? dep(x) : k === 'amount' ? money('', x) : /^(date|signed)$/.test(k) ? dmy(x) : k === 'status' ? (WORD[x] || [x])[0] : x; }
     if (h.what === 'added') return 'Added (made in Excel)';
     if (h.what === 'removed') return 'Removed'; if (h.what === 'put back') return 'Put back in the list'; if (h.what === 'cancelled') return 'Cancelled: ' + (h.now.why || '');
+    if (h.what === 'terms') return Object.keys(h.now).map(function (k) { return { deposit: 'Deposit', lines: 'Payment lines', instalments: 'Instalments', tradein: 'Trade-in', total: 'Total on the contract' }[k] + ': ' + (h.old[k] || '-') + ' → ' + (h.now[k] || '-'); }).join(' · ');
     if (h.what === 'file') return h.now.name ? 'File added: ' + h.now.name : 'File taken off: ' + (h.old.name || '');
     var s = Object.keys(h.now).filter(function (k) { return !(h.what === 'status' && k === 'signed') && !same(h.old[k], h.now[k]); }).map(function (k) { return NAME[k] + ': ' + (v(h.old, k) || '(empty)') + ' → ' + (v(h.now, k) || '(empty)'); }).join(' · ');
     return (h.what === 'contract' ? 'Contract saved again. ' : '') + s + (h.what === 'status' && h.now.signed ? ', signed on ' + dmy(h.now.signed) : '');

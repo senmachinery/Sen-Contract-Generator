@@ -10,7 +10,8 @@
 <script src="auth-page.js" data-page="crm"></script>
 <script src="day-list.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — CRM v2.85</title>
+<title>Sen Labels — CRM v2.86</title>
+<!-- v2.86: a contract made in Excel opens its row on the Contracts page instead of an empty preview (2026-12-29). -->
 <!-- v2.85: CALM (2026-12-28) — nothing on any page counts what is late: no Overdue button, badge, box, card or red date, no Cold / Frozen tags, no red "N days waiting", and nobody is sorted first for being late. The one list to work through is "Follow up today" on Home. The customer list keeps only the year buttons and the search (QF_SHOWN brings Hot / Active / Cold / Closed back). A next follow-up date shows while it is still to come. Unpaid invoices are unchanged. -->
 <!-- v2.84: YEAR (2026-12-28) — the customer list opens with this year (Malaysia time) and everything older that is still open; the "All" button became three: this year, last year, All. A search and the other buttons (Overdue, Hot, Active, Cold, Closed) look at every year as before. Only the list changes: customer pages, amounts, targets and counts do not. -->
 <!-- v2.83: SIMPLE (2026-12-24) — a signed-in account gets the shared menu and search box (shell.js) instead of this page's bar and tabs; the plain address opens home.html (the new first screen); #customers, #inquiries, #target, #dashboard, #funnel, #reps, #snapshot and #settings open that part, #customer=Name opens one customer. An old-key device sees the page as before. -->
@@ -632,7 +633,7 @@ body .tab-bar .tab #inquiries-count{display:inline-block;font-size:13px}
 <link rel="stylesheet" href="day-list.css">
 <link rel="stylesheet" href="shell.css">
 <div class="topbar sh-x">
-  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">v2.85</span></h1>
+  <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"/></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels CRM <span class="version">v2.86</span></h1>
   <div class="topbar-right">
     <a href="users.html" class="topbar-btn" data-sen-nav="users" style="display:none" title="Users: approve sign-ups, roles, devices">Users</a>
     <span id="conn-status" class="topbar-btn" onclick="openSettings()" style="cursor:pointer" title="Account and connection">Connecting…</span>
@@ -1155,6 +1156,7 @@ let CUSTOMER_DB_NAMES = new Set();
 // v2.6: company → default sales rep; contractNo → rep set on that contract
 let CUSTOMER_DEFAULT_REP = {};
 let CONTRACT_REP = {};
+let EXCEL_NOS = new Set();   // v2.86: contracts made in Excel (backend v11.28)
 // v2.25: normalise company name → rep-map key (case/space-insensitive). Fixes account-agent
 // reverting to "Not set" when CustomerDB casing ≠ contract casing.
 const repKey = s => String(s || '').trim().toLowerCase();
@@ -1520,6 +1522,7 @@ async function refreshData() {
       signedDate: normDate_(r.signedDate || '')   // v2.70: normDate_ | v3.0: 12台/年目标——后端「已签单」标记(空=没标)
     })).filter(c => c.company);  // Filter out empty company names
     // v2.6: build contractNo → rep map (only contracts that actually have a rep set)
+    EXCEL_NOS = new Set(allContracts.filter(r => r && r.made === 'excel').map(r => String(r.contractNo || '').trim()));   // v2.86
     CONTRACT_REP = {};
     STATE.contracts.forEach(c => { if (c.salesRep) CONTRACT_REP[c.contractNo] = c.salesRep; });
     
@@ -2300,6 +2303,7 @@ function openContractInGenerator(contractNo) {
 
 // v2.10: open a clean PDF-style preview of a contract in a NEW tab (no editor UI, keeps CRM open)
 function openContractPDF(contractNo) {
+  if (contractNo && EXCEL_NOS.has(String(contractNo).trim())) { window.open('contracts.html#no=' + encodeURIComponent(String(contractNo).trim()), '_blank'); return; }   // v2.86: made in Excel, there is no paper to preview: its row on the Contracts page
   if (!contractNo) { showToast('This customer has no contract to preview', 'error'); return; }
   window.open(`index.html?preview=${encodeURIComponent(contractNo)}`, '_blank');
 }

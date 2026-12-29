@@ -197,7 +197,7 @@ def own_number(br):
     p.fill("#n-company", "HARBOR LABEL CO"); p.fill("#n-item", "Roller"); p.fill("#n-amount", "10"); own = "#form .num input"
     p.fill(own, "27-3"); p.click("#form .go"); p.wait_for_selector("#form .say:has-text('27-0003 is already used: TROPIKA LABEL SDN BHD')"); e.shot("5_duplicate")
     p.fill(own, "hello"); p.click("#form .go"); p.wait_for_selector("text=not understood")
-    p.fill(own, "27-0111"); p.click("#form .go"); p.wait_for_selector("text=far ahead"); p.click("text=Yes, save 27-0111"); p.wait_for_selector("#form.done b:has-text('27-0111')"); assert cells("27-0111"); e.end()
+    p.fill(own, "27-0111"); p.click("#form .go"); p.wait_for_selector("text=the next number is 27-0011"); p.click("text=Yes, save 27-0111"); p.wait_for_selector("#form.done b:has-text('27-0111')"); assert cells("27-0111"); e.end()
 
 
 @test
@@ -309,6 +309,23 @@ def removed_meanwhile(br):
     e = Env(br); p = e.p; e.open("27-0003"); r = back("/post", dict(who="clerk", body=dict(action="ctr_remove", requestId="other-remove1", contractNo=SC + "27-0003", sure=True, was="quoted"))); assert r["ok"]
     e.f("Sales rep").locator("select").select_option("Wilson"); p.wait_for_selector("#msg:has-text('27-0003 was removed by Clerk on 15/01/2027')"); assert "27-0003" not in e.nos() and not p.locator("tr.ed").count() and cells("27-0003")[11] == "Max"; e.shot("14_removed_meanwhile", full=False); e.end()
     e = Env(br); p = e.p; e.open("27-0003"); p.click("text=Remove this contract"); p.wait_for_selector(".rm.ask"); e.broken["ctr_remove"] = ["lost"]; p.click("text=Yes, remove it"); p.wait_for_selector("text=Not sure if it was saved"); p.click(".rm button:has-text('Try again')"); p.wait_for_selector("#msg:has-text('was removed.')"); assert len([1 for x in back("/peek")["log"] if x[4] == "removed"]) == 1; e.end()
+
+
+@test
+def after_the_review(br):
+    e = Env(br, page="contracts.html"); p = e.p; assert "Not sure if signed" in e.text("#box") and "Not marked" not in e.text("body")
+    e.open("27-0003"); r = back("/post", dict(who="sales", body=dict(action="ctr_edit", requestId="own-00000001", contractNo=SC + "27-0003", was={"item": "Ceramic anilox roller"}, now={"item": "Mine"}))); other("clerk", "27-0003", {"item": "Mine"}, {"item": "Theirs"})
+    u = back("/post", dict(who="sales", body=dict(action="ctr_undo", requestId="own-00000002", id=r["logId"]))); assert u["error"] == "Somebody changed it after you, so it was not undone."; e.end()
+    back("/reset", dict(blank="27-0003")); e = Env(br, reset=False); p = e.p; e.open("27-0003"); s = e.f("Amount").locator("select"); assert s.input_value() == "" and s.locator("option").first.inner_text() == "Choose", "a row without a currency: nothing is made up"
+    s.select_option("USD"); e.said("Amount", "Saved"); assert cells("27-0003")[4] == "USD" and s.locator("option").count() == 4; e.end()
+    e = Env(br, who="admin"); p = e.p; r = back("/post", dict(who="sales", body=dict(action="ctr_add", requestId="own-00000003", number=SC + "27-0011", auto=True, date="2027-01-14", company="HARBOR LABEL CO", item="Roller", currency="USD", amount=10, status="quoted", rep="Max"))); assert r["ok"], r
+    p.goto(BASE + "crm-c.html#customers"); p.wait_for_timeout(2500)
+    with e.ctx.expect_page() as w:
+        p.evaluate("openContractPDF('SEN/SC/NR/27-0011')")
+    w.value.wait_for_url("**/contracts.html#no=*", wait_until="commit"); w.value.close()
+    with e.ctx.expect_page() as w:
+        p.evaluate("openContractPDF('SEN/SC/NR/27-0001')")
+    w.value.wait_for_url("**/generator.html?preview=*", wait_until="commit"); w.value.close(); e.log.clear(); e.end()
 
 
 import atexit
