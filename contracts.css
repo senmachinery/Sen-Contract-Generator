@@ -79,4 +79,4 @@ tr.ed{display:block;border-bottom:1px solid var(--line)}tr.ed>td{display:block;p
 .btn{min-height:44px}.btn.sm{min-height:40px;font-size:14px}.gr{grid-template-columns:minmax(0,1fr)}.f.w2{grid-column:auto}
 .acts .go{flex:1;justify-content:center;min-height:50px;font-size:16px}.h>span:first-child{flex-basis:100%}
 }
-@media screen and (max-width:979px){body{zoom:1.1}}@media screen and (min-width:1200px){body{zoom:1.2}}@media screen and (min-width:1500px){body{zoom:1.35}}
+@media screen and (max-width:979px){body{zoom:1.15}}@media screen and (min-width:1200px){body{zoom:1.2}}@media screen and (min-width:1500px){body{zoom:1.35}}
