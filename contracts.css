@@ -27,6 +27,8 @@ input::placeholder,textarea::placeholder{color:#76787e;opacity:1}
 .bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .bar input{flex:1;min-width:220px;width:auto}.bar select{width:auto}
 .msg{border-radius:12px;padding:11px 14px;margin-bottom:14px;background:var(--warn2);color:var(--warn);font-weight:500}
+.msg.good{background:var(--ok2);color:var(--ok)}.msg .lnk{font-size:inherit;margin-left:6px}
+.rm{margin-top:14px;color:var(--mut)}.rm.ask{display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:#fff;border:1px solid var(--ink);border-radius:12px;padding:14px;color:var(--ink);max-width:620px}.rm .wn{color:var(--warn);font-weight:600}.two2{display:flex;gap:8px}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #eeeeeb;vertical-align:top}
 tbody tr:last-child>td{border-bottom:0}
@@ -70,8 +72,9 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--mut);font-size:13.5px
 @media (max-width:1100px){.gr{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){
 main{padding:14px 14px 40px}.top .btn{width:100%;justify-content:center;min-height:50px;font-size:16px}
-.bar input{flex:1 1 100%}.bar select{flex:1}input:not([type=file]),select,textarea{font-size:16px;min-height:46px}
+.bar input{flex:1 1 100%}.bar select{flex:1 1 0;min-width:0}input:not([type=file]),select,textarea{font-size:16px;min-height:46px}
 #box{padding:4px 14px}thead{display:none}table,tbody{display:block}
+tr.g{display:block;padding:12px 0;border-bottom:1px solid var(--line)}tr.g>td{display:block;border:0;padding:1px 0;text-align:left;max-width:none}
 tr.r{display:flex;flex-wrap:wrap;gap:1px 10px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}tr.r>td{border:0;padding:0;background:none!important}
 tr.r>td:empty{display:none}tr.r>td.co{order:-2;flex:1 1 50%;font-size:16px}tr.r>td.am{order:-1;font-size:15.5px}tr.r>td.it{flex:1 1 100%;max-width:none}tr.r>td.ac{margin-left:auto}tr.r>td.rp{color:var(--mut)}
 tr.r.new{background:var(--ok2);margin:0 -14px;padding:12px 14px}tr.r.open{border-bottom:0}

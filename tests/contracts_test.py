@@ -291,6 +291,26 @@ def trouble(br):
     other("clerk", "27-0009", {"note": ""}, {"note": "<img src=x onerror=window.__xss=1>"}); e.f("Sales rep").locator("select").select_option("Wilson"); e.said("Sales rep", "Saved"); assert e.f("Notes").locator("textarea").input_value().startswith("<img") and not p.evaluate("window.__xss || 0"); e.end()
 
 
+@test
+def remove_and_put_back(br):
+    for opt, name in BOTH:
+        e = Env(br, opt=opt); p = e.p; e.open("27-0003"); p.click("text=Remove this contract"); p.wait_for_selector(".rm.ask b:has-text('Remove 27-0003, TROPIKA LABEL SDN BHD?')"); assert cells("27-0003")[6] == "Quotation Sent"; e.fits(); e.shot("10_remove_" + name, full=False)
+        p.click("text=Keep it"); assert p.locator(".rm.ask").count() == 0; p.click("text=Remove this contract"); p.click("text=Yes, remove it"); p.wait_for_selector("#msg:has-text('27-0003, TROPIKA LABEL SDN BHD was removed.')"); assert "27-0003" not in e.nos() and cells("27-0003")[6] == "Cancelled"
+        p.select_option("#f-st", "removed"); p.wait_for_selector("tr.g"); t = e.text("tr.g"); assert "27-0003" in t and "TROPIKA" in t and "Seller · 15/01/2027" in t, t; e.fits(); e.shot("11_removed_list_" + name, full=False)
+        p.click("tr.g button"); p.wait_for_selector("tr.r.new[data-no='SEN/SC/NR/27-0003']"); assert cells("27-0003")[6] == "Quotation Sent" and "is back in the list" in e.text("#msg"); p.select_option("#f-st", "removed"); p.wait_for_selector("text=No contract was removed."); e.end()
+    e = Env(br); p = e.p; e.open("27-0002"); p.click("text=Remove this contract"); p.wait_for_selector("text=It is signed. Only Max can cancel it."); e.shot("12_refused", full=False); e.end()
+    e = Env(br, who="admin"); p = e.p; e.open("27-0002"); p.click("text=Cancel this contract"); p.wait_for_selector(".rm.ask b:has-text('Cancel 27-0002')"); p.click("text=Yes, cancel it"); assert cells("27-0002")[6] == "Closed (Won)", "not without a reason"
+    p.fill(".rm input", "Customer closed"); e.shot("13_cancel_signed", full=False); p.click("text=Yes, cancel it"); p.wait_for_selector("tr.ed .pill:has-text('Cancelled')"); assert "Customer closed" in e.text("tr.ed") and cells("27-0002")[6] == "Cancelled" and "27-0002" in e.nos()
+    p.click("text=Put this contract back"); p.wait_for_selector("tr.r.open .pill:has-text('Signed')"); assert cells("27-0002")[6] == "Closed (Won)"; e.end()
+
+
+@test
+def removed_meanwhile(br):
+    e = Env(br); p = e.p; e.open("27-0003"); r = back("/post", dict(who="clerk", body=dict(action="ctr_remove", requestId="other-remove1", contractNo=SC + "27-0003", sure=True, was="quoted"))); assert r["ok"]
+    e.f("Sales rep").locator("select").select_option("Wilson"); p.wait_for_selector("#msg:has-text('27-0003 was removed by Clerk on 15/01/2027')"); assert "27-0003" not in e.nos() and not p.locator("tr.ed").count() and cells("27-0003")[11] == "Max"; e.shot("14_removed_meanwhile", full=False); e.end()
+    e = Env(br); p = e.p; e.open("27-0003"); p.click("text=Remove this contract"); p.wait_for_selector(".rm.ask"); e.broken["ctr_remove"] = ["lost"]; p.click("text=Yes, remove it"); p.wait_for_selector("text=Not sure if it was saved"); p.click(".rm button:has-text('Try again')"); p.wait_for_selector("#msg:has-text('was removed.')"); assert len([1 for x in back("/peek")["log"] if x[4] == "removed"]) == 1; e.end()
+
+
 import atexit
 atexit.register(node.kill)
 fails = []

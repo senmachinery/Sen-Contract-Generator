@@ -1,4 +1,4 @@
-/* Sen contracts.js v1.0 (2026-12-29) - contracts.html: every contract in one table, for the office.
+/* Sen contracts.js v1.1 (2026-12-29: Remove this contract, Removed, Put back; Max cancels a signed one) v1.0 (2026-12-29) - contracts.html: every contract in one table, for the office.
  *   Table: newest first, 50 at a time, search, status, year (this year and what is still open from before; a search looks in all years).
  *   A row opened: each field saves by itself, says "Saved" and offers Undo. A contract made in the generator keeps customer, machine, amount and deposit on its paper: "Open contract".
  *   Add: a contract made in the old Excel file gets the next number (or the one that already stands in her file).
@@ -7,10 +7,10 @@
 (function () {
   'use strict';
   var A = window.Auth, S = window.Sen, el = S.el, add = S.add, clear = S.clear, $ = function (id) { return document.getElementById(id); };
-  var WORD = { quoted: ['Quoted', ''], signed: ['Signed', 'ok'], paid: ['Paid', 'ok'], hold: ['On hold', ''], lost: ['Lost', ''], unsure: ['Not marked', 'warn'], price: ['Price list', ''] };
+  var WORD = { quoted: ['Quoted', ''], signed: ['Signed', 'ok'], paid: ['Paid', 'ok'], hold: ['On hold', ''], lost: ['Lost', ''], unsure: ['Not marked', 'warn'], price: ['Price list', ''], cancelled: ['Cancelled', ''], removed: ['Removed', ''] };
   var PICK = ['quoted', 'signed', 'hold', 'lost'], CUR = ['MYR', 'USD', 'SGD', 'IDR'], WAIT = 45000, MAX = 6 * 1024 * 1024, DRAFT = 'sen_q_ctr_draft', LIST = 'sen_q_ctr_list';
   var UNSURE = 'Not sure if it was saved (no clear answer). ';
-  var D = { rows: [], by: {}, cust: [], rep: {}, reps: [], today: S.today(), ok: false }, shown = 50, open = '', panel = null, fresh = '', readAt = 0, line = Promise.resolve();
+  var D = { rows: [], gone: [], by: {}, cust: [], rep: {}, reps: [], today: S.today(), ok: false }, shown = 50, open = '', panel = null, fresh = '', keepMsg = false, readAt = 0, line = Promise.resolve();
 
   /* ---------- small helpers ---------- */
   function btn(cls, text, fn) { return S.button('btn ' + cls, text, fn); }
@@ -25,7 +25,7 @@
   function select(list, on, label) { var s = el('select'); list.forEach(function (x) { s.appendChild(opt(x[0], x[1], x[0] === on)); }); if (label) s.setAttribute('aria-label', label); return s; }
   function input(type, v, label) { var i = el('input'); i.type = type; i.value = v || ''; i.autocomplete = 'off'; if (label) i.setAttribute('aria-label', label); return i; }
   function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.,]+$/, ''); }
-  function msg(text) { $('msg').textContent = text || ''; $('msg').hidden = !text; }
+  function msg(text) { $('msg').className = 'msg'; $('msg').textContent = text || ''; $('msg').hidden = !text; }
   function store(k, v) { try { if (v === null) sessionStorage.removeItem(k); else if (v !== undefined) sessionStorage.setItem(k, v); else return sessionStorage.getItem(k); } catch (e) {} return null; }
   function same(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
 
@@ -52,7 +52,7 @@
   function take(r) {   // the whole list from the backend
     D.rows = r.rows.map(function (x) { var o = {}; r.fields.forEach(function (f, i) { o[f] = x[i]; }); return index(o); }).sort(order);
     D.by = {}; D.rows.forEach(function (x) { if (!D.by[x.contractNo]) D.by[x.contractNo] = x; });
-    D.cust = r.customers; D.rep = {}; D.cust.forEach(function (c) { D.rep[norm(c[0])] = c[1]; }); D.reps = r.reps; D.today = r.today; D.ok = true;
+    D.gone = r.removed || []; D.cust = r.customers; D.rep = {}; D.cust.forEach(function (c) { D.rep[norm(c[0])] = c[1]; }); D.reps = r.reps; D.today = r.today; D.ok = true;
     var y = $('f-yr'), was = y.value || 'open', ys = {}; D.rows.forEach(function (x) { if (/^20\d\d$/.test(x.year)) ys[x.year] = 1; }); ys[D.today.slice(0, 4)] = 1; clear(y);
     y.appendChild(opt('open', D.today.slice(0, 4) + ' and still open', was === 'open')); Object.keys(ys).sort().reverse().forEach(function (k) { y.appendChild(opt(k, 'Only ' + k, was === k)); }); y.appendChild(opt('all', 'All years', was === 'all'));
     if (panel && D.by[open]) { panel.refresh(D.by[open]); if (panel.busy()) return; }   // someone is typing in it: the table is drawn again when it is closed
@@ -85,6 +85,7 @@
     return tr;
   }
   function draw() {
+    if ($('f-st').value === 'removed') { drawGone(); return; }
     var box = $('box'), l = wanted(), t = el('table'), tb = el('tbody'), hr = el('tr'); clear(box);
     if (!l.length) { box.appendChild(el('div', 'empty', D.rows.length ? 'No contract found.' : 'No contracts yet.')); return; }
     [['No.'], ['Date'], ['Customer'], ['Machine / item'], ['Amount', 'am'], ['Status'], ['Sales rep'], ['']].forEach(function (h) { hr.appendChild(el('th', h[1], h[0])); });
@@ -92,6 +93,27 @@
     l.slice(0, shown).forEach(function (r) { tb.appendChild(rowOf(r)); if (panel && open === r.contractNo) tb.appendChild(panel.tr); });
     add(box, add(t, add(el('thead'), hr), tb));
     if (l.length > shown) box.appendChild(add(el('div', 'foot'), el('span', null, shown + ' of ' + l.length), btn('sm', 'Show 50 more', function () { shown += 50; draw(); })));
+  }
+  function drawGone() {   // the removed ones: who, when, Put back
+    var box = clear($('box')), q = $('q').value.toLowerCase().split(/\s+/).filter(Boolean), t = el('table'), tb = el('tbody'), hr = el('tr'); open = ''; panel = null;
+    var l = D.gone.filter(function (r) { var s = [r.contractNo, r.company, r.item, r.by].join(' ').toLowerCase(); return q.every(function (w) { return s.indexOf(w) >= 0; }); });
+    if (!l.length) { box.appendChild(el('div', 'empty', D.gone.length ? 'No contract found.' : 'No contract was removed.')); return; }
+    [['No.'], ['Customer'], ['Machine / item'], ['Amount', 'am'], ['Removed by'], ['']].forEach(function (h) { hr.appendChild(el('th', h[1], h[0])); });
+    l.forEach(function (r) {
+      var tr = el('tr', 'g'), st = el('div', 'st'), id = newId(), b = btn('sm', 'Put back', function () {
+        b.disabled = true; b.textContent = 'Putting back…'; clear(st);
+        post('ctr_remove', { requestId: id, contractNo: r.contractNo, back: true }).then(function (x) { D.gone = D.gone.filter(function (y) { return y.contractNo !== r.contractNo; }); fresh = r.contractNo; $('f-st').value = ''; put(x.row); draw(); said(short(r.contractNo) + ' is back in the list.'); },
+          function (e) { b.disabled = false; b.textContent = e.unsure ? 'Try again' : 'Put back'; st.textContent = e.unsure ? UNSURE : e.message; st.className = 'st bad'; if (e.json && e.json.row) { put(e.json.row); reload(); } });
+      });
+      [['no', short(r.contractNo)], ['co', r.company], ['it', r.item], ['am', money(r.currency, r.amount)], ['', r.by + ' · ' + when(r.at)]].forEach(function (c) { tr.appendChild(el('td', c[0], c[1])); });
+      b.setAttribute('aria-label', 'Put back ' + short(r.contractNo)); tb.appendChild(add(tr, add(el('td', 'ac'), b, st)));
+    });
+    add(box, add(t, add(el('thead'), hr), tb));
+  }
+  function said(text, more) { var m = $('msg'); clear(m); m.className = 'msg good'; m.textContent = text + ' '; if (more) m.appendChild(more); m.hidden = false; }
+  function reload() { store(LIST, null); read(0); }
+  function dropped(no, text) {   // a contract went off the list: here, or somebody else removed it
+    var o = D.by[no]; if (o) { D.rows = D.rows.filter(function (r) { return r.contractNo !== no; }); delete D.by[no]; } if (open === no) { open = ''; panel = null; } draw(); if (text) msg(text); keepMsg = true; reload();
   }
   function toggle(no) {
     var was = open; open = was === no ? '' : no; panel = open ? makePanel(D.by[no]) : null; draw();
@@ -120,6 +142,7 @@
           busy--; put(x.row); c.show(true); say(done, 'ok', !back && x.logId ? undo(x.logId) : null); stale();
         }, function (e) {
           busy--; if (e.json && e.json.row) put(e.json.row);
+          if (e.code === 'REMOVED') { dropped(r.contractNo, e.message); return; }
           if (e.code === 'CHANGED') { c.show(true); say(e.message, 'bad'); stale(); return; }
           if (e.unsure) { say(UNSURE, 'bad', lnk('Try again', function () { go(body, done, back); }, 'd')); return; }
           if (back) c.show(true);
@@ -143,6 +166,7 @@
       var ui = el('div'), s = el('select'), sg = el('div', 'sg'), d = input('date', '', 'Signed on'), c;
       function set(x) {
         clear(s); clear(sg); clear(ui);
+        if (x.status === 'cancelled') { ui.appendChild(add(el('div', 'txt'), pill('cancelled'), x.why ? el('span', null, x.why) : null)); return; }
         if (/^(paid|price)$/.test(x.status)) { ui.appendChild(add(el('div', 'txt'), pill(x.status))); return; }
         if (x.status === 'signed') { ui.appendChild(add(el('div', 'txt'), pill('signed'))); return; }
         if (PICK.indexOf(x.status) < 0) s.appendChild(opt(x.status, WORD[x.status][0], true));
@@ -179,13 +203,35 @@
     if (r.fix) { td.appendChild(el('div', 'say', r.fix)); P.refresh = function () {}; return P; }
     if (r.paper || r.status === 'price') td.appendChild(add(el('div', 'paper'), el('span', null, r.status === 'price' ? 'An agent price list can only be read here.' : 'Customer, machine, amount and deposit are on the contract. To change them, open the contract.'), btn('k', r.status === 'price' ? 'Open price list' : 'Open contract', function () { if (r.status === 'price') S.openContract(r.contractNo); else window.open('generator.html?contract=' + encodeURIComponent(r.contractNo) + '&load=true', '_blank'); })));
     if (r.status === 'price') return P;
-    var g = el('div', 'gr'), pd = null, sd, files = el('div', 'files'), fl = el('div', 'st'), paid = r.status === 'paid'; td.appendChild(g);
+    var g = el('div', 'gr'), pd = null, sd, files = el('div', 'files'), fl = el('div', 'st'), paid = /^(paid|cancelled)$/.test(r.status); td.appendChild(g);
     g.appendChild(status().box);
     sd = day('Signed on', 'signed'); g.appendChild(sd.box);
     g.appendChild(rep().box);
     if (r.paper || paid) { pd = el('div', 'txt', r.paper ? '…' : dep(r.dep) || '—'); g.appendChild(add(el('div', 'f'), el('span', 'lb', 'Deposit'), pd)); } else g.appendChild(deposit().box);
     if (!r.paper && !paid) { g.appendChild(customer().box); g.appendChild(text('Machine / item', 'item', 'w2').box); g.appendChild(amount().box); g.appendChild(day('Contract date', 'date').box); }
     g.appendChild(text('Port / delivery', 'port', r.paper || paid ? 'w2' : 'w2').box); g.appendChild(text('Notes', 'note', r.paper || paid ? 'w2' : 'w4', true).box);
+    function removal() {   // one quiet line; the backend says first what would happen, then one question
+      var admin = (A.user() || {}).role === 'admin', box = el('div', 'rm'), id = newId(), what = r.status === 'signed' && admin ? 'Cancel this contract' : 'Remove this contract', name = short(r.contractNo) + ', ' + r.company, was = r.status; box.setAttribute('role', 'status');
+      if (r.status === 'paid' || r.status === 'cancelled' && !(r.back && admin)) return null;
+      function start() { clear(box); box.className = 'rm'; box.appendChild(r.back ? lnk('Put this contract back', function () { go({ back: true }); }) : lnk(what, look)); }
+      function bad(e, again) { clear(box); box.className = 'rm ask'; if (e.code === 'REMOVED') { dropped(r.contractNo, e.message); return; } add(box, el('span', null, e.unsure ? UNSURE : e.message), btn('sm', e.unsure ? 'Try again' : 'OK', e.unsure ? again : start)); if (e.json && e.json.row) { put(e.json.row); was = e.json.row.status; } }
+      function look() { was = r.status; clear(box); box.textContent = 'One moment…'; post('ctr_remove', { requestId: newId(), contractNo: r.contractNo }).then(question, function (e) { bad(e, look); }); }
+      function question(x) {
+        if (x.gone) { dropped(r.contractNo, name + ' was removed.'); return; }
+        clear(box); box.className = 'rm ask'; var c = x.ask === 'cancel', w = input('text', '', 'Reason'), yes = btn('k', c ? 'Yes, cancel it' : 'Yes, remove it', function () { if (c && !w.value.trim()) { w.focus(); return; } go({ sure: true, was: x.status, why: w.value.trim(), know: (x.warn || []).length }); }); w.maxLength = 200; w.placeholder = 'Reason';
+        add(box, el('b', null, (c ? 'Cancel ' : 'Remove ') + name + '?'), el('span', null, c ? 'It stays in the list as Cancelled and no longer counts as sold.' : 'It goes off every list. Its number is not used again. You find it under Removed and can put it back.'));
+        (x.warn || []).forEach(function (t) { box.appendChild(el('span', 'wn', t)); }); if (c) box.appendChild(w); add(box, add(el('span', 'two2'), yes, btn('', 'Keep it', start))); (c ? w : yes).focus();
+      }
+      function go(b) {
+        b.requestId = id; b.contractNo = r.contractNo; clear(box); box.textContent = b.back ? 'Putting back…' : 'Saving…';
+        post('ctr_remove', b).then(function (x) {
+          id = newId(); if (x.ask) { question(x); return; }
+          if (x.gone) { var no = r.contractNo, u = lnk('Put back', function () { u.disabled = true; post('ctr_remove', { requestId: newId(), contractNo: no, back: true }).then(function (y) { put(y.row); draw(); said(short(no) + ' is back in the list.'); }, function (e) { msg(e.message); }); }, 'd'); dropped(no, ''); said(name + ' was removed.', u); return; }
+          put(x.row); if (open === r.contractNo) { panel = makePanel(D.by[r.contractNo]); draw(); }
+        }, function (e) { if (!e.unsure) id = newId(); bad(e, function () { go(b); }); });
+      }
+      start(); return box;
+    }
     var show0 = P.refresh; P.refresh = function (x) { show0(x); sd.box.hidden = !/^(signed|paid)$/.test(x.status); sd.box.querySelector('input').disabled = x.status === 'paid'; }; P.refresh(r);
 
     // files
@@ -215,13 +261,14 @@
         hb.appendChild(x);
       });
     }
-    drawFiles(); load(); return P;
+    add(td, removal()); drawFiles(); load(); return P;
   }
   var NAME = { rep: 'Sales rep', port: 'Port / delivery', note: 'Notes', dep: 'Deposit', signed: 'Signed on', company: 'Customer', item: 'Machine / item', date: 'Contract date', status: 'Status', amount: 'Amount', currency: 'Currency' };
   function when(at) { var d = new Date(at); return isNaN(d) ? '' : d.toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ''); }
   function tell(h) {
     function v(o, k) { var x = o[k]; return k === 'dep' ? dep(x) : k === 'amount' ? money('', x) : /^(date|signed)$/.test(k) ? dmy(x) : k === 'status' ? (WORD[x] || [x])[0] : x; }
     if (h.what === 'added') return 'Added (made in Excel)';
+    if (h.what === 'removed') return 'Removed'; if (h.what === 'put back') return 'Put back in the list'; if (h.what === 'cancelled') return 'Cancelled: ' + (h.now.why || '');
     if (h.what === 'file') return h.now.name ? 'File added: ' + h.now.name : 'File taken off: ' + (h.old.name || '');
     var s = Object.keys(h.now).filter(function (k) { return !(h.what === 'status' && k === 'signed') && !same(h.old[k], h.now[k]); }).map(function (k) { return NAME[k] + ': ' + (v(h.old, k) || '(empty)') + ' → ' + (v(h.now, k) || '(empty)'); }).join(' · ');
     return (h.what === 'contract' ? 'Contract saved again. ' : '') + s + (h.what === 'status' && h.now.signed ? ', signed on ' + dmy(h.now.signed) : '');
@@ -325,11 +372,11 @@
     try { no = decodeURIComponent(m[1]); } catch (e) { return; } if (!D.by[no]) { msg('Contract ' + S.shortNo(no) + ' was not found.'); return; }
     $('q').value = S.shortNo(no).trim(); $('f-st').value = ''; if (open !== no) toggle(no);
   }
-  function read(freshMs) { S.read('ctr_list', freshMs, function (r) { if (!Array.isArray(r.rows)) { msg('The list could not be read. Please reload the page.'); return; } var first = !D.ok; readAt = Date.now(); msg(''); take(r); list(); $('main').hidden = false; if (first) hash(); }, function (text) { $('main').hidden = false; if (!D.ok) clear($('box')).appendChild(add(el('div', 'empty'), el('span', null, 'Could not load the contracts: ' + text + ' '), lnk('Try again', function () { clear($('box')).appendChild(el('div', 'empty', 'Loading…')); read(0); }, 'd'))); else msg('Could not load the newest list: ' + text); }); }
+  function read(freshMs) { S.read('ctr_list', freshMs, function (r) { if (!Array.isArray(r.rows)) { msg('The list could not be read. Please reload the page.'); return; } var first = !D.ok; readAt = Date.now(); if (!keepMsg) msg(''); keepMsg = false; take(r); list(); $('main').hidden = false; if (first) hash(); }, function (text) { $('main').hidden = false; if (!D.ok) clear($('box')).appendChild(add(el('div', 'empty'), el('span', null, 'Could not load the contracts: ' + text + ' '), lnk('Try again', function () { clear($('box')).appendChild(el('div', 'empty', 'Loading…')); read(0); }, 'd'))); else msg('Could not load the newest list: ' + text); }); }
   function blocked(text) { var b = clear($('blocked')); $('main').hidden = true; b.hidden = false; add(b, el('h2', null, 'Contracts'), el('p', 'empty', text), S.link('btn', 'Home', 'home.html')); }
 
   if (!A.hasSession()) { A.require('deals'); return; }
-  [['', 'All statuses']].concat(['quoted', 'signed', 'paid', 'hold', 'lost', 'unsure'].map(function (k) { return [k, WORD[k][0]]; })).forEach(function (x) { $('f-st').appendChild(opt(x[0], x[1])); });
+  [['', 'All statuses']].concat(['quoted', 'signed', 'paid', 'hold', 'lost', 'unsure', 'cancelled', 'removed'].map(function (k) { return [k, WORD[k][0]]; })).forEach(function (x) { $('f-st').appendChild(opt(x[0], x[1])); });
   $('f-yr').appendChild(opt('open', 'This year and still open')); $('box').appendChild(el('div', 'empty', 'Loading…')); $('main').hidden = false;
   $('add').addEventListener('click', openForm); var tq = 0;
   $('q').addEventListener('input', function () { clearTimeout(tq); tq = setTimeout(function () { shown = 50; fresh = ''; draw(); }, 120); });
