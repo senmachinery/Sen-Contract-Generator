@@ -16,7 +16,8 @@ html.sen-ro label:has(> #import-json-input), html.sen-ro .img-pick-del { display
 html.sen-ro #sen-status-hint { display:block; }
 </style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sen Labels — Contract Generator A v2.0 (base v13.47)</title>
+<title>Sen Labels — Contract Generator A v2.0 (base v13.48)</title>
+<!-- v13.48: NEW (2026-12-29) — several trade-in machines: "+ Add another trade-in machine" under Trade-In Value. Each machine has its own name and value and its own line on the contract, Word and Excel; the balance and the instalments use the total. With one trade-in or none everything is as before. -->
 <!-- v13.47: (2026-12-28) — "Invoice" is gone from Doc Type: invoices are made in AutoCount and typed on the CRM's Invoices page. An Invoice saved before still opens, prints and saves as an Invoice (the choice shows only on that document); a duplicate of it starts as a Sales Contract. -->
 <!-- v13.46: (2026-12-28) — saving a quote still notes "Quote sent" in the customer's follow-ups (other lists count the days from it), but no longer with a date to follow up in 3 days and no reminder task: those only piled up as overdue, spare-part quotes too. Who to follow up comes from the daily list on the CRM's Home. -->
 <!-- v13.45: (2026-12-28) — the year in a new contract number is Malaysia's year on every device (before: the device's own clock; one hour behind in Indonesia / Thailand / Vietnam, so on 1 January it gave 26-0001). When 1 January begins while the number is being fetched, it is asked again. Nothing else changed. -->
@@ -887,7 +888,7 @@ body.gx .empty-state{color:var(--mut)}
 
 <div id="topbar">
   <div>
-    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span class="gx-ver" style="font-size:10px;opacity:.6;font-weight:400">A v2.0 · base v13.47</span></h1>
+    <h1><span class="brand-mark"><svg class="ic"><use href="#i-globe"></use></svg></span> <span class="brand-sen">Sen</span>&nbsp;Labels — Contract Generator <span class="gx-ver" style="font-size:10px;opacity:.6;font-weight:400">A v2.0 · base v13.48</span></h1>
     <div class="logo-sub">Sen Labels Machinery Sdn. Bhd. (809225H)</div>
   </div>
   <div class="topbar-actions">
@@ -1232,6 +1233,9 @@ body.gx .empty-state{color:var(--mut)}
       <label>Trade-In Value (<span id="tradein-currency-label">USD</span>) — fill this to activate</label>
       <input type="number" id="f-tradein-value" placeholder="0" min="0" oninput="updatePreview()">
     </div>
+    <div id="tradein-more"></div>
+    <div class="field-hint" id="tradein-total" style="display:none;font-weight:600;margin:-4px 0 8px"></div>
+    <button type="button" id="tradein-add" onclick="tiAdd_()" style="width:100%;padding:8px 10px;margin:0 0 12px;background:#fff;border:1px dashed #9ab;border-radius:6px;color:#1a3a5c;font-size:12px;font-weight:600;cursor:pointer">+ Add another trade-in machine</button>
 
     <div class="section-title">Installment Payment</div>
     <div class="field-group" style="margin-bottom:6px">
@@ -2137,8 +2141,7 @@ function saveCurrentMachineToState() {
   if (!depZero_()) state.depositPct   = n('f-deposit-pct') || 30;   // v13.32: while "No deposit" is ticked the locked box shows 0 — keep the earlier %
   state.depositAmt   = n('f-deposit-amt') || 0;
   state.payCond      = g('f-pay-cond');
-  state.tradeinDesc  = g('f-tradein-desc');
-  state.tradeinValue = n('f-tradein-value') || 0;
+  tiRead_();   // v13.48
   state.installmentEnabled    = document.getElementById('f-installment-on')?.checked || false;
   state.installmentFullAmount = document.getElementById('f-inst-full')?.checked || false;
   state.installmentExactSplit = document.getElementById('f-inst-exact')?.checked || false;
@@ -4069,11 +4072,71 @@ function removeSpecRow(idx) {
 }
 
 // ============================================================
+// v13.48: several trade-in machines. state.tradeins = [{desc, value}, ...] exists ONLY with 2 or more; tradeinDesc / tradeinValue then hold the joined names
+// and the total, so everything that reads one trade-in (instalments, balance, older pages, scripts) stays right. With one machine nothing changes.
+const TI_JOIN = ' + ', TI_NAME = 'Trade-In Machine';
+function tiSum_(a) { return Math.round(a.reduce((s, t) => s + (t.value > 0 ? t.value : 0), 0) * 100) / 100; }
+function tiNames_(a) { return a.some(t => t.desc) ? a.map(t => t.desc || TI_NAME).join(TI_JOIN) : ''; }
+// The list when it still belongs to the joined name and the total; null = one trade-in or none (or the two fields were changed without the list: they win).
+function tiMany_(s) {
+  const a = s && s.tradeins;
+  if (!Array.isArray(a) || a.length < 2 || !a.every(t => t && typeof t.desc === 'string' && typeof t.value === 'number')) return null;
+  return tiNames_(a) === s.tradeinDesc && Math.abs(tiSum_(a) - s.tradeinValue) < 0.005 ? a : null;
+}
+// The trade-in lines of the paper, Word and Excel: one per machine that has a value.
+function tiLines_() {
+  const a = tiMany_(state);
+  return a ? a.filter(t => t.value > 0).map(t => ({ desc: t.desc || TI_NAME, value: t.value })) : [{ desc: state.tradeinDesc, value: state.tradeinValue }];
+}
+function tiRead_() {   // form → state
+  const first = { desc: document.getElementById('f-tradein-desc')?.value || '', value: parseFloat(document.getElementById('f-tradein-value')?.value) || 0 };
+  const more = [...(document.getElementById('tradein-more')?.querySelectorAll('.ti-row') || [])].map(r => ({ desc: r.querySelector('.ti-desc').value.trim(), value: parseFloat(r.querySelector('.ti-value').value) || 0 }));
+  const all = [first, ...more].filter(t => t.desc.trim() || t.value > 0);
+  if (more.length && all.length > 1) {
+    state.tradeins = all; state.tradeinDesc = tiNames_(all); state.tradeinValue = tiSum_(all);
+  } else {
+    delete state.tradeins;
+    const one = more.length && all.length ? all[0] : first;
+    state.tradeinDesc = one.desc; state.tradeinValue = one.value;
+  }
+  tiTotal_();
+}
+function tiFill_() {   // state → form
+  const a = tiMany_(state), one = a ? a[0] : { desc: state.tradeinDesc, value: state.tradeinValue };
+  const d = document.getElementById('f-tradein-desc'), v = document.getElementById('f-tradein-value'), box = document.getElementById('tradein-more');
+  if (d && one.desc != null) d.value = one.desc;
+  if (v && one.value != null) v.value = one.value;
+  if (box) { box.innerHTML = ''; (a || []).slice(1).forEach(t => tiAdd_(t)); }
+  tiTotal_();
+}
+function tiAdd_(t) {
+  const box = document.getElementById('tradein-more'); if (!box) return;
+  const row = document.createElement('div');
+  row.className = 'field-group ti-row';
+  row.innerHTML = '<label></label><input type="text" class="ti-desc" placeholder="Machine name"><div style="display:flex;gap:8px;margin-top:6px"><input type="number" class="ti-value" min="0" placeholder="Value" style="flex:1;min-width:0"><button type="button" class="ti-del" style="padding:6px 12px;border:1px solid #ccd;border-radius:6px;background:#fff;color:#c0392b;cursor:pointer">Remove</button></div>';
+  if (t) { row.querySelector('.ti-desc').value = t.desc || ''; row.querySelector('.ti-value').value = t.value || ''; }
+  row.querySelectorAll('input').forEach(i => i.addEventListener('input', () => updatePreview()));
+  row.querySelector('.ti-del').addEventListener('click', () => { row.remove(); updatePreview(); });
+  box.appendChild(row);
+  tiTotal_();
+  if (!t) row.querySelector('.ti-desc').focus();
+}
+function tiTotal_() {   // row numbers and the total under the rows
+  const rows = document.getElementById('tradein-more')?.querySelectorAll('.ti-row') || [], el = document.getElementById('tradein-total');
+  rows.forEach((r, i) => { const l = r.querySelector('label'); if (l) l.textContent = 'Trade-In Machine ' + (i + 2); });
+  if (!el) return;
+  const a = tiMany_(state);
+  el.style.display = rows.length && a ? '' : 'none';
+  if (a) el.textContent = 'Trade-in total: ' + formatMoney(state.tradeinValue, state.currency) + ' (' + a.length + ' machines, one line each on the contract)';
+}
+
+// ============================================================
 // v10.97: 价格高级区——有数据返回 true（用来决定是否自动展开，绝不据此收起）
 function priceAdvHasData() {
   const v = id => (document.getElementById(id)?.value || '').trim();
   if (parseFloat(v('f-tradein-value')) > 0) return true;
   if (v('f-tradein-desc')) return true;
+  if (document.querySelector('#tradein-more .ti-row')) return true;   // v13.48
   if (document.getElementById('f-installment-on')?.checked) return true;
   if (v('f-pay-terms-text')) return true;
   if (v('f-balance-label')) return true;
@@ -4118,8 +4181,7 @@ function updatePreview() {
     state.currency   = g('f-currency') || 'USD';
     if (!depZero_()) state.depositPct = parseFloat(g('f-deposit-pct')) || 30;   // v13.32
     state.payCond      = g('f-pay-cond');
-    state.tradeinDesc  = g('f-tradein-desc');
-    state.tradeinValue = parseFloat(document.getElementById('f-tradein-value')?.value)||0;
+    tiRead_();   // v13.48
     state.validity   = g('f-validity');
     state.delivery   = g('f-delivery');
     state.balanceLabel    = g('f-balance-label') || '';
@@ -4160,6 +4222,7 @@ function buildContractHTML() {
   const totalPrice = pkgAnyActive() ? pkgContractTotal() : machinePrices.reduce((s,p)=>s+(p||0), 0);
   const totalDep = getDepositFor(totalPrice);
   const tradeinAmt = (state.tradeinDesc && state.tradeinValue > 0) ? (state.tradeinValue||0) : 0;
+  const tiRowsHTML = tiLines_().map(t => `<tr><td colspan="4"><strong>~ Trade-In : ${esc(t.desc||TI_NAME)}</strong></td><td style="text-align:right;font-weight:700;color:#7b3f00">- ${fmt(t.value)}</td></tr>`).join('\n    ');   // v13.48: one line per machine
   const effectiveDep = state.payCond === 'tradein' ? 0 : totalDep;
   const totalBal = totalPrice - effectiveDep - tradeinAmt;
 
@@ -4262,7 +4325,7 @@ function buildContractHTML() {
     const bal = totalAll - dep;
     const balLbl = state.balanceLabel || 'Before Delivery';
     const depLbl = (state.depositAmt||0) > 0 ? 'Deposit' : ((state.depositPct||30) + '% Deposit');
-    const tiRowP = tradeinAmt > 0 ? `<tr><td colspan="4"><strong>~ Trade-In : ${esc(state.tradeinDesc||'Trade-In Machine')}</strong></td><td style="text-align:right;font-weight:700;color:#7b3f00">- ${fmt(tradeinAmt)}</td></tr>
+    const tiRowP = tradeinAmt > 0 ? `${tiRowsHTML}
         ` : '';   // v13.34: Deposit (on the full total) / Trade-In / Balance
     let payRows = '';
     if (state.installmentEnabled && (state.installmentFullAmount || depZero_()) && state.installmentRows && state.installmentRows.length) {   // v13.32: "No deposit" + instalments = the same single row as full-amount instalments
@@ -4450,7 +4513,7 @@ function buildContractHTML() {
     // v13.32: "No deposit (0%)": no deposit line. With a trade-in → deduction, then balance; otherwise one Full Payment row. The label is the Balance Payment Label as typed.
     if (tradeinAmt > 0) {
       payRows = `
-    <tr><td colspan="4"><strong>~ Trade-In : ${esc(state.tradeinDesc||'Trade-In Machine')}</strong></td><td style="text-align:right;font-weight:700;color:#7b3f00">- ${fmt(tradeinAmt)}</td></tr>
+    ${tiRowsHTML}
     <tr><td colspan="4"><strong>~ Balance Payment${esc(depZeroLbl_())}</strong></td><td style="text-align:right;font-weight:700;color:#2e7d32">${fmt(totalPrice - tradeinAmt)}</td></tr>`;
     } else {
       payRows = `<tr><td colspan="4"><strong>~ Full Payment${esc(depZeroLbl_())}</strong></td><td style="text-align:right;font-weight:700">${fmt(totalPrice)}</td></tr>`;
@@ -4459,7 +4522,7 @@ function buildContractHTML() {
     // Trade-In Offset: no deposit, just trade-in deduction then balance
     if (tradeinAmt > 0) {
       payRows = `
-    <tr><td colspan="4"><strong>~ Trade-In : ${esc(state.tradeinDesc||'Trade-In Machine')}</strong></td><td style="text-align:right;font-weight:700;color:#7b3f00">- ${fmt(tradeinAmt)}</td></tr>`;
+    ${tiRowsHTML}`;
     }
     payRows += `
     <tr><td colspan="4"><strong>~ Balance Payment ${esc(balLbl)}</strong></td><td style="text-align:right;font-weight:700;color:#2e7d32">${fmt(totalBal)}</td></tr>`;
@@ -4469,14 +4532,14 @@ function buildContractHTML() {
     <tr><td colspan="4"><strong>~ ${depLbl2} Upon Order Confirmed</strong></td><td style="text-align:right;font-weight:700;color:#e67e00">${fmt(totalDep)}</td></tr>`;
     if (tradeinAmt > 0) {
       payRows += `
-    <tr><td colspan="4"><strong>~ Trade-In : ${esc(state.tradeinDesc||'Trade-In Machine')}</strong></td><td style="text-align:right;font-weight:700;color:#7b3f00">- ${fmt(tradeinAmt)}</td></tr>`;
+    ${tiRowsHTML}`;
     }
     payRows += `
     <tr><td colspan="4"><strong>~ Balance Payment ${esc(balLbl)}</strong></td><td style="text-align:right;font-weight:700;color:#2e7d32">${fmt(totalBal)}</td></tr>`;
   } else if (tradeinAmt > 0) {
     // v13.34: Full payment with a trade-in — the trade-in is deducted, then the balance (the trade-in used to be left off the paper)
     payRows = `
-    <tr><td colspan="4"><strong>~ Trade-In : ${esc(state.tradeinDesc||'Trade-In Machine')}</strong></td><td style="text-align:right;font-weight:700;color:#7b3f00">- ${fmt(tradeinAmt)}</td></tr>
+    ${tiRowsHTML}
     <tr><td colspan="4"><strong>~ Balance Payment ${esc(balLbl)}</strong></td><td style="text-align:right;font-weight:700;color:#2e7d32">${fmt(totalPrice - tradeinAmt)}</td></tr>`;
   } else {
     payRows = `<tr><td colspan="4"><strong>~ Full Payment ${esc(balLbl)}</strong></td><td style="text-align:right;font-weight:700">${fmt(totalPrice)}</td></tr>`;
@@ -5847,7 +5910,7 @@ function newContract() {
   document.getElementById('f-rate-usd').value='0.1385'; document.getElementById('f-rate-myr').value='0.618';
   document.getElementById('f-rate-sgd').value='1.35'; document.getElementById('f-rate-idr').value='16200';
   document.getElementById('f-deposit-pct').value='30'; depZeroSyncUI_(); document.getElementById('f-delivery').value='To be determined upon confirmation and/or full payment.';
-  document.getElementById('f-tradein-desc').value=''; document.getElementById('f-tradein-value').value='';
+  document.getElementById('f-tradein-desc').value=''; document.getElementById('f-tradein-value').value=''; document.getElementById('tradein-more').innerHTML=''; tiTotal_();   // v13.48
   // v10.99: 把以前漏清的合同级 DOM 字段也清回默认，避免上一单残留串到新合同
   document.getElementById('f-contract-no').value='';   // 清旧合同号→genContractNo 重填前缀(离线也不残留)、连网时 fetchNextNo 再补序号
   setVal('f-sales-rep','');
@@ -6162,7 +6225,7 @@ function fillFormFromState_() {
   sv('f-email',state.email); sv('f-attn',state.attn); sv('f-port',state.port);
   sv('f-currency',state.currency); sv('f-rate-usd',state.rateUSD||0.1385); sv('f-rate-myr',state.rateMYR||0.618);   // v13.35: a contract saved without rates gets the defaults, not the rates of the contract opened before it
   sv('f-rate-sgd',state.rateSGD||1.35); sv('f-rate-idr',state.rateIDR||16200); sv('f-deposit-pct',state.depositPct); sv('f-deposit-amt',state.depositAmt||''); depZeroSyncUI_();   // v13.32
-  sv('f-pay-cond',state.payCond); sv('f-tradein-desc',state.tradeinDesc); sv('f-tradein-value',state.tradeinValue);
+  sv('f-pay-cond',state.payCond); tiFill_();   // v13.48
   // instalment tick box / options / rows — always, also when the contract has none (the panel closes and old rows leave the form)
   { const instOn = document.getElementById('f-installment-on'); if (instOn) instOn.checked = state.installmentEnabled || false;
     const f1=document.getElementById('f-inst-full'); if(f1) f1.checked=state.installmentFullAmount||false; const f2=document.getElementById('f-inst-exact'); if(f2) f2.checked=state.installmentExactSplit||false;
@@ -7188,14 +7251,14 @@ function exportToExcel() {
   fullRow('REMARK :', ST.secHdr);
   if (depZero_()) {   // v13.32: "No deposit (0%)" — no deposit row; the label is the Balance Payment Label as typed
     if (depZeroInst_()) r([c(''), c('~ Full Amount Payable by Installment'), c(''), c(''), c(fmt(instScheduleTotal()))]);
-    else if (tradeinAmt>0) { r([c(''), c(`~ Trade-In : ${state.tradeinDesc||''}`), c(''), c(''), c('- '+fmt(tradeinAmt))]); r([c(''), c('~ Balance Payment'+depZeroLbl_()), c(''), c(''), c(fmt(bal))]); }
+    else if (tradeinAmt>0) { tiLines_().forEach(t => r([c(''), c(`~ Trade-In : ${t.desc||''}`), c(''), c(''), c('- '+fmt(t.value))])); r([c(''), c('~ Balance Payment'+depZeroLbl_()), c(''), c(''), c(fmt(bal))]); }
     else r([c(''), c('~ Full Payment'+depZeroLbl_()), c(''), c(''), c(fmt(total))]);
   } else if (state.payCond!=='full') {
     r([c(''), c(`~ ${(state.depositAmt||0)>0?'Deposit':((state.depositPct||30)+'% Deposit')} Upon Order Confirmed`), c(''), c(''), c(fmt(dep))]);
-    if (tradeinAmt>0) r([c(''), c(`~ Trade-In : ${state.tradeinDesc||''}`), c(''), c(''), c('- '+fmt(tradeinAmt))]);
+    if (tradeinAmt>0) tiLines_().forEach(t => r([c(''), c(`~ Trade-In : ${t.desc||''}`), c(''), c(''), c('- '+fmt(t.value))]));
     r([c(''), c('~ Balance Payment Before Delivery'), c(''), c(''), c(fmt(bal))]);
   } else if (tradeinAmt>0) {   // v13.34: Full payment with a trade-in
-    r([c(''), c(`~ Trade-In : ${state.tradeinDesc||''}`), c(''), c(''), c('- '+fmt(tradeinAmt))]);
+    tiLines_().forEach(t => r([c(''), c(`~ Trade-In : ${t.desc||''}`), c(''), c(''), c('- '+fmt(t.value))]));
     r([c(''), c('~ Balance Payment Before Delivery'), c(''), c(''), c(fmt(total - tradeinAmt))]);
   } else {
     r([c(''), c('~ Full Payment Before Delivery'), c(''), c(''), c(fmt(total))]);
@@ -7484,6 +7547,11 @@ function exportToWord() {
   // ── 6. REMARK ────────────────────────────────────────────────────
   body += `<p style="${B}font-weight:bold;margin:4pt 0 2pt 0">REMARK :</p>`;
   body += `<table width="100%" cellpadding="2" cellspacing="0" border="0" style="margin-bottom:4pt">`;
+  const tiRowsWord = tiLines_().map(t => `
+  <tr>
+    <td style="${B}padding:2pt 6pt">~ Trade-In : ${esc(t.desc||'')}</td>
+    <td style="${B}font-weight:bold;color:#7b3f00;text-align:right;padding:2pt 0;white-space:nowrap">- ${fmt(t.value)}</td>
+  </tr>`).join('');   // v13.48: one row per machine
   if (depZero_()) {   // v13.32: "No deposit (0%)" — no deposit row; the label is the Balance Payment Label as typed
     const _dzRow = (lbl, amt, col) => `
   <tr>
@@ -7491,7 +7559,7 @@ function exportToWord() {
     <td style="${B}font-weight:bold;${col}text-align:right;padding:2pt 0;white-space:nowrap">${amt}</td>
   </tr>`;
     if (depZeroInst_()) body += _dzRow('~ Full Amount Payable by Installment', fmt(instScheduleTotal()), `color:${CG};`);
-    else if (wordTradein > 0) body += _dzRow('~ Trade-In : ' + (state.tradeinDesc||''), '- ' + fmt(wordTradein), 'color:#7b3f00;') + _dzRow('~ Balance Payment' + depZeroLbl_(), fmt(totalBal), `color:${CG};`);
+    else if (wordTradein > 0) body += tiLines_().map(t => _dzRow('~ Trade-In : ' + (t.desc||''), '- ' + fmt(t.value), 'color:#7b3f00;')).join('') + _dzRow('~ Balance Payment' + depZeroLbl_(), fmt(totalBal), `color:${CG};`);
     else body += _dzRow('~ Full Payment' + depZeroLbl_(), fmt(totalPrice), '');
   } else if (state.payCond !== 'full') {
     body += `
@@ -7499,22 +7567,14 @@ function exportToWord() {
     <td style="${B}padding:2pt 6pt">~ ${(state.depositAmt||0)>0?'Deposit':((state.depositPct||30)+'% Deposit')} Upon Order Confirmed</td>
     <td style="${B}font-weight:bold;color:${CO};text-align:right;padding:2pt 0;white-space:nowrap">${fmt(totalDep)}</td>
   </tr>`;
-    if (wordTradein > 0) body += `
-  <tr>
-    <td style="${B}padding:2pt 6pt">~ Trade-In : ${esc(state.tradeinDesc||'')}</td>
-    <td style="${B}font-weight:bold;color:#7b3f00;text-align:right;padding:2pt 0;white-space:nowrap">- ${fmt(wordTradein)}</td>
-  </tr>`;
+    if (wordTradein > 0) body += `${tiRowsWord}`;
     body += `
   <tr>
     <td style="${B}padding:2pt 6pt">~ Balance Payment Before Delivery</td>
     <td style="${B}font-weight:bold;color:${CG};text-align:right;padding:2pt 0;white-space:nowrap">${fmt(totalBal)}</td>
   </tr>`;
   } else if (wordTradein > 0) {   // v13.34: Full payment with a trade-in
-    body += `
-  <tr>
-    <td style="${B}padding:2pt 6pt">~ Trade-In : ${esc(state.tradeinDesc||'')}</td>
-    <td style="${B}font-weight:bold;color:#7b3f00;text-align:right;padding:2pt 0;white-space:nowrap">- ${fmt(wordTradein)}</td>
-  </tr>
+    body += `${tiRowsWord}
   <tr>
     <td style="${B}padding:2pt 6pt">~ Balance Payment Before Delivery</td>
     <td style="${B}font-weight:bold;color:${CG};text-align:right;padding:2pt 0;white-space:nowrap">${fmt(totalPrice - wordTradein)}</td>
@@ -7752,7 +7812,7 @@ function restoreAutosaveDraft() {
   sv('f-contract-no', state.contractNo); sv('f-date', state.date);
   _ensureDocType(); sv('f-doctype', state.docType);   // v13.20: the loop above looks up state['doctype'] (wrong case) — restore the real Doc Type
   sv('f-deposit-pct', state.depositPct); sv('f-deposit-amt', state.depositAmt||''); depZeroSyncUI_(); sv('f-pay-cond', state.payCond);   // v13.32
-  sv('f-tradein-desc', state.tradeinDesc); sv('f-tradein-value', state.tradeinValue);
+  tiFill_();   // v13.48
   fillFormFromState_();   // v13.33: everything the lines above miss (instalment tick box / options / rows, balance label, payment-terms text, warranty, bank details, exchange rates, custom payment rows, sales rep) — the draft now comes back as it was saved
   renderMachineTabs(); updateMachineLabels(); loadMachineIntoForm();
   renderCwItems(); renderRemarkItems(); updatePreview();
