@@ -51,6 +51,9 @@ INVOICES = [inv("S26-1511", "ORCHID DUTA SARANA", "USD", 1250, LASTM + "-12", "P
 WAIT = [dict(tt.person("L%d" % n, "Person %d" % n), want="Wants a slitter", country="Pakistan", draft="Hi %d" % n, last=NOW - n * 1000, said="Do you have a slitter?") for n in range(1, 8)]
 
 
+MONEY = [dict(contractNo=SC + "27-%04d" % n, customer="Customer %d" % n, currency="USD", amount=1000 + n, label="Balance", note="Before Delivery", day="2027-01-%02d" % (28 - n)) for n in range(1, 13)]
+
+
 class Fake(fd.Fake):
     def __init__(self, items=fd.ITEMS, wait=WAIT):
         super().__init__(items)
@@ -79,6 +82,12 @@ class Fake(fd.Fake):
                 return dict(ok=True, list=dict(readAt=NOW - 3600000, web={}, items=self.wait), marks={}, replied={})
             if action == "crm_getTasks":
                 return dict(ok=True, tasks=[])
+            if action == "mon_home":   # v1.3 of home.js; the money pages themselves: money_test.py
+                return dict(ok=True, today=DAY, later=False, waiting=MONEY, unmatched=[]) if role in ("payer", "both", "admin") else self.forbid()
+            if action == "mon_of":
+                return dict(ok=True, deals=[], invoices={}, later=False) if role in ("payer", "both", "clerk", "admin") else self.forbid()
+            if action == "mon_words":
+                return dict(ok=True, words={}, later=False) if role not in ("agent",) else self.forbid()
             if action == "inv_list":
                 return dict(ok=True, rates={}, invoices=self.invoices) if "invoices" in f3.PAGES_OF[role] else self.forbid()
             if role in ("payer", "clerk", "both"):
@@ -116,7 +125,7 @@ class Env(fd.Env):
         return [t.strip() for t in self.page.locator(".sh-nav a").all_inner_texts()]
 
     def heads(self):
-        return self.page.locator("main h2").all_inner_texts()
+        return self.page.locator("main h2:visible").all_inner_texts()
 
     def wide(self):
         assert self.page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "wider than the screen"
@@ -129,7 +138,7 @@ test = lambda f: TESTS.append(f) or f
 @test
 def each_role_sees_its_own_home(br):
     full = ["Home", "Customers", "New", "Invoices", "More"]
-    want = dict(admin=(full, ["Follow up today", "Waiting for your reply"]), payer=(full, ["Payments to record"]), clerk=(full, ["Invoices"]), both=(full, ["Payments to record", "Invoices"]),
+    want = dict(admin=(full, ["Follow up today", "Waiting for your reply"]), payer=(full, ["Waiting for money"]), clerk=(full, ["Invoices"]), both=(full, ["Waiting for money", "Invoices"]),
                 sales=(["Home", "Customers", "New", "More"], ["Latest quotes and contracts"]), agent=(["Home", "Customers", "New", "More"], ["Your contracts"]))
     for who, (menu, heads) in want.items():
         for phone in (True, False):
@@ -137,7 +146,8 @@ def each_role_sees_its_own_home(br):
             assert e.menu() == menu and e.heads() == heads, (who, e.menu(), e.heads())
             asked = {c["action"] for c in f.calls}
             assert who == "admin" or not asked & {"crm_fuDay", "crm_leads", "crm_getTasks"}, asked
-            assert who in ("payer", "clerk", "both") or "inv_list" not in asked, asked
+            assert who in ("clerk", "both") or "inv_list" not in asked, asked
+            assert who in ("payer", "both") or not [a for a in asked if a.startswith("mon_")], asked
             assert "Loading" not in e.text() and "Could not" not in e.text(), e.text()
             nav = e.page.locator(".sh-nav").bounding_box(); assert (nav["y"] > 700) == phone, nav
             e.wide(); e.shot("home_%s_%s.png" % (who, "phone" if phone else "desktop")); e.end()
@@ -177,18 +187,19 @@ def copy_undo_and_double_press(br):
 def lists_that_cannot_be_loaded(br):
     f = Fake(); f.broken = {"crm_fuDay", "crm_leads"}; e = Env(br, f, wait=".p-bad"); assert e.text().count("Could not load this list: The system is busy") == 2, e.text()
     f.broken = set(); e.tap(e.page.locator("#fu5 .p-a")); e.page.wait_for_timeout(500); assert e.page.locator("#fu5 .fu5-i").count() == 3; e.end()
-    for who, a in (("payer", "inv_list"), ("clerk", "inv_list"), ("sales", "crm_getAllContracts")):
+    for who, a in (("payer", "mon_home"), ("clerk", "inv_list"), ("sales", "crm_getAllContracts")):
         f = Fake(); f.refused = {a}; e = Env(br, f, who, wait=".p-bad"); assert e.text().count("Could not load this list: Not available for your account.") == 1, e.text(); e.end()
     f = Fake(None, []); e = Env(br, f, wait=None); e.page.wait_for_timeout(800); assert "No list yet today" in e.text() and "Nobody is waiting." in e.text(); e.end()
     f = Fake(); f.slow = {"crm_getAllContracts": 3}; e = Env(br, f, "sales", wait=".sh-nav a"); e.page.wait_for_selector(".p-row"); assert "Daisy Sticker" in e.text() and "New quote or contract" in e.text(); e.end()
 
 
 @test
-def payments_and_months(br):
-    e = Env(br, Fake(), "both", False); t = e.text("#pay")
-    assert "All 12" in t and t.index("TULIP") < t.index("ROSE") < t.index("Walk-in") and "ORCHID" not in t and "USD 3,150 (USD 3,000 left)" in t and e.page.locator("#pay-c .p-row").count() == 10, t
+def money_and_months(br):
+    e = Env(br, Fake(), "both", False); t = e.text("#mny")
+    assert "All" in t and "All 12" not in t and "Customer 1 27-0001 · Balance · before delivery USD 1,001" in t and e.page.locator("#mny-c .p-row").count() == 10 and not e.page.locator("#unm").is_visible(), t
+    e.page.get_by_role("button", name="All", exact=True).click(); assert e.page.locator("#mny-c .p-row").count() == 12
     m = e.page.locator("#mon-c .p-row").all_inner_texts(); assert len(m) == 2 and "None yet" in m[0] and "13 invoices" in m[1] and e.page.locator("#mon .x").inner_text() == "Add invoice", m
-    assert e.page.locator("#pay-c .p-b").first.get_attribute("href") == "invoices.html?pay=S26-2204" and e.page.locator("#mon .x").get_attribute("href") == "invoices.html"
+    assert e.page.locator("#mny-c a").first.get_attribute("href") == "money.html?for=SEN%2FSC%2FNR%2F27-0001" and e.page.locator("#mny .x, .p-b.x").first.get_attribute("href") == "money.html" and e.page.locator("#mon .x").get_attribute("href") == "invoices.html"
     e.end()
 
 

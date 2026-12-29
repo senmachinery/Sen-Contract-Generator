@@ -1,4 +1,4 @@
-/* Sen invoice-entry.js v1.0 (2026-12-28) - the first part of invoices.html: each invoice made in AutoCount is typed here once, in place of the office's own Excel file.
+/* Sen invoice-entry.js v1.1 (2026-12-29: says what the customer has already paid on the chosen contract) v1.0 (2026-12-28) - the first part of invoices.html: each invoice made in AutoCount is typed here once, in place of the office's own Excel file.
  *   a form for the next invoice, the month as in that Excel file (parts / refurbished / new machines, each with a total), Export, and two quiet lists: PO missing,
  *   signed contracts without an invoice.
  * Loaded before the page's own script, which calls InvoiceEntry.start(H, user) with its helpers (H). The backend (Invoice.js, v11.26) checks everything again.
@@ -79,6 +79,18 @@
     var c = F.contracts.length === 1 && D.byNo[F.contracts[0]]; return !!c && !F.was && F.kind !== 'S' && c.amount > 0 && CURS.indexOf(c.cur) !== -1 && !live().some(function (i) { return i.contracts.indexOf(c.no) !== -1; }) && !Q.some(function (q) { return q.f.contracts.indexOf(c.no) !== -1; });
   }
   function deposit(no) { if (DEP[no]) return; DEP[no] = { wait: true }; H.api('GET', 'inv_dep', { contractNo: no }).then(function (r) { DEP[no] = r; hints(); }, function () { DEP[no] = { pct: 30 }; hints(); }); }
+  // What came in on a contract (Money.js): said under the form, and one word in "Signed, no invoice yet". Without an answer nothing is said.
+  var CAME = {}, WORD = {}, worded = '';
+  function came(no) {
+    if (CAME[no]) return CAME[no]; CAME[no] = { t: '' };
+    H.api('GET', 'mon_of', { nos: JSON.stringify([no]) }).then(function (r) {
+      var d = r.deals[0], l = d && d.money[d.money.length - 1]; if (!l) return;
+      CAME[no].t = c2(d.currency, d.paid) + ' is in' + (d.money.length > 1 ? ' (' + d.money.length + ' payments, last ' + nice(l.date) + ')' : ' (' + [l.label, nice(l.date)].filter(String).join(', ') + ')') + (d.left ? '. Still to pay ' + c2(d.currency, d.left) + '.' : d.left === 0 ? '. Paid in full.' : '.'); hints();
+    }, function () {});
+    return CAME[no];
+  }
+  function c2(cur, n) { return cur + ' ' + money(n); }
+  function askWords(nos) { var k = nos.join(); if (!k || k === worded) return; worded = k; H.api('GET', 'mon_words', { nos: JSON.stringify(nos.slice(0, 80)) }).then(function (r) { WORD = r.words; drawLists(); }, function () {}); }
   function use(cur, n) { CURS.forEach(function (k) { F.amt[k] = U[k].value = k === cur ? money(n) : ''; }); F.touched = true; hints(); keep(); U[cur].focus(); }
 
   /* ---------- a box with a list under it ---------- */
@@ -168,6 +180,7 @@
       var c = D.byNo[n], i, left; if (!c) { say(n + ' is not in the CRM any more.', 'w'); return; }
       i = invoiced(n, F.was); left = i === null ? null : r2(c.amount - i);
       say(short(n) + ' · ' + c.co + ' · ' + (c.amount ? c.cur + ' ' + money(c.amount) : 'no amount') + (i ? ' · already invoiced ' + money(i) + ', left ' + money(Math.max(0, left)) : i === null ? ' · part of a shared invoice, not compared' : ''));
+      if (came(n).t) { say(short(n) + ': ' + came(n).t, 'pill ok'); h.lastChild.style.whiteSpace = 'normal'; }
       if (F.customer.trim() && core(c.co) !== core(F.customer)) say('This contract belongs to another customer name. Please check.', 'w');
       if (a && a.n && c.amount && F.contracts.length === 1) { if (a.cur !== c.cur) say('The contract is in ' + c.cur + ', the invoice in ' + a.cur + '.', 'w'); else if (left !== null && a.n > left + 0.005) say('With this invoice ' + short(n) + ' is ' + c.cur + ' ' + money(a.n - left) + ' above its amount. You can still save it.', 'w'); }
       if (c.at === 'ask' && !(F.old || []).some(function (o) { return o === n; })) {
@@ -372,7 +385,8 @@
     var con = D.con.filter(function (c) { return c.at === 'signed' && !/paid/i.test(c.status) && c.day >= SINCE && !by[c.no]; }).sort(function (a, b) { return a.day < b.day ? 1 : -1; });
     function part(id, title, sub, rows) { var d = el('details', 'card'); d.id = id; d.open = !!open[id]; d.addEventListener('toggle', function () { open[id] = d.open; }); add(d, el('summary', null, title + ' (' + rows.length + ')'), el('p', 'sub', sub)); rows.forEach(function (r) { d.appendChild(r); }); if (rows.length) box.appendChild(d); }
     part('e-po', 'PO missing', 'Invoices without a contract, whose customer PO is not here yet. Add the PDF or a photo and the line goes away.', po.map(function (i) { return add(el('div', 'li'), add(el('div', 'grow'), el('b', null, i.customer), el('div', 'mut', [i.invoiceNo, dmy(i.date), i.currency + ' ' + money(i.amount), i.ref].filter(String).join(' · '))), poPart(i)); }));
-    part('e-none', 'Signed, no invoice yet', 'Contracts signed since ' + dmy(SINCE) + '.', con.map(function (c) { return add(el('div', 'li'), add(el('div', 'grow'), el('b', null, c.co), el('div', 'mut', [c.no, c.cur + ' ' + money(c.amount), dmy(c.day)].join(' · '))), btn('Add invoice', 'sm', function () {
+    askWords(con.map(function (c) { return c.no; }));
+    part('e-none', 'Signed, no invoice yet', 'Contracts signed since ' + dmy(SINCE) + '.', con.map(function (c) { return add(el('div', 'li'), add(el('div', 'grow'), el('b', null, c.co), el('div', 'mut', [c.no, c.cur + ' ' + money(c.amount), dmy(c.day)].concat(WORD[c.no] === 'paid' ? 'paid' : WORD[c.no] ? 'deposit is in' : []).join(' · '))), btn('Add invoice', 'sm', function () {
       if (F.was || dirty(F)) { H.msg('Please save or clear the invoice in the form first.'); window.scrollTo(0, 0); return; }
       F.customer = c.co; F.contracts = [c.no]; autofill(); drawForm(); keep(); H.msg(''); window.scrollTo(0, 0); U.no.focus({ preventScroll: true });
     })); }));
@@ -412,5 +426,5 @@
     $('e-xy').addEventListener('click', function () { var y = month.slice(0, 4), m = [], k; for (k = 1; k < 13; k++) m.push(y + '-' + ('0' + k).slice(-2)); exportFile(m, y); });
     global.addEventListener('online', function () { var q = Q.filter(function (x) { return x.state === 'unsure'; })[0]; if (q) again(q); if (!D.inv) show(); });
   }
-  global.InvoiceEntry = Object.freeze({ version: '1.0', start: start, show: show, edit: edit, month: function (m) { month = m; if (D.inv) drawMonth(); }, busy: function () { return pumping || editing; } });
+  global.InvoiceEntry = Object.freeze({ version: '1.1', start: start, show: show, edit: edit, month: function (m) { month = m; if (D.inv) drawMonth(); }, busy: function () { return pumping || editing; } });
 })(window);

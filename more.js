@@ -1,4 +1,4 @@
-/* Sen more.js v1.0 (2026-12-24) - more.html: everything that is not on the first screen. Only what the account may open. */
+/* Sen more.js v1.1 (2026-12-29: Money received) v1.0 (2026-12-24) - more.html: everything that is not on the first screen. Only what the account may open. */
 (function () {
   'use strict';
   var S = window.Sen, A = window.Auth, main = document.getElementById('main');
@@ -15,6 +15,7 @@
         may('today') ? S.row('My numbers', 'My pipeline, quotes this month', '›', 'today.html#numbers') : null, S.row('Day overview', 'The old Today page of the CRM', '›', 'crm-c.html#snapshot'));
       c.appendChild(d);
     }
+    line(may('invoices') && u.canRecordPayments === true, 'Money received', 'What came in, and what it was for', 'money.html');
     line(crm, 'All enquiries', 'Every channel, answered or not', 'crm-c.html#inquiries');
     line(may('quickInquiry'), 'Add an enquiry', 'Short form for the phone', 'quick-inquiry.html');
     line(crm && admin, 'Agents and staff', 'Who looks after which customer', 'crm-c.html#reps');

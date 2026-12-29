@@ -1,0 +1,308 @@
+"""Tests for money received (money.html, home, find, the invoice form) in real browsers against the REAL backend code running in a fake Apps Script.
+Every company, contract and amount is invented; nothing real is called. The backend lives outside this public repository:
+
+  MON_BRIDGE=<folder>/money_bridge.js BACKEND_DIR=<backend folder>/ python tests/money_test.py [screenshot_dir] [only=name]     FU_BROWSERS=chromium,webkit
+"""
+import functools, http.server, json, os, pathlib, re, socketserver, subprocess, sys, threading, time, traceback, urllib.request
+from urllib.parse import urlparse, parse_qs
+
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+BRIDGE = os.environ.get("MON_BRIDGE")
+if not BRIDGE:
+    sys.exit("MON_BRIDGE is not set: the backend is not part of this repository.")
+ONLY = [a[5:] for a in sys.argv if a.startswith("only=")]
+ARGS = [a for a in sys.argv[1:] if not a.startswith("only=")]
+SHOTS = pathlib.Path(ARGS[0] if ARGS else ROOT / "tests" / "_shots_money")
+SHOTS.mkdir(parents=True, exist_ok=True)
+NOW = "2027-01-15T04:00:00Z"
+SC = "SEN/SC/NR/"
+DESK = dict(viewport=dict(width=1440, height=900))
+PHONE = dict(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True, device_scale_factor=2)
+BOTH = ((PHONE, "phone"), (DESK, "desktop"))
+FEW = ["27-0012", "27-0009", "27-0010", "27-0011", "27-0014", "27-0014(B)", "27-0022", "27-0023"]
+node = subprocess.Popen(["node", BRIDGE], stdout=subprocess.PIPE, text=True)
+INFO = json.loads(node.stdout.readline())
+B = "http://127.0.0.1:%d" % INFO["port"]
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
+srv.daemon_threads = True
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+BASE = "http://127.0.0.1:%d/" % srv.server_address[1]
+seq = 0
+
+
+def back(path, data=None):
+    with urllib.request.urlopen(urllib.request.Request(B + path, data=data, method="POST" if data is not None else "GET")) as r:
+        return r.read()
+
+
+def rows():
+    return json.loads(back("/peek"))["money"][1:]
+
+
+def post(who, **body):   # straight to the backend, as if done before
+    global seq
+    seq += 1
+    r = json.loads(back("/post", json.dumps(dict(who=who, body=dict(dict(requestId="seed_%08d" % seq), **body))).encode()))
+    assert r["ok"], r
+    return r
+
+
+def came(amount, cur, no=None, name="", date="2027-01-15", who="payer"):
+    to = {} if not no else dict(to=dict([("invoiceNo", no) if re.match(r"S\d|IN", no) else ("contractNo", SC + no)], amount=amount))
+    return post(who, action="mon_add", amount=amount, currency=cur, date=date, name=name, **to)
+
+
+class Env:
+    def __init__(self, br, who="payer", opt=PHONE, page="money.html", only=None, seed=None):
+        back("/reset", json.dumps(dict(only=only)).encode())
+        if seed:
+            seed()
+        self.name = br.browser_type.name
+        self.ctx = br.new_context(**opt)
+        self.calls, self.broken, self.log = [], {}, []
+        self.ctx.route("https://script.google.com/**", self.handle)
+        self.ctx.route("https://fonts.googleapis.com/**", lambda r, q: r.fulfill(status=200, content_type="text/css", body=""))
+        role = who if who in ("admin", "agent") else "sales"
+        self.ctx.add_init_script("""if (location.protocol.startsWith('http')) { const s = %s ? sessionStorage : localStorage; if (!s.getItem('sen_sid')) { s.setItem('sen_sid', '%s'); s.setItem('sen_sid_exp', '%d'); s.setItem('sen_user', JSON.stringify({ role: '%s', name: 'x' })); } }""" % (
+            "true" if role == "admin" else "false", INFO["sid"][who], int(time.time() * 1000) + 40 * 86400000, role))
+        self.p = self.ctx.new_page()
+        self.p.on("pageerror", lambda e: self.log.append("PAGEERROR " + str(e)))
+        self.p.on("console", lambda m: self.log.append(m.text) if "content security" in m.text.lower() else None)
+        self.p.clock.set_fixed_time(NOW)
+        self.p.set_default_timeout(9000)
+        if page:
+            self.go(page)
+
+    def go(self, page):
+        self.p.goto(BASE + page)
+        self.p.wait_for_selector("main .p-row, main .p-in, main .p-note:not(:has-text('Loading'))")
+        self.p.wait_for_timeout(900)
+
+    def handle(self, route, req):
+        q = {k: v[0] for k, v in parse_qs(urlparse(req.url).query).items()}
+        body = json.loads(req.post_data or "{}") if req.method == "POST" else {}
+        a = body.get("action") or q.get("action")
+        self.calls.append((a, body or q))
+        kind = self.broken.get(a) and self.broken[a].pop(0)
+        if kind == "down":
+            return route.abort("internetdisconnected")
+        out = back("/?" + urlparse(req.url).query, (req.post_data or "").encode() if req.method == "POST" else None)
+        if kind == "lost":   # the backend did it, the answer never came
+            return route.abort("internetdisconnected")
+        route.fulfill(status=200, content_type="application/json", body=out)
+
+    def fill(self, amount, cur="USD", name=""):
+        self.p.fill("#m-amount", amount)
+        self.p.select_option("#m-cur", cur)
+        if name:
+            self.p.fill("#m-name", name)
+        self.p.wait_for_selector("h2:has-text('Is it this one?')")
+        self.p.wait_for_selector(".p-note:has-text('Looking')", state="detached")
+
+    def press(self, text, n=0):
+        self.p.get_by_role("button", name=re.compile("^" + text)).nth(n).click()
+
+    def say(self, text):
+        self.p.wait_for_selector("text=" + text)
+
+    def text(self, sel="main"):
+        return re.sub(r"\s+", " ", self.p.inner_text(sel))
+
+    def count(self, a):
+        return len([1 for c in self.calls if c[0] == a])
+
+    def shot(self, name, full=True):
+        n = len(self.log); self.p.wait_for_timeout(250); v = self.p.viewport_size; h = self.p.evaluate("document.documentElement.scrollHeight")
+        if full and h > v["height"]:   # the whole page with the menu at its foot, as if the phone were that long
+            self.p.set_viewport_size(dict(v, height=h)); self.p.wait_for_timeout(150)
+        self.p.screenshot(path=str(SHOTS / ("%s_%s.png" % (name, self.name)))); self.p.set_viewport_size(v)
+        self.log[n:] = [x for x in self.log[n:] if "apply a stylesheet" not in x]   # WebKit's screenshot adds a style of its own, which the page's policy refuses: not a fault of the page
+
+    def fits(self):
+        assert self.p.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "wider than the screen"
+        small = self.p.evaluate("[...document.querySelectorAll('main .p-b, main .p-in')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 40).map(b => b.textContent)")
+        assert not small, small
+
+    def end(self):
+        xss = self.p.evaluate("window.__xss || 0")
+        self.ctx.close()
+        assert not self.log, self.log
+        assert not xss
+
+
+TESTS = []
+test = lambda f: TESTS.append(f) or f
+
+
+def seeded():
+    came(20500, "USD", "27-0009", date="2027-01-13")
+    came(2100, "MYR", None, "LIM TK", date="2027-01-13")
+
+
+@test
+def angelina_home(br):
+    for opt, name in BOTH:
+        e = Env(br, opt=opt, page="home.html", only=FEW, seed=seeded); e.shot("1_home_angelina_" + name)
+        if name == "phone":
+            assert e.p.locator("#mny-c .p-row").count() == 5; e.press("All$")
+        t = e.text()
+        assert e.p.locator("main h2:visible").all_inner_texts() == ["Waiting for money", "Not matched yet"], t
+        assert "HARBOR LABEL CO 27-0012 · Deposit 30% USD 30,000" in t and "KIRANA PACK 27-0009 · Balance · before delivery USD 61,500" in t and "MEKAR LABEL Invoice S27-0030 MYR 18,400" in t, t
+        assert "MYR 2,100 · 13 Jan Name on slip: LIM TK Find" in t and "0014(B)" not in t and "SURYA" not in t, t
+        assert not re.search(r"overdue|\blate\b|\bdays?\b|\(\d+\)|All \d", t, re.I), t
+        assert e.p.locator("main .p-b.x").inner_text() == "Money came in" and e.p.locator("main .p-b.x").get_attribute("href") == "money.html"
+        assert not e.count("inv_list") and "Payments to record" not in t
+        e.fits()
+        e.p.locator("#mny-c .p-row", has_text="HARBOR").click(); e.p.wait_for_selector("#m-amount"); e.p.wait_for_selector("button:has-text('Yes')")
+        assert e.p.input_value("#m-amount") == "30,000.00" and e.p.input_value("#m-cur") == "USD" and "HARBOR LABEL CO · 27-0012 Deposit 30% · exactly USD 30,000" in e.text(), e.text()
+        e.go("home.html"); e.p.locator("#unm-c a").click(); e.say("Find the contract"); assert "MYR 2,100 · 13 Jan" in e.text(); e.end()
+    e = Env(br, page="home.html", only=["27-0010"]); assert not e.p.locator("#unm").is_visible(), "no empty box for Not matched yet"; e.end()
+    e = Env(br, page=None); e.broken["mon_home"] = ["down"]; e.go("home.html"); assert "Could not load this list" in e.text(); e.p.locator("main .p-a").click(); e.say("HARBOR LABEL CO"); e.end()
+
+
+@test
+def one_press(br):
+    for opt, name in BOTH:
+        e = Env(br, opt=opt, only=FEW, seed=seeded); assert e.p.input_value("#m-date") == "2027-01-15" and e.p.input_value("#m-cur") == ""
+        e.fill("30,000.00", name="HARBOR LABEL CO"); t = e.text(); assert "HARBOR LABEL CO · 27-0012 Deposit 30% · exactly USD 30,000 Yes" in t and "Search another" in t and "Not sure yet" in t, t
+        e.fits(); e.shot("2_money_came_in_" + name)
+        b = e.p.locator("button", has_text="Yes").first.bounding_box(); e.p.mouse.dblclick(b["x"] + 20, b["y"] + 15); e.say("Saved.")
+        assert e.count("mon_add") == 1 and len(rows()) == 3 and "HARBOR LABEL CO 27-0012" in e.text(".p-done"), e.text()
+        r = rows()[2]; assert r[1:5] == ["2027-01-15", "USD", 30000, "HARBOR LABEL CO"] and json.loads(r[5])[0]["c"] == SC + "27-0012" and r[8] == "sales:Payer", r
+        assert e.p.input_value("#m-amount") == "" and "HARBOR LABEL CO 27-0012 Matched" in e.text(), e.text()
+        e.fits(); e.shot("3_saved_" + name); e.go("home.html"); assert "HARBOR LABEL CO 27-0012 · Balance · before delivery USD 70,000" in e.text(), e.text(); e.end()
+
+
+@test
+def close_amount_and_the_last_payment(br):
+    e = Env(br, only=FEW); e.fill("29975"); assert "Deposit 30% USD 30,000 · USD 25 less came in" in e.text(), e.text(); e.press("Yes"); e.say("Saved."); assert "short" not in rows()[0][5]
+    e.fill("70000"); assert "Balance USD 70,025 · USD 25 less came in" in e.text(), e.text(); e.press("Yes"); e.say("Nothing more will come: bank charges"); assert len(rows()) == 1, "asked before anything is saved"
+    e.fits(); e.shot("4_a_little_less_phone"); e.press("Nothing more will come"); e.say("Saved."); assert json.loads(rows()[1][5])[0]["short"] == 25; e.end()
+    e = Env(br, only=FEW); e.fill("29975"); e.press("Yes"); e.say("Saved."); e.fill("70000"); e.press("Yes"); e.press("The customer still owes USD 25"); e.say("Saved."); assert "short" not in rows()[1][5]
+    e.go("home.html"); assert "Rest of balance" in e.text() and "USD 25" in e.text(), e.text(); e.end()
+
+
+@test
+def not_sure_then_found(br):
+    for opt, name in BOTH:
+        e = Env(br, opt=opt, only=FEW); e.fill("1000", "SGD", "LIM TK"); assert "No contract or invoice fits SGD 1,000." in e.text(), e.text()
+        e.press("Not sure yet"); e.say("Saved."); assert "Not matched yet" in e.text(".p-done"); e.go("home.html"); assert "SGD 1,000 · 15 Jan Name on slip: LIM TK" in e.text("#unm"); e.shot("5_not_matched_yet_" + name)
+        e.p.locator("#unm-c a").click(); e.say("Find the contract"); e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "wira"); e.p.wait_for_selector("button:has-text('Choose')")
+        assert "WIRA LABEL · 27-0022 Blade · still to pay SGD 400" in e.text(), e.text(); e.fits(); e.shot("6_search_another_" + name)
+        e.p.get_by_role("button", name="Choose WIRA LABEL · 27-0022").click(); e.say("Amount for this one (SGD)"); assert e.p.input_value("main .p-in >> nth=-1") == "400.00", "what is still to pay"
+        e.fits(); e.shot("7_how_much_" + name); e.press("Save"); e.say("SGD 600 is not matched yet"); assert "The rest of SGD 1,000" in e.text(), e.text()
+        e.p.wait_for_selector("text=27-0023"); assert "WIRA LABEL · 27-0023 Full payment · exactly SGD 600" in e.text(), e.text(); e.press("Yes"); e.p.wait_for_selector("#m-amount"); assert "WIRA LABEL 27-0022 + WIRA LABEL 27-0023" in e.text(), e.text()
+        assert len(rows()) == 1 and [p["amount"] for p in json.loads(rows()[0][5])] == [400, 600]; e.end()
+
+
+@test
+def questions(br):
+    e = Env(br, only=FEW, seed=lambda: came(30000, "USD", "27-0012")); e.fill("30000"); e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "27-0012"); e.p.wait_for_selector("button:has-text('Choose')"); e.press("Choose"); e.press("Save"); e.say("already recorded"); assert len(rows()) == 1
+    e.fits(); e.shot("8_already_recorded_phone"); e.press("Cancel"); assert not e.p.locator(".p-ask").count(); e.press("Save"); e.press("Yes, it came in twice"); e.say("Saved."); assert len(rows()) == 2; e.end()
+    e = Env(br, only=FEW); e.fill("500", "SGD"); e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "27-0022"); e.p.wait_for_selector("button:has-text('Choose')"); e.press("Choose"); e.p.fill("main .p-in >> nth=-1", "500"); e.press("Save"); e.say("SGD 100.00 more")
+    e.press("Use SGD 400 here"); e.say("SGD 100 is not matched yet"); assert json.loads(rows()[0][5])[0]["amount"] == 400; e.end()
+    e = Env(br, only=FEW); e.fill("500", "SGD"); e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "27-0022"); e.p.wait_for_selector("button:has-text('Choose')"); e.press("Choose"); e.p.fill("main .p-in >> nth=-1", "500"); e.press("Save"); e.press("All of it is for this one"); e.say("Saved."); assert json.loads(rows()[0][5])[0]["amount"] == 500; e.end()
+    e = Env(br, only=FEW + ["27-0013"]); e.fill("13710"); assert "SURYA PACK · 27-0011 Deposit 30% · exactly USD 13,710 · not marked signed" in e.text() and "DELTA" not in e.text(), e.text()
+    e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "delta"); e.p.wait_for_selector("button:has-text('Choose')"); assert "On Hold" in e.text(); e.press("Choose"); e.press("Save"); e.say('is "On Hold" in the CRM'); e.press("Yes, it is for this one"); e.say("Saved."); e.end()
+    e = Env(br, only=FEW); e.fill("100", "MYR"); e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "harbor"); e.say("in USD"); assert not e.p.locator("button:has-text('Choose')").count(), "another currency cannot be chosen"; e.end()
+
+
+@test
+def wrong_input(br):
+    e = Env(br, only=FEW); e.p.fill("#m-amount", "30,00"); e.p.select_option("#m-cur", "USD"); e.p.wait_for_timeout(700); assert not e.count("mon_fit"), "not a clear amount: nothing is looked for"
+    e.fill("30000"); e.p.fill("#m-date", "2027-01-16"); e.press("Yes"); e.say("cannot be in the future"); e.p.fill("#m-date", ""); e.press("Yes"); e.say("Please enter the date in the bank."); assert not rows()
+    e.p.fill("#m-date", "2027-01-14"); e.press("Yes"); e.say("Saved."); assert rows()[0][1] == "2027-01-14"; e.end()
+
+
+@test
+def line_drops(br):
+    e = Env(br, only=FEW); e.broken["mon_add"] = ["lost"]; e.fill("30000"); e.press("Yes"); e.say("Not sure if it saved"); assert len(rows()) == 1; e.press("Yes"); e.say("It was saved before."); assert len(rows()) == 1 and len({b["requestId"] for a, b in e.calls if a == "mon_add"}) == 1; e.end()
+    e = Env(br, only=FEW); e.broken["mon_fit"] = ["down"]; e.p.fill("#m-amount", "30000"); e.p.select_option("#m-cur", "USD"); e.say("Could not look for the contract"); e.press("Not sure yet"); e.say("Saved."); assert len(rows()) == 1; e.end()
+
+
+@test
+def undo(br):
+    for opt, name in BOTH:
+        e = Env(br, opt=opt, only=FEW, seed=seeded); e.p.locator(".p-tx", has_text="USD 20,500").click(); e.say("Recorded by Payer"); e.press("Not this one"); e.press("Take it off this contract"); e.say("Please choose why."); assert len(json.loads(rows()[0][5])) == 1 and "undone" not in rows()[0][5]
+        e.p.select_option(".p-stack select", "Wrong contract or invoice"); e.fits(); e.shot("9_undo_" + name); e.press("Take it off this contract"); e.p.wait_for_selector(".p-row:has-text('USD 20,500') button:has-text('Find')")
+        assert json.loads(rows()[0][5])[0]["undone"]["by"] == "sales:Payer"
+        e.p.locator(".p-row", has_text="USD 20,500").locator("button", has_text="Find").click(); e.say("Find the contract"); e.p.wait_for_selector("button:has-text('Yes')"); assert "KIRANA PACK · 27-0009 Deposit 25% · exactly USD 20,500" in e.text(), e.text(); e.press("Yes"); e.p.wait_for_selector("#m-amount")
+        e.p.locator(".p-tx", has_text="MYR 2,100").click(); e.p.locator("div:has(> .p-row .p-tx:has-text('MYR 2,100')) .p-more > button").click(); e.p.select_option(".p-stack select", "Entered twice"); e.press("Undo it"); e.p.wait_for_selector(".p-row:has-text('MYR 2,100'):has-text('Undone')")
+        assert len(rows()) == 2 and json.loads(rows()[1][6])["why"] == "Entered twice"; e.go("home.html"); assert "MYR 2,100" not in e.text(); e.end()
+
+
+@test
+def who_sees_what_on_the_customer_page(br):
+    def seed():
+        came(29975, "USD", "27-0012", "HARBOR LABEL CO"); came(20500, "USD", "27-0009")
+    for opt, name in BOTH:
+        for who in ("admin", "payer", "clerk", "sales"):
+            e = Env(br, who, opt, "find.html?q=harbor", seed=seed); t = e.text()
+            if who == "sales":
+                assert "Deposit in" in e.text("#f-con") and not e.p.locator("#f-mon").count() and "29,975" not in t and "70,025" not in t, t
+                assert not e.count("mon_of") and [c for c in e.calls if c[0] == "mon_words"], e.calls
+            else:
+                m = e.text("#f-mon"); assert "27-0012 · New Sen FX-330 USD 100,000 Paid Deposit 30% · 15 Jan USD 29,975 Still to pay Balance · before delivery USD 70,025" in m, m
+                assert "Deposit in" in e.text("#f-con")
+                if who != "clerk":
+                    e.p.locator("#f-mon button.p-row").click(); assert "slip: HARBOR LABEL CO · by Payer" in e.text("#f-mon"), e.text("#f-mon")
+                    e.p.locator("#f-mon a", has_text="Open").click(); e.say("Recorded by Payer"); e.go("find.html?q=harbor")
+                else:
+                    assert "Payer" not in t and not e.p.locator("#f-mon button.p-row").count(), t
+            asked = json.dumps([c for c in e.calls if c[0] == "mon_of"]); assert "27-0009" not in asked, "only the customer on the screen is asked for"
+            e.fits(); e.shot("10_customer_%s_%s" % (dict(admin="max", payer="angelina", clerk="ms_chong", sales="anise")[who], name)); e.end()
+    e = Env(br, "agent", PHONE, "find.html?q=harbor", seed=seed); assert not [c for c in e.calls if c[0].startswith("mon_")] and "Deposit" not in e.text() and "29,975" not in e.text(), e.text(); e.end()
+
+
+@test
+def money_block_cases(br):
+    e = Env(br, "clerk", PHONE, "find.html?q=mekar", seed=lambda: came(200000, "MYR", "27-0014(B)")); m = e.text("#f-mon"); assert m.count("Still to pay") == 1 and "same deal as 27-0014(B)" in m and "MYR 510,000" in m, m; e.end()
+    e = Env(br, "clerk", PHONE, "find.html?q=mekar", seed=lambda: came(10000, "MYR", "S27-0030")); assert "MYR 8,400 still to pay" in e.text("#f-inv"), e.text("#f-inv"); e.end()
+    e = Env(br, "clerk", PHONE, "find.html?q=pelangi"); m = e.text("#f-mon"); assert "Nothing yet" in m and "Not clear" in m and "not the amount in the contract file" in m, m; e.fits(); e.end()
+    e = Env(br, "clerk", PHONE, "find.html?q=wira", seed=lambda: came(400, "SGD", "27-0022")); m = e.text("#f-mon"); assert "Paid in full" in m and "SGD 600" in m, m; e.end()
+    e = Env(br, "clerk", PHONE, "find.html?q=sunrise"); assert not e.p.locator("#f-mon").count(), "an open quote has no money part"; e.end()
+    e = Env(br, "clerk", PHONE, None); e.broken["mon_of"] = ["down"]; e.go("find.html?q=harbor"); e.say("Could not load the payments"); e.p.locator("#f-mon .p-a").click(); e.p.wait_for_selector("#f-mon .p-row"); e.end()
+
+
+@test
+def invoice_form_says_what_is_in(br):
+    for opt, name in ((dict(viewport=dict(width=1700, height=1000)), "desktop"), (PHONE, "phone")):
+        e = Env(br, "clerk", opt, None, seed=lambda: came(30000, "USD", "27-0012")); e.p.goto(BASE + "invoices.html"); e.p.wait_for_selector("#e-lists details"); e.p.fill("#e-con", "27-0012"); e.p.locator(".pick:visible .opt").first.click()
+        e.say("27-0012: USD 30,000.00 is in (Deposit 30%, 15 Jan 2027). Still to pay USD 70,000.00."); e.p.wait_for_selector("text=deposit is in", state="attached"); e.fits_only = 1; assert e.p.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"); e.shot("11_invoice_form_ms_chong_" + name); e.end()
+    e = Env(br, "clerk", DESK, None); e.p.goto(BASE + "invoices.html"); e.p.wait_for_selector("#e-lists details"); e.p.fill("#e-con", "27-0009"); e.p.locator(".pick:visible .opt").first.click(); e.p.wait_for_timeout(600); assert "is in" not in e.text(".hint"), "nothing in: nothing said"; e.end()
+
+
+@test
+def closed_doors_and_text(br):
+    for who in ("clerk", "sales", "agent"):
+        e = Env(br, who, PHONE, None); e.p.goto(BASE + "money.html"); e.say("Not available for your account."); assert not e.p.locator("input.p-in").count() and not e.count("mon_list"); e.end()
+    e = Env(br, "clerk", PHONE, "home.html"); assert not e.count("mon_home") and "Waiting for money" not in e.text(); e.end()
+    x = "<img src=x onerror=window.__xss=1>"; e = Env(br, only=FEW, seed=lambda: came(5, "USD", None, x)); assert "Name on slip: " + x in e.text(), e.text(); e.go("home.html"); assert x in e.text("#unm"); e.end()
+    e = Env(br, "admin", PHONE, "more.html"); assert "Money received" in e.text(); e.p.locator(".p-row", has_text="Money received").click(); e.p.wait_for_selector("#m-amount"); e.end()
+    e = Env(br, only=FEW, seed=seeded); back("/set", json.dumps(dict(sheet="MoneyIn", row=1, col=5, v="[{")).encode()); e.go("home.html"); assert "cannot be read" in e.text(), e.text(); e.go("money.html"); e.fill("5"); e.press("Not sure yet"); e.say("Not saved: A money record in the sheet cannot be read."); e.end()
+
+
+bad = 0
+with sync_playwright() as pw:
+    for bn in os.environ.get("FU_BROWSERS", "chromium,webkit").split(","):
+        br = pw.chromium.launch(channel="chrome") if bn == "chromium" else getattr(pw, bn).launch()
+        for t in TESTS:
+            if ONLY and t.__name__ not in ONLY:
+                continue
+            try:
+                t(br); print("PASS", bn, t.__name__, flush=True)
+            except Exception:
+                bad += 1; print("FAIL", bn, t.__name__); traceback.print_exc(limit=3)
+        br.close()
+node.kill()
+print("RESULT:", "all passed" if not bad else "%d failed" % bad)
+os._exit(1 if bad else 0)

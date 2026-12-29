@@ -1,4 +1,4 @@
-/* Sen shell.css v1.0 (2026-12-24): the shared menu and search box (.sh…) and the plain lists of home, find and more (.p-…). Colours and font of invoices.html. */
+/* Sen shell.css v1.1 (2026-12-29: the fields of money.html) v1.0 (2026-12-24): the shared menu and search box (.sh…) and the plain lists of home, find and more (.p-…). Colours and font of invoices.html. */
 .sh{--k:#111214;--m:#63656b;--l:#e4e4e0;--l2:#d3d3ce;--r:#ed262c;position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:4px;height:62px;padding:0 22px;background:#fff;border-bottom:1px solid var(--l);font-family:"Geist","Segoe UI",system-ui,Arial,sans-serif;color:var(--k);font-size:15px;line-height:1.3;box-sizing:border-box}
 .sh *{box-sizing:border-box}
 .sh-logo{width:34px;height:34px;flex:none;border-radius:9px;background:var(--r);color:#fff;font-weight:800;font-size:16px;display:grid;place-items:center;margin-right:10px;text-decoration:none}
@@ -68,6 +68,18 @@ a.p-row:hover,button.p-row:hover{background:#fafaf8}
 .p summary.p-row{list-style:none;cursor:pointer}.p summary::-webkit-details-marker{display:none}
 .p details .p-row+.p-row,.p details summary+.p-row{border-top:1px solid #eeeeeb;padding-left:30px}
 .p :focus-visible{outline:2px solid #111214;outline-offset:-2px}
+/* money.html, and the Money part of home and find (v1.1) */
+.p-n{flex:none;font-weight:600;font-size:16.5px;font-variant-numeric:tabular-nums}
+.p-n.p-ok{font-size:16.5px}
+.p-in{display:block;width:100%;min-height:50px;border:1.5px solid #d3d3ce;border-radius:12px;background:#fff;color:#111214;padding:0 14px;font:inherit;font-size:16.5px;font-weight:500;-webkit-appearance:none;appearance:none}
+select.p-in{appearance:auto;-webkit-appearance:menulist-button}
+.p-in::placeholder{color:#63656b;opacity:1;font-weight:400}
+.p-lb{display:block;margin-top:14px}.p-lb>span{display:block;color:#63656b;font-size:14.5px;margin-bottom:6px}
+.p-pair{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:0 10px}
+.p-stack{display:grid;gap:8px;margin-top:10px;max-width:480px}.p-stack .p-b{white-space:normal;min-height:48px;padding:8px 14px}
+.p-ask{padding:14px;margin-top:12px;border-color:#111214!important}.p-ask .p-m{color:#111214;font-size:15.5px}.p .p-ask>*+*{border-top:0}
+.p-done{margin-top:14px}.p-off{text-decoration:line-through;color:#63656b}.p-n.off{color:#63656b;font-weight:500;font-size:15px}
+.p-sub .p-row{min-height:54px}.p .p-sub>.p-top{background:#fafaf8}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111214;color:#fff;border-radius:12px;padding:12px 18px;font-size:15.5px;font-weight:500;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:70}
 #toast.show{opacity:1}#toast.error{background:#cf1f25}
 @media screen and (max-width:899px){.p main{padding:0 16px 24px}.p-two{display:block}.p-acts .p-b{flex:1;padding:0 8px}#toast{bottom:100px;width:max-content}}

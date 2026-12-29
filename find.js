@@ -1,11 +1,12 @@
-/* Sen find.js v1.1 (2026-12-28: the customer's POs open from here; voided invoices are left out) - find.html: one search for a customer name, a contract number or an invoice number, and the page of one customer.
+/* Sen find.js v1.2 (2026-12-29): the Money part of a customer: paid and still to pay per contract for those who may see it, one word for the others (the backend decides, Money.js).
+ * v1.1 (2026-12-28: the customer's POs open from here; voided invoices are left out) - find.html: one search for a customer name, a contract number or an invoice number, and the page of one customer.
  * Reads the lists the CRM already has (crm_getAllContracts, customerDB, inv_list, crm_getFollowups); the backend decides what this person gets, and
  * a refused list is simply left out. One customer = the same name whatever the case, dots, spaces or PT / Sdn Bhd; when a name exists with two
  * different company forms (PT X and X Sdn Bhd) they stay apart. Everything goes on screen with textContent. */
 (function () {
   'use strict';
   var S = window.Sen, A = window.Auth, main = document.getElementById('main'), box = document.getElementById('sh-q');
-  var D = { con: null, cust: null, inv: null, fu: null }, ERR = {}, G = null, want = new URLSearchParams(location.search), picked = want.get('c') || '', all = {}, seen = '', timer = 0;
+  var D = { con: null, cust: null, inv: null, fu: null }, ERR = {}, G = null, MON = {}, want = new URLSearchParams(location.search), picked = want.get('c') || '', all = {}, seen = '', timer = 0;
 
   /* ---------- names ---------- */
   var FORMS = [[/\b(sdn|sendirian)\b.*$|\bs\s*\/?\s*b\b$|\bbhd\b$/, 'sdnbhd'], [/\b(pte|private)\s+(ltd|limited)$/, 'pte'], [/\bpvt\b.*$/, 'pvt'], [/\b(co\s+)?(ltd|limited)$/, 'ltd'], [/\b(co|company)\s+(inc|corp)$/, 'inc'], [/\b(inc|incorporated|corp|corporation)$/, 'inc'], [/\b(llc|gmbh|tbk|jsc|kk)$/, 'other']];
@@ -96,6 +97,42 @@
     return { wa: m ? m.n : '', call: c ? (c.cc ? '+' : '') + c.n : '' };
   }
 
+  /* ---------- money ---------- */
+  // Asked for the customer on the screen only. Two accounts see amounts (payments, invoices), the other office accounts get one word per contract, agents nothing.
+  function may() { var u = A.user() || {}; return u.role === 'admin' && u.readOnly !== true || u.canRecordPayments === true || u.canRecordInvoices === true ? 'sum' : u.role === 'sales' ? 'word' : ''; }
+  function money(g) {   // → { deals, by: contract → deal, invoices, words, err } or null while it is being read
+    var m = MON[g.key], how = may(), u = A.user() || {}; if (m || !how || !D.con || (inv && !D.inv && !ERR.inv)) return m && m.ready ? m : null;
+    var nos = g.con.map(function (c) { return String(c.contractNo).trim(); }), invs = how === 'sum' && u.canRecordPayments !== true ? g.inv.filter(function (i) { return !(i.contracts || []).length; }).map(function (i) { return i.invoiceNo; }) : [];
+    m = MON[g.key] = { deals: [], by: {}, invoices: {}, words: {} }; if (!nos.length && !invs.length) { m.ready = true; return m; }
+    function get(n) {
+      A.get(how === 'sum' ? 'mon_of' : 'mon_words', how === 'sum' ? { nos: JSON.stringify(nos.slice(0, 60)), invs: JSON.stringify(invs.slice(0, 60)) } : { nos: JSON.stringify(nos.slice(0, 80)) }).then(function (r) {
+        if (!r || r.ok !== true) { m.err = r && r.code === 'FORBIDDEN' ? '' : A.message(r); m.ready = true; draw(); return; }
+        m.deals = r.deals || []; m.by = {}; m.invoices = r.invoices || {}; m.words = r.words || {}; m.err = '';
+        m.deals.forEach(function (d) { [d.contractNo].concat(d.also || []).forEach(function (n) { m.by[n] = d; m.words[n] = d.word; }); });
+        if (r.later && n < 5) { get(n + 1); if (n) return; } m.ready = true; draw();
+      }, function (e) { if (/^(AUTH_|BAD_TOKEN$)/.test((e && e.code) || '')) return; m.err = (e && e.message) || 'No answer from the server.'; m.ready = true; draw(); });
+    }
+    get(0); return null;
+  }
+  function moneyPart(g, m, q) {
+    var ds = m.deals.slice(), sec = S.el('section'), box = S.el('div', 'p-c p-sub'), n = all['f-mon'] ? 99 : 2; sec.id = 'f-mon';
+    if (m.err) return S.add(sec, head('Money'), S.add(box, S.add(S.el('div', 'p-note p-bad', 'Could not load the payments: ' + m.err + ' '), S.button('p-a', 'Try again', function () { delete MON[g.key]; draw(); }))));
+    if (!ds.length) return null;
+    ds.sort(function (a, b) { return (q ? hitNo(b.contractNo, q) - hitNo(a.contractNo, q) : 0) || (a.left === 0) - (b.left === 0); });   // the number that was typed, then what is still open
+    ds.slice(0, n).forEach(function (d) { deal(box, d); });
+    return S.add(sec, head('Money', ds.length > n ? S.button('', 'All ' + ds.length, function () { all['f-mon'] = true; draw(); }) : null), box);
+  }
+  function low(s) { return String(s || '').toLowerCase(); }
+  function amt(cur, n) { return n ? S.money(cur, n) : cur + ' 0'; }
+  function deal(box, d) {
+    var last = d.money[d.money.length - 1], many = d.money.length > 1, id = 'mon' + d.contractNo, top = S.row([S.shortNo(d.contractNo), d.title].filter(Boolean).join(' · '), amt(d.currency, d.amount) + (d.also ? ' · same deal as ' + d.also.map(S.shortNo).join(', ') : '')); top.classList.add('p-top'); box.appendChild(top);
+    var text = !last ? (d.marked ? 'Marked as paid in the CRM' : 'Nothing yet') : many ? d.money.length + ' payments · last ' + S.day(last.date) : [last.label, S.day(last.date)].filter(Boolean).join(' · ');
+    var see = last && (many || last.id), paid = S.row(d.left === 0 ? 'Paid in full' : 'Paid', text + (d.short ? ' · ' + amt(d.currency, d.short) + ' less, closed' : '') + (d.over ? ' · ' + amt(d.currency, d.over) + ' more than the contract' : ''), S.el('span', 'p-n' + (last || d.marked ? ' p-ok' : ''), last || !d.marked ? amt(d.currency, d.paid) : 'Paid'), see ? function () { all[id] = !all[id]; draw(); } : null);
+    if (see) paid.setAttribute('aria-expanded', String(!!all[id])); box.appendChild(paid);
+    if (all[id]) { var m = S.el('div', 'p-more'); d.money.forEach(function (x) { m.appendChild(S.add(S.el('div', 'p-ln'), S.el('span', 'p-m w', [S.day(x.date), amt(d.currency, x.amount), x.label, x.name && 'slip: ' + x.name, x.by && 'by ' + x.by].filter(Boolean).join(' · ')), x.id ? S.link('p-a', 'Open', 'money.html?id=' + encodeURIComponent(x.id)) : null)); }); box.appendChild(m); }
+    if (d.left !== 0) { var r = S.row('Still to pay', d.left === null ? d.not : [d.next && d.next.label !== 'Full payment' && last ? d.next.label : d.next && d.next.label + (d.next.amount < d.left ? ' ' + amt(d.currency, d.next.amount) + ' first' : ''), d.next && d.next.amount === d.left ? low(d.next.note) : ''].filter(Boolean).join(' · '), S.el('span', 'p-n' + (d.left === null ? ' off' : ''), d.left === null ? 'Not clear' : amt(d.currency, d.left))); r.querySelectorAll('.p-m').forEach(function (x) { x.classList.add('w'); }); box.appendChild(r); }
+  }
+
   /* ---------- on screen ---------- */
   function head(title, right) { return S.add(S.el('div', 'p-h'), S.el('h2', null, title), right); }
   function part(id, title, items, n, line) {   // the first n, then "All 6"
@@ -105,7 +142,7 @@
   }
   function customer(g, q) {
     var f = g.file || {}, land = country(g), tel = String(f.tel || '').trim(), to = reach(f, land), pages = A.knownPages(), who = f.defaultRep || (g.con.filter(function (c) { return c.salesRep; })[0] || {}).salesRep || '';
-    var left = S.el('div'), right = S.el('div'), acts = S.el('div', 'p-acts'), two = S.add(S.el('div', 'p-two'), left, right), n = S.phone() ? 5 : 8, a;
+    var left = S.el('div'), right = S.el('div'), acts = S.el('div', 'p-acts'), two = S.add(S.el('div', 'p-two'), left, right), n = S.phone() ? 5 : 8, a, mon = money(g), word = (mon && mon.words) || {}, part2 = mon && moneyPart(g, mon, q);
     S.add(left, S.el('h1', null, g.name), S.el('div', 'p-m w', [land, who && 'customer of ' + who].filter(Boolean).join(' · ')), [f.attn, tel, f.email].some(Boolean) ? S.el('div', 'p-m w', [f.attn, tel, f.email].filter(Boolean).join(' · ')) : null, acts);
     if (to.wa) { a = S.link('p-b k', 'WhatsApp', 'https://wa.me/' + to.wa); a.target = '_blank'; a.rel = 'noopener'; acts.appendChild(a); }
     if (to.call) acts.appendChild(S.link('p-b', 'Call', 'tel:' + to.call));
@@ -113,12 +150,13 @@
     acts.appendChild(S.link('p-b', 'Details', 'crm-c.html#customer=' + encodeURIComponent(g.con.length ? g.con[0].company : g.name)));
     if (g.con.length) {
       var cs = g.con.slice().sort(function (x, y) { return (q ? hitNo(y.contractNo, q) : 0) - (q ? hitNo(x.contractNo, q) : 0); });   // the number that was typed stands first
-      left.appendChild(part('f-con', 'Quotes and contracts', cs, n, function (c) { var s = S.status(c); return S.row(c.machineTitle || 'Contract', [S.shortNo(c.contractNo), S.money(c.currency, c.amount), S.day(c.date)].filter(Boolean).join(' · '), S.el('span', s[1], s[0]), function () { S.openContract(c.contractNo); }); }));
+      left.appendChild(part('f-con', 'Quotes and contracts', cs, n, function (c) { var s = S.status(c), w = word[String(c.contractNo).trim()]; if (w && s[0] !== 'Lost') s = [w === 'paid' ? 'Paid' : 'Deposit in', 'p-ok']; return S.row(c.machineTitle || 'Contract', [S.shortNo(c.contractNo), S.money(c.currency, c.amount), S.day(c.date)].filter(Boolean).join(' · '), S.el('span', s[1], s[0]), function () { S.openContract(c.contractNo); }); }));
     } else if (D.con) S.add(left, head('Quotes and contracts'), S.add(S.el('div', 'p-c'), S.el('div', 'p-note', 'None yet.')));
+    if (part2) right.appendChild(part2);
     if (g.inv.length) {
       var is = g.inv.slice().sort(function (x, y) { return (q ? hitNo(y.invoiceNo, q) : 0) - (q ? hitNo(x.invoiceNo, q) : 0); }), u = A.user() || {};
       right.appendChild(part('f-inv', 'Invoices and payments', is, n, function (i) {
-        var po = i.po ? S.button('p-b', 'Open PO', function () { S.openPo(i.invoiceNo, po); }) : null, paid = i.payment === 'Paid', pays = (i.payments || []).map(function (p) { return 'paid ' + S.day(p.date); }), t = [S.money(i.currency, i.amount), S.day(i.date), i.po ? i.ref : ''].concat(pays.slice(-1)).filter(Boolean).join(' · ');
+        var po = i.po ? S.button('p-b', 'Open PO', function () { S.openPo(i.invoiceNo, po); }) : null, paid = i.payment === 'Paid', pays = (i.payments || []).map(function (p) { return 'paid ' + S.day(p.date); }), part = mon && mon.invoices[i.invoiceNo], t = [S.money(i.currency, i.amount), S.day(i.date), i.po ? i.ref : '', part && part.paid && part.left ? S.money(part.currency, part.left) + ' still to pay' : ''].concat(pays.slice(-1)).filter(Boolean).join(' · ');
         var line = S.row(i.invoiceNo, t, paid ? S.el('span', 'p-ok', 'Paid') : i.amount > 0 && u.canRecordPayments === true ? S.link('p-b', 'Record', 'invoices.html?pay=' + encodeURIComponent(i.invoiceNo)) : S.el('span', 'p-warn', i.paid > 0 ? 'Part paid' : 'Not recorded'));
         if (po) { po.setAttribute('aria-label', 'Open the PO of ' + i.invoiceNo); line.appendChild(po); } return line;
       }));

@@ -1,4 +1,4 @@
-/* Sen home.js v1.2 (2026-12-28): "Invoices" (Add invoice, how many this month) for the person who types them. v1.1 (2026-12-28) - what home.html shows, by account. v1.1: "Waiting for your reply" says who is waiting; the reply is written in Jarvis. Loaded after auth.js, auth-page.js, shell.js and day-list.js.
+/* Sen home.js v1.3 (2026-12-29): "Money came in", "Waiting for money" and "Not matched yet" take the place of "Payments to record" (Money.js). v1.2 (2026-12-28): "Invoices" (Add invoice, how many this month) for the person who types them. v1.1 (2026-12-28) - what home.html shows, by account. v1.1: "Waiting for your reply" says who is waiting; the reply is written in Jarvis. Loaded after auth.js, auth-page.js, shell.js and day-list.js.
  * The follow-up list and the people waiting are day-list.js (the same as in the CRM): this file only draws them shorter. Global names on purpose:
  * day-list.js calls the page's $, apiGet, apiPostStrict, escapeHtml, jsArg, showToast, localISO, toIsoDate, daysAgo, fu5Box_, fu5Seen_ and ldShow_. */
 'use strict';
@@ -110,18 +110,26 @@ function ldShow_() {
   });
 }
 
-// ---------- Payments to record, Invoices ----------
+// ---------- Money ----------
+// What is still to come in: the next step of each signed contract, and open invoices. No counts, no days: a line is there or it is not.
+function drawMoney(r) {
+  const box = S.clear($('mny-c')), l = r.waiting || [], n = S.phone() ? 5 : 10, um = r.unmatched || [];
+  headRight('mny', l.length > n && !ALL.mny ? S.button('', 'All', () => { ALL.mny = true; drawMoney(r); }) : null);
+  if (!l.length) box.appendChild(note('Nothing is waited for.'));
+  l.slice(0, ALL.mny ? l.length : n).forEach(x => {
+    const no = x.contractNo || x.invoiceNo, right = x.amount ? S.el('span', 'p-n', S.money(x.currency, x.amount)) : S.el('span', 'p-g', 'Not clear');
+    const text = [x.contractNo ? S.shortNo(no) : '', x.amount ? x.label : x.note, x.amount && x.contractNo && !x.invoices && x.note && x.label !== 'Full payment' ? x.note.toLowerCase() : '', x.invoices ? (x.invoices.length > 1 ? 'invoices ' : 'invoice ') + x.invoices.join(', ') : ''];
+    box.appendChild(S.row(x.customer, text.filter(Boolean).join(' · '), right, 'money.html?for=' + encodeURIComponent(no)));
+  });
+  const u = S.clear($('unm-c')); $('unm').hidden = !um.length;
+  um.forEach(x => { const b = S.link('p-b', 'Find', 'money.html?id=' + encodeURIComponent(x.id)); b.setAttribute('aria-label', 'Find the contract for ' + S.money(x.currency, x.left)); u.appendChild(S.row(S.money(x.currency, x.left) + ' · ' + S.day(x.date), (x.left < x.amount ? 'The rest of ' + S.money(x.currency, x.amount) + ' · ' : '') + (x.name ? 'Name on slip: ' + x.name : 'No name on the slip'), b)); });
+}
+let mnyMore = 0;
+function loadMoney() { S.read('mon_home', 0, r => { drawMoney(r); if (r.later && mnyMore++ < 6) loadMoney(); }, text => { $('unm').hidden = true; failed('mny', text, loadMoney); }); }
+
+// ---------- Invoices ----------
 const LISTEN = [];   // what to draw from the invoice list
 function failed(id, text, again) { const c = $(id + '-c'), old = c.querySelector('.p-bad'); if (old) old.remove(); if (c.querySelector('.p-note')) S.clear(c); c.insertBefore(problem(text, again), c.firstChild); }
-function drawPayments(r) {
-  const box = S.clear($('pay-c')), open = (r.invoices || []).filter(i => i.amount > 0 && i.payment !== 'Paid').sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : a.invoiceNo < b.invoiceNo ? 1 : -1), n = S.phone() ? 5 : 10;
-  headRight('pay', S.link('', open.length > n ? 'All ' + open.length : 'All invoices', 'invoices.html'));
-  if (!open.length) box.appendChild(note('Every invoice is recorded as paid.'));
-  open.slice(0, n).forEach(i => {
-    const b = S.link('p-b k', 'Record', 'invoices.html?pay=' + encodeURIComponent(i.invoiceNo)); b.setAttribute('aria-label', 'Record payment for ' + i.invoiceNo);
-    box.appendChild(S.row(i.customer, [i.invoiceNo, S.money(i.currency, i.amount) + (i.paid > 0 ? ' (' + S.money(i.currency, i.left) + ' left)' : ''), S.day(i.date)].filter(Boolean).join(' · '), b));
-  });
-}
 function drawMonths(r) {
   const box = S.clear($('mon-c')), t = S.today(), y = +t.slice(0, 4), m = +t.slice(5, 7) - 1;
   for (let i = 0; i < 2; i++) {
@@ -148,7 +156,10 @@ function draw(u, pages) {
   const main = S.clear($('main')), parts = [], load = [];
   if (day) { parts.push(block('fu', 'Follow up today'), block('wait', 'Waiting for your reply')); load.push(fu5Load, leadsLoad, loadTasks); }
   LISTEN.length = 0; const ids = [];
-  if (pay) { parts.push(block('pay', 'Payments to record')); LISTEN.push(drawPayments); ids.push('pay'); }
+  if (pay) {
+    const b = block('mny', 'Waiting for money'), u = block('unm', 'Not matched yet'), s = S.el('div'); u.hidden = true;
+    parts.push(S.add(s, S.link('p-b x', 'Money came in', 'money.html'), b, u)); load.push(loadMoney);
+  }
   if (rec) { const b = block('mon', 'Invoices'); b.appendChild(S.link('p-b x', 'Add invoice', 'invoices.html')); parts.push(b); LISTEN.push(drawMonths); ids.push('mon'); }
   if (ids.length) load.push(() => loadInvoices(ids));
   if (!day && !pay && !rec) {
