@@ -323,7 +323,7 @@ def bank_balance(br):
     for opt, name in BOTH:
         e = Env(br, "keeper", opt, "home.html", only=["27-0012"]); e.p.wait_for_selector("#bank .p-row"); assert "Bank balance Only you and Max see this Not entered yet" in e.text("#bank"), e.text("#bank")
         e.p.get_by_role("button", name="Update the bank balance").click(); e.p.get_by_label("Name of the account").fill("North MYR"); e.p.get_by_label("Currency of the account").select_option("MYR"); e.p.get_by_label("Amount").fill("412,000"); e.press("Add an account")
-        e.p.get_by_label("Name of the account").nth(1).fill("CIMB 80012345"); e.p.get_by_label("Currency of the account").nth(1).select_option("USD"); e.p.get_by_label("Amount").nth(1).fill("-85000.50"); e.press("Save"); e.say("Please do not type the account number"); e.p.get_by_label("Name of the account").nth(1).fill("North USD")
+        e.p.get_by_label("Name of the account").nth(1).fill("Main 80012345"); e.p.get_by_label("Currency of the account").nth(1).select_option("USD"); e.p.get_by_label("Amount").nth(1).fill("-85000.50"); e.press("Save"); e.say("Please do not type the account number"); e.p.get_by_label("Name of the account").nth(1).fill("North USD")
         e.fits(); e.shot("15_bank_first_time_" + name); e.press("Save"); e.say("2 accounts"); assert "Friday 15 Jan" in e.text("#bank") and "412" not in e.text("#bank"), e.text("#bank"); e.shot("16_home_angelina_bank_" + name)
         e.p.get_by_role("button", name="Update the bank balance").click(); a = e.p.get_by_label("North USD in USD"); assert a.input_value() == "-85,000.50"; a.fill("12x"); e.press("Save"); e.say("Please check the amount of North USD"); a.fill("90,000.25"); assert not e.p.locator("#bank .p-bad").count(), "the error goes away"; e.fits(); e.shot("17_bank_update_" + name)
         bank("admin", 1, accounts=()) if False else None; e.broken["bank_save"] = ["lost"]; e.press("Save"); e.say("Not sure if it saved"); e.press("Save"); e.p.wait_for_selector("#bank .p-in", state="detached"); assert json.loads(back("/drive", b"{}"))["text"].count('"by"') == 2, "saved once"
@@ -335,7 +335,8 @@ def bank_balance(br):
         assert e.p.evaluate("[...document.querySelectorAll('#cash .p-m')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => [x.textContent, x.scrollWidth, x.clientWidth])") == [], "cut"
         e.fits(); e.shot("19_home_max_cash_" + name); e.p.locator("#cash .p-row").first.click(); assert "412" not in e.text("#cash"); e.p.locator("#cash a").click(); e.p.wait_for_selector("h2:has-text('Bank balance')"); e.say("by Keeper, 15 Jan"); e.p.locator(".p-row", has_text="by Keeper").click(); e.fits(); e.shot("20_bank_history_" + name)
         e.press("Undo this update"); e.press("Undo it"); e.say("Please choose why."); e.p.locator(".p-stack select").select_option("Wrong amount"); e.press("Undo it"); e.say("undone by Max"); e.end()
-    e = Env(br, "admin", PHONE, "home.html", only=["27-0012"]); assert not e.p.locator("#unm").is_visible() and not e.p.locator("#sheet").is_visible() and "Not entered yet." in e.text("#cash"), e.text(); back("/drive", b'{"sheet":{"access":"PRIVATE","editors":["a","b"],"viewers":[]}}'); e.go("home.html"); e.say("shared with 2 other accounts"); e.end()
+    e = Env(br, "admin", PHONE, "home.html", only=["27-0012"]); assert not e.p.locator("#unm").is_visible() and "Not entered yet." in e.text("#cash"), e.text(); back("/drive", b'{"sheet":{"access":"PRIVATE","editors":["a@example.invalid","b@example.invalid","r@p.iam.gserviceaccount.com"],"viewers":[]}}'); e.go("home.html"); t = e.text("#cash"); assert "2 other people can open the contract Sheet" in t and "remove them." in t and "Try again" not in t and not e.p.locator("#cash .p-bad").count() and "@" not in t, t; e.fits(); e.shot("21_home_max_gate_phone"); e.end()
+    e = Env(br, "keeper", PHONE, None, only=["27-0012"], seed=bank); back("/drive", b'{"sheet":{"access":"PRIVATE","editors":["a@example.invalid"],"viewers":[]}}'); e.go("home.html"); assert "Max has to finish the setup first." in e.text("#bank") and not e.p.locator("#bank button").count(), e.text("#bank"); e.shot("22_home_angelina_gate_phone"); e.end()
     for who in ("payer", "clerk", "sales", "agent"):
         e = Env(br, who, PHONE, "home.html", only=["27-0012"], seed=bank); assert not e.count("bank_get") and "Bank balance" not in e.text() and "Cash" not in e.text(), (who, e.text()); e.end()
     e = Env(br, "payer", PHONE, "money.html", only=["27-0012"], seed=bank); assert "Bank balance" not in e.text() and not e.count("bank_get"); e.end()
@@ -348,6 +349,13 @@ def the_rate(br):
     e.p.evaluate("k => localStorage.setItem(k, JSON.stringify({ day: '2027-01-11', rates: { MYR: 4, USD: 1 } }))", "sen_fx_rm"); e.go("home.html"); go(); t = e.text("#cash"); assert "about MYR 752,002" in t and "last known rate, 11 Jan · without SGD" in t, t; e.end()
     e = Env(br, "payer", PHONE, "money.html", only=FEW); e.fill("500", "SGD"); e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "27-0022"); e.p.wait_for_selector("button:has-text('Choose')"); e.press("Choose"); e.p.fill("main .p-in >> nth=-1", "500"); e.press("Save"); e.say("SGD 100.00 more")
     e.p.fill("main .p-in >> nth=-1", "300"); assert not e.p.locator(".p-ask").count(), "a question about the old amount goes away"; e.end()
+
+
+@test
+def a_later_payment_is_asked_about(br):
+    for answer, left in (("Yes, it is in the total", "USD 70,000"), ("No, it came on top", "USD 40,000")):
+        e = Env(br, page="home.html", only=["26-2700"], seed=lambda: came(30000, "USD", "26-2700", date="2026-12-20")); e.p.get_by_role("button", name="Check SURIA").click(); i = e.p.locator("#old .p-in"); i.nth(0).fill("30,000"); i.nth(1).fill("2026-12-15"); e.press("Save"); e.say("Is it part of this total?")
+        assert "USD 30,000 of 20/12/2026 is already recorded" in e.text("#old"); assert not e.p.get_by_role("button", name="Paid in full").is_visible(), "only the answers"; e.fits(); e.shot("23_later_payment_phone"); i.nth(1).fill("2026-12-16"); assert "part of this total" not in e.text("#old"), "another date: the question goes away"; e.press("Save"); e.press(answer); e.p.wait_for_selector("#mny-c .p-row:has-text('SURIA')"); assert left in e.text("#mny"), e.text("#mny"); e.end()
 
 
 @test

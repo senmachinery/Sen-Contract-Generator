@@ -32,6 +32,8 @@
   }
   function rm(o, cur) { var u = o && Number(o.rates[cur]), r = u > 0 ? Number(o.rates.MYR) / u : 0; return r > 0 && isFinite(r) ? r : 0; }   // ringgit for 1
 
+  function problem(e, again) { return e.code === 'BANK_SETUP' ? S.el('div', 'p-note', e.message) : S.add(S.el('div', 'p-note p-bad', e.message + ' '), S.button('p-a', 'Try again', again)); }   // not set up yet: a plain line, nothing went wrong
+
   // The form: one amount per account; names and accounts are changed one tap deeper
   function form(D, done, close) {
     var f = S.el('div', 'p-more'), rows = [], edit = false, rid = newId(), date = S.el('input', 'p-in'), box = S.el('div'), say = S.el('div'), dl = S.el('label', 'p-lb');
@@ -42,7 +44,7 @@
         if (r.hidden && !edit) return; var a = S.el('input', 'p-in'), n, c, w;
         a.inputMode = 'text'; a.autocomplete = 'off'; a.value = r.amount; a.placeholder = '0.00'; a.addEventListener('input', function () { r.amount = a.value; }); a.addEventListener('focus', function () { a.select(); });
         if (!edit) { a.setAttribute('aria-label', r.name + ' in ' + r.currency); box.appendChild(S.add(S.el('label', 'p-lb'), S.el('span', null, r.name + ' (' + r.currency + ')'), a)); return; }
-        n = S.el('input', 'p-in'); n.value = r.name; n.maxLength = 40; n.placeholder = 'Name, like CIMB USD'; n.setAttribute('aria-label', 'Name of the account'); n.addEventListener('input', function () { r.name = n.value; });
+        n = S.el('input', 'p-in'); n.value = r.name; n.maxLength = 40; n.placeholder = 'Name, like Main USD'; n.setAttribute('aria-label', 'Name of the account'); n.addEventListener('input', function () { r.name = n.value; });
         if (r.id) c = S.el('span', 'p-g', r.currency); else { c = select(CURS, 'Currency', 'Currency of the account'); c.value = r.currency; c.addEventListener('change', function () { r.currency = c.value; }); }
         w = S.add(S.el('div', 'p-pair bank-e'), n, c); box.appendChild(w); if (!r.hidden) { a.setAttribute('aria-label', 'Amount'); box.appendChild(a); }
         box.appendChild(S.button('p-a', r.id ? (r.hidden ? 'Show this account again' : 'Hide this account') : 'Remove', function () { if (r.id) r.hidden = !r.hidden; else rows.splice(rows.indexOf(r), 1); draw(); }));
@@ -66,15 +68,15 @@
   }
 
   function home(at) {   // the person who keeps it: the day and one button
-    var D = null, err = '', open = null;
-    function load() { err = ''; api('GET', 'bank_get', { what: 'day' }).then(function (r) { D = r; draw(); }, function (e) { if (!isAuth(e)) { err = e.message; draw(); } }); }
+    var D = null, err = null, open = null;
+    function load() { err = null; api('GET', 'bank_get', { what: 'day' }).then(function (r) { D = r; draw(); }, function (e) { if (!isAuth(e)) { err = e; draw(); } }); }
     function draw() {
       S.clear(at); var c = S.el('div', 'p-c'); S.add(at, head('Bank balance', S.el('span', null, 'Only you and Max see this')), c);
-      if (err) { S.add(c, S.add(S.el('div', 'p-note p-bad', err + ' '), S.button('p-a', 'Try again', load))); return; }
+      if (err) { c.appendChild(problem(err, load)); return; }
       if (!D) { c.appendChild(S.el('div', 'p-note', 'Loading…')); return; }
       var old = D.day && Date.parse(D.today) - Date.parse(D.day) > 7 * 86400000, b = S.button('p-b', 'Update', function () {
         if (open) { open = null; draw(); return; } b.disabled = true;
-        api('GET', 'bank_get', {}).then(function (r) { open = r; draw(); }, function (e) { b.disabled = false; if (!isAuth(e)) { err = e.message; draw(); } });
+        api('GET', 'bank_get', {}).then(function (r) { open = r; draw(); }, function (e) { b.disabled = false; if (!isAuth(e)) { err = e; draw(); } });
       }); b.setAttribute('aria-label', 'Update the bank balance');
       c.appendChild(S.add(S.el('div'), S.row(!D.day ? 'Not entered yet' : old ? 'Last updated ' + S.day(D.day) : weekday(D.day) + ' ' + S.day(D.day), D.day ? count(D.count) : 'Add the accounts once', b), open ? form(open, function (r) { open = null; D = r; draw(); }, function () { open = null; draw(); }) : null));
     }
@@ -82,13 +84,13 @@
   }
 
   function cash(at) {   // Max: dots until it is tapped; the amounts are not even asked for before
-    var D = null, X = null, FX = null, err = '';
-    function load() { err = ''; api('GET', 'bank_get', { what: 'day' }).then(function (r) { D = r; draw(); }, function (e) { if (!isAuth(e)) { err = e.message; draw(); } }); }
+    var D = null, X = null, FX = null, err = null;
+    function load() { err = null; api('GET', 'bank_get', { what: 'day' }).then(function (r) { D = r; draw(); }, function (e) { if (!isAuth(e)) { err = e; draw(); } }); }
     function draw() {
       S.clear(at); if (!D && !err) return; var c = S.el('div', 'p-c'); S.add(at, head('Cash in bank', S.link('', 'History', 'money.html?bank=1')), c);
-      if (err) { S.add(c, S.add(S.el('div', 'p-note p-bad', err + ' '), S.button('p-a', 'Try again', load))); return; }
+      if (err) { c.appendChild(problem(err, load)); return; }
       if (!D.day) { c.appendChild(S.el('div', 'p-note', 'Not entered yet.')); return; }
-      var t = S.row(S.day(D.day), count(D.count), S.el('span', 'p-n', X ? 'Hide' : '••••••'), function () { if (X) { X = null; draw(); return; } t.disabled = true; api('GET', 'bank_get', {}).then(function (r) { X = r; draw(); if (r.last && Object.keys(r.last.sums).some(function (k) { return k !== 'MYR'; })) fx().then(function (o) { FX = o; if (X) draw(); }); }, function (e) { if (!isAuth(e)) { err = e.message; draw(); } }); });
+      var t = S.row(S.day(D.day), count(D.count), S.el('span', 'p-n', X ? 'Hide' : '••••••'), function () { if (X) { X = null; draw(); return; } t.disabled = true; api('GET', 'bank_get', {}).then(function (r) { X = r; draw(); if (r.last && Object.keys(r.last.sums).some(function (k) { return k !== 'MYR'; })) fx().then(function (o) { FX = o; if (X) draw(); }); }, function (e) { if (!isAuth(e)) { err = e; draw(); } }); });
       t.setAttribute('aria-expanded', String(!!X)); t.setAttribute('aria-label', X ? 'Hide the bank balance' : 'Show the bank balance'); c.appendChild(t); if (!X || !X.last) return;
       X.last.list.forEach(function (x) { c.appendChild(S.row(x.name, '', S.el('span', 'p-n', m(x.currency, x.amount)))); });
       var s = X.last.sums, cur = CURS.filter(function (k) { return s[k] !== undefined; }), miss = cur.filter(function (k) { return k !== 'MYR' && !rm(FX, k); }), used = cur.filter(function (k) { return k !== 'MYR' && rm(FX, k); }), all;
@@ -99,12 +101,12 @@
   }
 
   function history(at, scroll) {   // every update, the newest first; a mistake is corrected by a new one or by Undo
-    var D = null, err = '', all = false, open = false, seen = {};
-    function load() { err = ''; api('GET', 'bank_get', { what: 'all' }).then(function (r) { D = r; draw(); }, function (e) { if (!isAuth(e)) { err = e.message; draw(); } }); }
+    var D = null, err = null, all = false, open = false, seen = {};
+    function load() { err = null; api('GET', 'bank_get', { what: 'all' }).then(function (r) { D = r; draw(); }, function (e) { if (!isAuth(e)) { err = e; draw(); } }); }
     function draw() {
       S.clear(at); var c = S.el('div', 'p-c'), n; if (!open) { S.add(at, head('Bank balance', S.button('', 'Show', function () { open = true; load(); }))); return; }
       S.add(at, head('Bank balance', S.button('', 'Hide', function () { open = false; D = null; draw(); })), c);
-      if (err) { S.add(c, S.add(S.el('div', 'p-note p-bad', err + ' '), S.button('p-a', 'Try again', load))); return; } if (!D) { c.appendChild(S.el('div', 'p-note', 'Loading…')); return; }
+      if (err) { c.appendChild(problem(err, load)); return; } if (!D) { c.appendChild(S.el('div', 'p-note', 'Loading…')); return; }
       n = all ? D.history.length : 5; if (!D.history.length) c.appendChild(S.el('div', 'p-note', 'Not entered yet.'));
       D.history.slice(0, n).forEach(function (x) { c.appendChild(item(x)); }); if (D.history.length > n) c.appendChild(S.button('p-row', 'All', function () { all = true; draw(); }));
     }

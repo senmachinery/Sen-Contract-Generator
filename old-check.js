@@ -56,6 +56,10 @@
           D.check.splice(i, 1); try { sessionStorage.removeItem('sen_q_mon_home'); } catch (e) {} draw(); load(); if (o.changed) o.changed();
         }, function (e) {
           busy = false; lock(false); if (isAuth(e)) return; S.clear(say);
+          if (e.code === 'LATER') {   // a payment with a later date is recorded: in this total or not? Never decided here
+            var ask = function (t, v) { return S.button('p-b', t, function () { q.later = v; q.laterSum = e.json.laterSum; send(q); }); };
+            say.appendChild(S.add(S.el('div', 'p-stack'), S.el('div', 'p-m w', e.message), ask('Yes, it is in the total', 'in'), ask('No, it came on top', 'apart'), S.button('p-b', 'Cancel', function () { S.clear(say); }))); return;
+          }
           if (e.code === 'CONFIRM_OVER') { say.appendChild(S.add(S.el('div', 'p-stack'), S.el('div', 'p-m w', e.message), S.button('p-b k', 'Yes, that is right', function () { q.overBy = e.json.over; send(q); }))); return; }
           if (e.code === 'ALREADY_SAVED') delete rid[k]; bad(lost(e) ? UNSURE : 'Not saved: ' + e.message);
         });

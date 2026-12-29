@@ -128,11 +128,9 @@ function drawUnmatched(um) {
   const u = S.clear($('unm-c')); $('unm').hidden = !um.length;
   um.forEach(x => { const gone = (x.parts || []).filter(p => p.lost)[0], n = gone ? gone.amount : x.left, b = S.link('p-b', 'Find', 'money.html?id=' + encodeURIComponent(x.id)); b.setAttribute('aria-label', 'Find the contract for ' + S.money(x.currency, n)); const row = S.row(S.money(x.currency, n) + ' · ' + S.day(x.date), gone ? 'Was for ' + [gone.customer, S.shortNo(gone.contractNo || gone.invoiceNo)].filter(Boolean).join(' ') + ', which is not in the CRM any more' : (x.left < x.amount ? 'The rest of ' + S.money(x.currency, x.amount) + ' · ' : '') + (x.name ? 'Name on slip: ' + x.name : 'No name on the slip'), b); if (gone) row.querySelector('.p-m').classList.add('w'); u.appendChild(row); });
 }
-// Max: also one quiet line when other accounts can open the contract Sheet, because the payments are in it
 function loadUnmatched() {
-  apiGet('mon_home', { sheet: '1' }).then(r => {
-    r = r || {}; const s = $('sheet');
-    if (s && r.sheet) { s.hidden = false; s.textContent = 'The contract Sheet is shared with ' + (r.sheet === 1 ? 'another account' : r.sheet + ' other accounts') + '. They can read the payments in it. To change this: open the Sheet, Share.'; }
+  apiGet('mon_home').then(r => {
+    r = r || {};
     if (r.ok === true) drawUnmatched(r.unmatched || []); else if (r.code === 'MONEY_BAD') { $('unm').hidden = false; failed('unm', Auth.message(r), loadUnmatched); }
   }, () => {});
 }
@@ -169,8 +167,8 @@ function draw(u, pages) {
   const main = S.clear($('main')), parts = [], load = [];
   if (day) {
     const u = block('unm', 'Not matched yet'); u.hidden = true;
-    const cash = S.el('section'), sh = S.el('p', 'p-m w'); cash.id = 'cash'; sh.id = 'sheet'; sh.hidden = true;
-    parts.push(block('fu', 'Follow up today'), S.add(S.el('div'), cash, block('wait', 'Waiting for your reply'), u, sh)); load.push(fu5Load, leadsLoad, loadTasks, loadUnmatched, () => SenBank.cash(cash));
+    const cash = S.el('section'); cash.id = 'cash';
+    parts.push(block('fu', 'Follow up today'), S.add(S.el('div'), cash, block('wait', 'Waiting for your reply'), u)); load.push(fu5Load, leadsLoad, loadTasks, loadUnmatched, () => SenBank.cash(cash));
   }
   LISTEN.length = 0; const ids = [];
   if (pay) {
