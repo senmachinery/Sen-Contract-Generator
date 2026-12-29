@@ -77,3 +77,7 @@ a.p-row:hover,button.p-row:hover{background:#fafaf8}
 @media screen and (max-width:899px){html.sh-on .save{bottom:calc(74px + env(safe-area-inset-bottom))}}
 /* a contract opened from a list on a phone: the page was empty there (the phone layout hides the preview until "Live Preview" is pressed) */
 @media screen{body.gx.cp-preview-only #preview-panel{display:flex!important}}
+/* a second, quieter button under the first one (home, 2026-12-29) */
+.p-b.wide{width:100%;min-height:50px;margin:0 0 4px;border-radius:14px}
+/* six entries in the menu: on a phone they must fit next to each other */
+@media screen and (max-width:899px){.sh-nav a:nth-last-child(n+6),.sh-nav a:nth-last-child(n+6)~a{font-size:11px;letter-spacing:-.2px}}

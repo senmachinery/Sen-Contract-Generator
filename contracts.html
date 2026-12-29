@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Sen Contracts v1.0 (2026-12-29): every contract in one table (contracts.js, contracts.css). It takes the place of the contract Google Sheet and of the Deals pages
+     (deals.html, team.html lead here now). A contract made in the old Excel file is added here and gets its number; each contract is kept up to date in its row.
+     For the admin and the office accounts; the backend (Contracts.js, v11.28) decides. No inline script or style, so the policy below needs no hashes. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f6f4">
+<title>Contracts — Sen Labels CRM</title>
+<link rel="icon" type="image/png" href="icon-crm-192.png">
+<link rel="apple-touch-icon" href="icon-crm-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="contracts.css">
+<script src="auth.js"></script>
+</head>
+<body>
+<script src="shell.js" data-tab="contracts"></script>
+<main id="main" hidden>
+  <div class="top"><h1>Contracts</h1><button class="btn go" type="button" id="add">Add a contract made in Excel</button></div>
+  <section class="card" id="form" hidden></section>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Search customer, number or machine" aria-label="Search contracts" maxlength="80" autocomplete="off">
+    <select id="f-st" aria-label="Status"></select>
+    <select id="f-yr" aria-label="Year"></select>
+  </div>
+  <div class="msg" id="msg" role="alert" hidden></div>
+  <div class="card" id="box"></div>
+</main>
+<div id="blocked" class="card" hidden></div>
+<script src="contracts.js"></script>
+</body>
+</html>

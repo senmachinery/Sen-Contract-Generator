@@ -128,9 +128,9 @@ test = lambda f: TESTS.append(f) or f
 
 @test
 def each_role_sees_its_own_home(br):
-    full = ["Home", "Customers", "New", "Invoices", "More"]
+    full = ["Home", "Customers", "Contracts", "New", "Invoices", "More"]
     want = dict(admin=(full, ["Follow up today", "Waiting for your reply"]), payer=(full, ["Payments to record"]), clerk=(full, ["Invoices"]), both=(full, ["Payments to record", "Invoices"]),
-                sales=(["Home", "Customers", "New", "More"], ["Latest quotes and contracts"]), agent=(["Home", "Customers", "New", "More"], ["Your contracts"]))
+                sales=(["Home", "Customers", "Contracts", "New", "More"], ["Latest quotes and contracts"]), agent=(["Home", "Customers", "New", "More"], ["Your contracts"]))
     for who, (menu, heads) in want.items():
         for phone in (True, False):
             f = Fake(); e = Env(br, f, who, phone)
@@ -256,13 +256,11 @@ def search_from_any_page_by_role(br):
 
 @test
 def shared_menu_on_every_page(br):
-    pages = dict([("crm-c.html#customers", "Customers"), ("crm-c.html#inquiries", "More"), ("crm-c.html#target", "More"), ("crm-c.html#dashboard", "More"), ("invoices.html", "Invoices"), ("deals.html", "More"), ("users.html", "More"), ("today.html#numbers", "More"), ("quick-inquiry.html", "More"), ("generator.html", "New"), ("more.html", "More"), ("team.html", "More")])
+    pages = dict([("crm-c.html#customers", "Customers"), ("crm-c.html#inquiries", "More"), ("crm-c.html#target", "More"), ("crm-c.html#dashboard", "More"), ("invoices.html", "Invoices"), ("contracts.html", "Contracts"), ("users.html", "More"), ("today.html#numbers", "More"), ("quick-inquiry.html", "More"), ("generator.html", "New"), ("more.html", "More")])
     for phone in (True, False):
         for page, on in pages.items():
-            if page == "deals.html" and phone or page == "team.html" and not phone:
-                continue
             e = Env(br, Fake(), phone=phone, page=page, wait=".sh-nav a.on"); e.page.wait_for_timeout(900)
-            assert e.page.locator(".sh-nav a.on").inner_text().strip() == on and len(e.menu()) == 5, page
+            assert e.page.locator(".sh-nav a.on").inner_text().strip() == on and len(e.menu()) == 6, page
             for old in (".topbar", ".tab-bar", "#nav"):
                 assert not e.page.locator(old).count() or not e.page.locator(old).first.is_visible(), (page, old)
             assert e.page.locator("#sh-q").is_visible() and e.page.locator("#sh-q").evaluate("i=>i.offsetHeight") >= 40, page
@@ -286,8 +284,8 @@ def old_addresses(br):
 
 @test
 def more_by_role(br):
-    all_ = ["Signed / Lost", "Target " + DAY[:4], "Charts", "All enquiries", "Add an enquiry", "Agents and staff", "Users", "Settings"]
-    for who, want in (("admin", all_), ("sales", all_[:5]), ("agent", ["Target " + DAY[:4], "Charts", "All enquiries"])):
+    all_ = ["Target " + DAY[:4], "Charts", "All enquiries", "Add an enquiry", "Agents and staff", "Users", "Settings"]
+    for who, want in (("admin", all_), ("sales", all_[:4]), ("agent", ["Target " + DAY[:4], "Charts", "All enquiries"])):
         f = Fake(); e = Env(br, f, who, page="more.html"); got = e.page.locator(".p-c > .p-row .p-t, .p-c > details > summary .p-t").all_inner_texts(); assert got == want, (who, got)
         e.shot("more_%s_phone.png" % who); e.tap(e.page.locator("summary")); assert "Funnel" in e.text()
         e.page.evaluate("sessionStorage.setItem('sen_q_x','1')"); left = "Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter(k=>/^sen_(q_|sid|user|pages)/.test(k))"

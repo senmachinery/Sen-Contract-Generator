@@ -1,6 +1,6 @@
-/* Sen shell.js v1.1 (2026-12-28, openPo) - the shared top part of every page: one menu (Home, Customers, New, Invoices, More) and one search box.
+/* Sen shell.js v1.2 (2026-12-29, Contracts in the menu) v1.1 (2026-12-28, openPo) - the shared top part of every page: one menu (Home, Customers, Contracts, New, Invoices, More) and one search box.
  * On a phone the menu is fixed at the bottom, on a desktop it is at the top. Loaded as the first element of <body>, after auth.js:
- *   <script src="shell.js" data-tab="home"></script>        data-tab: home | customers | new | invoices | more | find | today | crm (the CRM page: by its #part)
+ *   <script src="shell.js" data-tab="home"></script>        data-tab: home | customers | contracts | new | invoices | more | find | today | crm (the CRM page: by its #part)
  * Only for a signed-in account; a device that still uses the old access key keeps the page's own menu (html without the class "sh-on").
  * A person sees only what the account may open (Auth.knownPages); the backend decides what is really allowed.
  * window.Sen holds the few helpers that home, find and more share. Everything goes on screen with textContent. No secrets in this file. */
@@ -51,7 +51,8 @@
     });
     return out.sort(function (a, b) { var x = iso(a.date), y = iso(b.date); return x < y ? 1 : x > y ? -1 : at(b) - at(a); });
   }
-  function openContract(no) { global.open('generator.html?preview=' + encodeURIComponent(no), '_blank'); }   // as the CRM does (openContractPDF)
+  // made = 'excel': added on the Contracts page, there is no paper in the generator: its row is opened. Else as the CRM does (openContractPDF)
+  function openContract(no, made) { if (made === 'excel') global.location.href = 'contracts.html#no=' + encodeURIComponent(no); else global.open('generator.html?preview=' + encodeURIComponent(no), '_blank'); }
 
   // The customer's PO of an invoice (PDF or photo) in a new tab. It is asked from the backend with this sign-in: nobody needs a Drive link.
   function openPo(no, b) {
@@ -95,6 +96,7 @@
   var ITEMS = [
     ['home', '', 'Home', 'home.html', 'M3 11 12 4l9 7v9h-6v-6H9v6H3z'],
     ['customers', 'crm', 'Customers', 'crm-c.html#customers', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 7M19 15c2 1 3 3 3 6'],
+    ['contracts', 'deals', 'Contracts', 'contracts.html', 'M7 3h8l4 4v14H7zM14 3v5h5M10 13h6M10 17h6'],
     ['new', 'generator', 'New', 'generator.html', 'M12 5v14M5 12h14'],
     ['invoices', 'invoices', 'Invoices', 'invoices.html', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
     ['more', '', 'More', 'more.html', 'M5 12h.01M12 12h.01M19 12h.01']];

@@ -1,4 +1,4 @@
-/* Sen more.js v1.0 (2026-12-24) - more.html: everything that is not on the first screen. Only what the account may open. */
+/* Sen more.js v1.1 (2026-12-29: "Signed / Lost" became the Contracts page in the menu) v1.0 (2026-12-24) - more.html: everything that is not on the first screen. Only what the account may open. */
 (function () {
   'use strict';
   var S = window.Sen, A = window.Auth, main = document.getElementById('main');
@@ -7,7 +7,6 @@
     var u = A.user() || {}, p = A.knownPages(), crm = p.indexOf('crm') >= 0, admin = u.role === 'admin', c = S.el('div', 'p-c');
     function may(x) { return p.indexOf(x) >= 0; }
     function line(on, title, meta, href) { if (on) c.appendChild(S.row(title, meta, '›', href)); }
-    line(may('deals'), 'Signed / Lost', 'Mark a deal in one tap', 'deals.html');
     line(crm, 'Target ' + S.today().slice(0, 4), 'New machines sold this year', 'crm-c.html#target');
     if (crm) {
       var d = S.el('details'), s = S.el('summary', 'p-row'), r = S.row('Charts', 'Pipeline, funnel, by month', '›'); while (r.firstChild) s.appendChild(r.firstChild);
