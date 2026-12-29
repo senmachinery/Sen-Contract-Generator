@@ -150,7 +150,7 @@
     acts.appendChild(S.link('p-b', 'Details', 'crm-c.html#customer=' + encodeURIComponent(g.con.length ? g.con[0].company : g.name)));
     if (g.con.length) {
       var cs = g.con.slice().sort(function (x, y) { return (q ? hitNo(y.contractNo, q) : 0) - (q ? hitNo(x.contractNo, q) : 0); });   // the number that was typed stands first
-      left.appendChild(part('f-con', 'Quotes and contracts', cs, n, function (c) { var s = S.status(c), w = word[String(c.contractNo).trim()]; if (w && s[0] !== 'Lost') s = [w === 'paid' ? 'Paid' : 'Deposit in', 'p-ok']; return S.row(c.machineTitle || 'Contract', [S.shortNo(c.contractNo), S.money(c.currency, c.amount), S.day(c.date)].filter(Boolean).join(' · '), S.el('span', s[1], s[0]), function () { S.openContract(c.contractNo); }); }));
+      left.appendChild(part('f-con', 'Quotes and contracts', cs, n, function (c) { var s = S.status(c), w = word[String(c.contractNo).trim()]; if (w && s[0] !== 'Lost') s = [w === 'paid' ? 'Paid' : 'Deposit in', 'p-ok']; return S.row(c.machineTitle || 'Contract', [S.shortNo(c.contractNo), S.money(c.currency, c.amount), S.day(c.date)].filter(Boolean).join(' · '), S.el('span', s[1], s[0]), function () { S.openContract(c.contractNo, c.made); }); }));
     } else if (D.con) S.add(left, head('Quotes and contracts'), S.add(S.el('div', 'p-c'), S.el('div', 'p-note', 'None yet.')));
     if (part2) right.appendChild(part2);
     if (g.inv.length) {

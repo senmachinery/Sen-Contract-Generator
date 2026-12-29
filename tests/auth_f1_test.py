@@ -439,7 +439,7 @@ def users_pending_list_and_xss_is_text(browser, base):
         assert env.page.evaluate("window.__xss") is None
         assert env.page.locator("img[src='x']").count() == 0
         nav = [t.strip() for t in env.page.locator(".sh-nav a").all_inner_texts()]
-        assert nav == ["Home", "Customers", "New", "More"], nav
+        assert nav == ["Home", "Customers", "Contracts", "New", "More"], nav
         sw = env.page.evaluate("document.documentElement.scrollWidth"); vw = env.page.evaluate("innerWidth")
         assert sw <= vw, "horizontal scroll %s > %s" % (sw, vw)
         shot(env, "users_pending_%s.png" % tag)

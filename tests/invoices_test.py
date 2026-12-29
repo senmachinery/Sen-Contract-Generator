@@ -499,16 +499,16 @@ def crm_link_and_statistics(browser, base):
 
 
 @test
-def same_size_and_look_as_deals(browser, base):
+def same_size_and_look_as_contracts(browser, base):
     want = {390: "1.15", 979: "1.15", 980: "1", 1199: "1", 1200: "1.2", 1366: "1.2", 1499: "1.2", 1500: "1.35", 1920: "1.35"}
-    look = "() => { const g = (q, p) => getComputedStyle(document.querySelector(q))[p]; return [g('body','zoom'), g('body','fontFamily'), g('body','fontSize'), g('body','backgroundColor'), g('h2','fontSize'), g('main','maxWidth'), g('.card','borderRadius'), document.documentElement.scrollWidth <= innerWidth]; }"
+    look = "() => { const g = (q, p) => getComputedStyle(document.querySelector(q))[p]; return [g('body','zoom'), g('body','fontFamily'), g('body','fontSize'), g('body','backgroundColor'), g('h1,h2','fontSize'), g('main','maxWidth'), g('.card','borderRadius'), document.documentElement.scrollWidth <= innerWidth]; }"
     for w, z in want.items():
         env = Env(browser, base, size=(w, 900))
         env.open()
         mine = env.page.evaluate(look)
         assert mine[0] == z and mine[-1], (w, mine)
         if w >= 980:
-            env.page.goto(base + "/deals.html")
+            env.page.goto(base + "/contracts.html")
             env.page.wait_for_selector("#main:not([hidden])")
             assert env.page.evaluate(look)[:7] == mine[:7], (w, mine, env.page.evaluate(look))
         env.close()

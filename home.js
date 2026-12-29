@@ -152,9 +152,9 @@ function loadInvoices(ids) { S.read('inv_list', 0, r => LISTEN.forEach(f => f(r)
 // ---------- Contracts ----------
 function drawContracts(r) {
   const box = S.clear($('con-c')), all = S.contracts(r.contracts), n = S.phone() ? 5 : 8;
-  headRight('con', S.link('', 'All', 'crm-c.html#customers'));
+  headRight('con', S.link('', 'All', Auth.knownPages().includes('deals') ? 'contracts.html' : 'crm-c.html#customers'));
   if (!all.length) box.appendChild(note('No quotes or contracts yet.'));
-  all.slice(0, n).forEach(c => box.appendChild(S.row(c.company, [S.shortNo(c.contractNo), c.machineTitle, S.money(c.currency, c.amount)].filter(Boolean).join(' · '), 'Open', once('C' + c.contractNo, () => S.openContract(c.contractNo)))));
+  all.slice(0, n).forEach(c => box.appendChild(S.row(c.company, [S.shortNo(c.contractNo), c.machineTitle, S.money(c.currency, c.amount)].filter(Boolean).join(' · '), 'Open', once('C' + c.contractNo, () => S.openContract(c.contractNo, c.made)))));
 }
 function loadContracts() { S.read('crm_getAllContracts', 30000, drawContracts, text => failed('con', text, loadContracts)); }
 
@@ -182,6 +182,7 @@ function draw(u, pages) {
   if (!day && !pay && !rec) {
     const agent = u.role === 'agent', b = block('con', agent ? 'Your contracts' : 'Latest quotes and contracts');
     if (!agent && pages.includes('generator')) b.insertBefore(S.link('p-b x', 'New quote or contract', 'generator.html'), b.firstChild);
+    if (!agent && pages.includes('deals')) { const x = S.link('p-b wide', 'Add a contract made in Excel', 'contracts.html#add'); b.insertBefore(x, b.children[1]); }
     parts.push(b); load.push(loadContracts);
   }
   main.className = parts.length > 1 ? 'p-two' : ''; if (parts.length === 1) parts[0].className = 'p-one';

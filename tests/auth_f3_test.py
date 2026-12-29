@@ -483,7 +483,7 @@ def main():
             toast = pg.evaluate("(document.querySelector('.toast')||document.getElementById('toast')||{}).textContent||''")
             check("%s sales: refused status change shows 'Not available', no request sent" % tag, "Not available" in toast and not any(c["action"] == "crm_setContractStatus" for c in f.calls), toast)
             nav = pg.evaluate("[...document.querySelectorAll('[data-sen-nav]')].filter(a=>a.offsetParent).map(a=>a.dataset.senNav)")
-            check("%s sales: the old bar is gone, the shared menu is there" % tag, nav == [] and pg.locator(".sh-nav a").count() == 4, str(nav))
+            check("%s sales: the old bar is gone, the shared menu is there" % tag, nav == [] and pg.locator(".sh-nav a").count() == 5, str(nav))
             pg.evaluate("openSettings()"); pg.wait_for_timeout(200)
             st = pg.evaluate("({t:document.getElementById('modal-title').textContent,b:document.getElementById('modal-body').innerText,u:!!document.getElementById('settings-url')})")
             check("%s sales: Account dialog (no URL / token), Sign out" % tag, st["t"] == "Account" and "Sign out" in st["b"] and not st["u"], str(st)[:150])
