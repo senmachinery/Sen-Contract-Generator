@@ -6,9 +6,9 @@
 (function () {
   'use strict';
   var S = window.Sen, A = window.Auth, main = document.getElementById('main'), Q = new URLSearchParams(location.search);
-  var CURS = ['MYR', 'USD', 'SGD'], LESS = ['Bank charges', 'Exchange difference', 'Discount agreed', 'Other'], WHY = ['Wrong contract or invoice', 'Wrong amount or date', 'Entered twice', 'Payment came back', 'Other'];
+  var CURS = ['MYR', 'USD', 'SGD'], WHY = ['Wrong amount or date', 'Entered twice', 'It never came in', 'Payment came back', 'Other'], CAP = { MYR: 150, USD: 60, SGD: 60 };   // CAP: as in Money.js
   var UNSURE = 'Not sure if it saved (no clear answer). Please press the button again: nothing is recorded twice.';
-  var F, rec = null, fits = null, view = 'fit', found = null, pick = null, said = null, list = null, listErr = '', all = false, open = {}, busy = false, seq = 0, timer = 0, U = {}, want = '';
+  var F, rec = null, fits = null, view = 'fit', found = null, pick = null, said = null, list = null, listErr = '', all = false, open = {}, busy = false, seq = 0, timer = 0, U = {}, want = '', aim = null, older = false, old = null, bank = null;
   // rec = the saved receipt that is being matched (null: a new one); said = what the last press did; pick = the contract chosen by hand
 
   /* ---------- helpers ---------- */
@@ -51,14 +51,14 @@
     if (fits === 'wait') { S.add(at, head('Is it this one?'), S.add(c, note('Looking…'))); return; }
     if (fits.err) { S.add(at, S.add(c, note('Could not look for the contract: ' + fits.err, true))); }
     else {
-      l = l.slice().sort(function (a, b) { return is(b) - is(a); });
+      l = l.slice(); if (aim && aim.currency === h.cur && aim.want === h.n) { l = l.filter(function (x) { return !(aim.contractNo ? x.contractNo === aim.contractNo : x.invoiceNo === aim.invoiceNo); }); l.unshift(Object.assign({}, aim, { fit: 2 })); }   // the line this page was opened from
+      l.sort(function (a, b) { return is(b) - is(a); });
       l.forEach(function (x, i) {
-        var less = x.want === null ? 0 : r2(x.want - h.n), t = x.fit === 2 ? x.label + ' · exactly ' + m(h.cur, h.n) : x.fit === 1 ? x.label + ' ' + m(h.cur, x.want) + ' · ' + m(h.cur, less) + ' less came in' : 'Same name' + (x.left ? ' · still to pay ' + m(h.cur, x.left) : '');
-        if (!x.open && x.contractNo) t += ' · not marked signed';
-        var b = S.button('p-b' + (i || !x.fit ? '' : ' k'), x.fit ? 'Yes' : 'Look', function () { if (x.fit) yes(x, b); else take(x); }); b.setAttribute('aria-label', b.textContent + ': ' + who(x));
+        var less = x.want === null ? 0 : r2(x.want - h.n), t = x.fit === 2 ? x.label + ' · exactly ' + m(h.cur, h.n) : x.fit === 1 ? x.label + ' ' + m(h.cur, x.want) + ' · ' + m(h.cur, less) + ' less than expected' : 'Same name' + (x.left ? ' · still to pay ' + m(h.cur, x.left) : '');
+        var b = S.button('p-b' + (i || !x.fit ? '' : ' k'), x.fit ? 'Yes' : 'Choose', function () { if (x.fit) yes(x, b); else take(x); }); b.setAttribute('aria-label', b.textContent + ': ' + who(x));
         var r = S.row(who(x), t, b); r.querySelector('.p-m').classList.add('w'); c.appendChild(r);
       });
-      if (!l.length) c.appendChild(note('No contract or invoice fits ' + m(h.cur, h.n) + '.'));
+      if (!l.length) c.appendChild(note(fits.later ? 'Still looking…' : 'No contract or invoice fits ' + m(h.cur, h.n) + '.'));
       S.add(at, head('Is it this one?'), c);
     }
     var acts = S.add(S.el('div', 'p-acts'), S.button('p-b', 'Search another', function () { view = 'search'; found = null; drawFits(); U.q.focus(); }), rec ? S.button('p-b', 'Leave it for now', function () { location.href = 'home.html'; }) : S.button('p-b', 'Not sure yet', function () { send(null); }));
@@ -111,8 +111,8 @@
   function target(x, n) { var t = { amount: n }; if (x.invoiceNo) t.invoiceNo = x.invoiceNo; if (x.contractNo) t.contractNo = x.contractNo; return t; }
   function settle(x, n, b) {   // a little less than everything that is left: one plain question, never decided here
     var t = target(x, n), less = x.left > 0 ? r2(x.left - n) : 0, cur = have().cur;
-    if (!(less > 0) || !(x.fit === 1 ? x.want === x.left : less <= n * 0.15 && less <= 150)) { send(t, b); return; }
-    question(m(cur, less) + ' less than what is still to pay came in.', [['The customer still owes ' + m(cur, less), function () { send(t, b); }], ['Nothing more will come: bank charges', function () { t.shortBy = less; t.shortReason = 'Bank charges'; send(t, b); }]]);
+    if (!(less > 0) || !(less <= CAP[cur] && less <= x.left * 0.15) || x.fit && x.want !== x.left) { send(t, b); return; }
+    question(m(cur, less) + ' less than expected.', [['The customer still owes ' + m(cur, less), function () { send(t, b); }], ['Nothing more will come: bank charges', function () { t.shortBy = less; t.shortReason = 'Bank charges'; send(t, b); }]]);
   }
   function send(t, b, same) {
     if (busy) return; if (!rec && !fine()) return;
@@ -141,13 +141,13 @@
   function lock(on) { main.querySelectorAll('button,input,select').forEach(function (x) { x.disabled = on; }); }
   function forget() { try { sessionStorage.removeItem('sen_q_mon_home'); } catch (e) {} }   // Home must not show the old list first
   function put(r) { if (!list) return; list = list.filter(function (x) { return x.id !== r.id; }).concat([r]).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.at < b.at ? 1 : -1; }); }
-  function reset(next) { rec = next; if (rec) rec.rid = newId(); F = blank(); view = 'fit'; pick = found = null; fits = null; want = ''; history.replaceState(null, '', location.pathname); draw(); if (rec) look(true); }
+  function reset(next) { rec = next; if (rec) rec.rid = newId(); F = blank(); view = 'fit'; pick = found = null; fits = null; want = ''; aim = null; history.replaceState(null, '', location.pathname); draw(); if (rec) look(true); }
 
   /* ---------- recorded ---------- */
-  function usedFor(r) { return r.undone ? 'Undone: ' + r.undone.why : r.parts.length ? r.parts.map(function (p) { return p.lost ? S.shortNo(p.contractNo || p.invoiceNo) + ' (not in the CRM any more)' : [p.customer, p.contractNo ? S.shortNo(p.contractNo) : '', p.invoiceNo].filter(Boolean).join(' '); }).join(' + ') : r.name ? 'Name on slip: ' + r.name : 'No name on the slip'; }
+  function usedFor(r) { return r.undone ? 'Undone: ' + r.undone.why : r.parts.length ? r.parts.map(function (p) { return p.lost ? S.shortNo(p.contractNo || p.invoiceNo) + (p.customer ? ' ' + p.customer : '') + ' (not in the CRM any more)' : [p.customer, p.contractNo ? S.shortNo(p.contractNo) : '', p.invoiceNo].filter(Boolean).join(' '); }).join(' + ') : r.name ? 'Name on slip: ' + r.name : 'No name on the slip'; }
   function item(r) {
-    var w = S.el('div'), k = r.id, right = r.undone ? S.el('span', 'p-g', 'Undone') : r.left > 0 ? S.button('p-b', 'Find', function () { said = null; reset(r); window.scrollTo(0, 0); }) : S.el('span', 'p-ok', 'Matched');
-    var tx = S.button('p-tx', null, function () { open[k] = !open[k]; drawList(); }); tx.setAttribute('aria-expanded', String(!!open[k])); if (r.left > 0) right.setAttribute('aria-label', 'Find the contract for ' + m(r.currency, r.amount));
+    var w = S.el('div'), k = r.id, lostOne = !r.undone && r.parts.some(function (p) { return p.lost; }), right = r.undone ? S.el('span', 'p-g', 'Undone') : lostOne && !(r.left > 0) ? S.button('p-b', 'Find', function () { open[k] = true; drawList(); }) : r.left > 0 ? S.button('p-b', 'Find', function () { said = null; reset(r); window.scrollTo(0, 0); }) : S.el('span', 'p-ok', 'Matched');
+    var tx = S.button('p-tx', null, function () { open[k] = !open[k]; drawList(); }); tx.setAttribute('aria-expanded', String(!!open[k])); if (right.tagName === 'BUTTON') right.setAttribute('aria-label', 'Find the contract for ' + m(r.currency, r.amount));
     w.appendChild(S.add(S.el('div', 'p-row'), S.add(tx, S.el('span', 'p-t' + (r.undone ? ' p-off' : ''), m(r.currency, r.amount) + ' · ' + S.day(r.date)), S.el('span', 'p-m', usedFor(r))), right));
     if (open[k]) w.appendChild(more(r));
     return w;
@@ -155,29 +155,30 @@
   function more(r) {   // who and when; Undo, part by part or all of it
     var d = S.el('div', 'p-more'), t = new Date(r.at); d.appendChild(S.el('div', 'p-m w', 'Recorded by ' + r.by + (isNaN(t) ? '' : ', ' + S.day(r.at) + ' ' + t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur' })) + (r.name && r.parts.length ? ' · Name on slip: ' + r.name : '')));
     r.parts.forEach(function (p) {
-      d.appendChild(S.add(S.el('div', 'p-ln'), S.el('span', 'p-who', m(r.currency, p.amount) + ' · ' + [p.customer, p.contractNo ? S.shortNo(p.contractNo) : '', p.invoiceNo].filter(Boolean).join(' · ') + (p.short ? ' · closed, ' + m(r.currency, p.short) + ' less: ' + p.reason : '')), r.undone ? null : S.button('p-a', 'Not this one', function () { undo(d, r, p); })));
+      d.appendChild(S.add(S.el('div', 'p-ln'), S.el('span', 'p-who', m(r.currency, p.amount) + ' · ' + [p.customer, p.contractNo ? S.shortNo(p.contractNo) : '', p.invoiceNo].filter(Boolean).join(' · ') + (p.short ? ' · closed, ' + m(r.currency, p.short) + ' less: ' + p.reason : '')), r.undone ? null : S.button('p-a', 'Wrong contract', function () { undo(d, r, p); })));
     });
     if (!r.undone) d.appendChild(S.button('p-a', 'Undo this payment', function () { undo(d, r); })); else d.appendChild(S.el('div', 'p-m w', 'Undone by ' + r.undone.by + ', ' + S.day(r.undone.at) + ': ' + r.undone.why));
     return d;
   }
   function undo(d, r, p) {
     var old = d.querySelector('.p-stack'); if (old) old.remove();
-    var why = choose(WHY, 'Why?', 'Why is it undone'), err = S.el('div', 'p-bad'), b = S.button('p-b k', p ? 'Take it off this contract' : 'Undo it', function () {
+    var why = choose(p ? ['Wrong contract or invoice'] : WHY, 'Why?', 'Why is it undone'), err = S.el('div', 'p-bad'), b = S.button('p-b k', p ? 'Choose another contract' : 'Undo this payment', function () {
       if (!why.value) { err.textContent = 'Please choose why.'; return; }
       var q = { id: r.id, why: why.value }; if (p) q.partId = p.id; b.disabled = true; err.textContent = '';
-      api('POST', 'mon_undo', q).then(function (x) { forget(); put(x.receipt); if (said && said.r.id === r.id) said = null; if (rec && rec.id === r.id) reset(null); else { draw(); if (!rec) look(true); } }, function (e) { b.disabled = false; if (!isAuth(e)) err.textContent = lost(e) ? UNSURE : 'Not saved: ' + e.message; });
+      api('POST', 'mon_undo', q).then(function (x) { forget(); put(x.receipt); if (said && said.r.id === r.id) said = null; if (p) { said = null; reset(x.receipt); window.scrollTo(0, 0); } else if (rec && rec.id === r.id) reset(null); else { draw(); if (!rec) look(true); } }, function (e) { b.disabled = false; if (!isAuth(e)) err.textContent = lost(e) ? UNSURE : 'Not saved: ' + e.message; });
     });
-    d.appendChild(S.add(S.el('div', 'p-stack'), S.el('div', 'p-m w', p ? 'The money goes back to “Not matched yet”.' : 'The line stays in the list, crossed out, and counts nowhere.'), why, err, b, S.button('p-b', 'Keep it', function () { this.parentNode.remove(); }))); why.addEventListener('change', function () { err.textContent = ''; });
+    d.appendChild(S.add(S.el('div', 'p-stack'), S.el('div', 'p-m w', p ? 'The money did come in, but it is for another contract or invoice.' : 'Only when the money never came in, or was typed wrong. The line stays in the list, crossed out.'), p ? null : why, err, b, S.button('p-b', 'Keep it', function () { this.parentNode.remove(); }))); if (p) why.value = 'Wrong contract or invoice'; why.addEventListener('change', function () { err.textContent = ''; });
   }
   function drawList() {
     var at = U.list; if (!at) return; S.clear(at); if (rec && !list) return;
     if (!list) { S.add(at, head('Recorded'), box([note(listErr ? 'Could not load the list: ' + listErr : 'Loading…', !!listErr)])); return; }
     var l = list.filter(function (r) { return !rec || r.id !== rec.id; }), n = all ? l.length : 5; if (!l.length) return;
-    S.add(at, head('Recorded', l.length > n ? S.button('', 'All', function () { all = true; drawList(); }) : null), box(l.slice(0, n).map(item)));
+    S.add(at, head('Recorded', l.length > n ? S.button('', 'All', function () { all = true; drawList(); }) : null), box(l.slice(0, n).map(item).concat(older && l.length <= n ? [S.button('p-row', 'Show older ones', function () { this.disabled = true; loadList(list.length + 200); })] : [])));
   }
-  function loadList() {
-    listErr = ''; api('GET', 'mon_list', {}).then(function (r) {
-      list = r.receipts; var id = Q.get('id'), x = id && list.filter(function (y) { return y.id === id; })[0]; Q.delete('id');
+  function loadList(n) {
+    listErr = ''; var id = Q.get('id'), q = {}; if (id) q.id = id; if (n) q.n = String(n);
+    api('GET', 'mon_list', q).then(function (r) {
+      older = r.more; list = r.receipts; var x = id && list.filter(function (y) { return y.id === id; })[0]; Q.delete('id');
       if (x && x.left > 0) reset(x); else { if (x) open[x.id] = true; if (x && list.indexOf(x) > 4) all = true; if (id) draw(); else drawList(); }
     }, function (e) { if (!isAuth(e)) { listErr = e.message; drawList(); } });
   }
@@ -200,12 +201,12 @@
       d.addEventListener('input', function () { F.date = d.value; day(); }); n.addEventListener('input', function () { F.name = n.value; look(); });
       S.add(p, S.add(S.el('div', 'p-pair'), field('Amount in the bank', a), field('Currency', c)), dl, field('Name on the bank slip (optional)', n));
     }
-    U.fits = S.el('div'); U.list = S.el('div'); S.add(main, S.add(p, U.fits, U.list)); drawFits(); drawList(); if (said && !rec) return; if (a && !F.amount && !S.phone()) a.focus({ preventScroll: true });
+    U.fits = S.el('div'); U.list = S.el('div'); S.add(main, S.add(p, U.fits, U.list), old, bank); old.hidden = !!rec; if (bank) bank.hidden = !!rec; drawFits(); drawList(); if (said && !rec) return; if (a && !F.amount && !S.phone()) a.focus({ preventScroll: true });
   }
   function begin(u) {
     if (u.canRecordPayments !== true || u.role !== 'admin' && u.role !== 'sales') { S.clear(main).appendChild(note('Not available for your account.', true)); return; }
-    F = blank(); want = (Q.get('for') || '').slice(0, 60); draw(); loadList();
-    if (want) api('GET', 'mon_home', {}).then(function (r) { var x = r.waiting.filter(function (y) { return y.contractNo === want || y.invoiceNo === want; })[0]; if (x && x.amount && !F.amount && !rec) { F.amount = plain(x.amount); F.cur = x.currency; draw(); look(true); } }, function () {});
+    old = S.el('section', 'p-one'); F = blank(); want = (Q.get('for') || '').slice(0, 60); draw(); loadList(); window.SenOld.start(old, { done: true }); if (window.SenBank.may(u)) { bank = S.el('section', 'p-one'); main.appendChild(bank); window.SenBank.history(bank, !!Q.get('bank')); }
+    if (want) api('GET', 'mon_find', { q: want }).then(function (r) { var x = r.targets.filter(function (y) { return y.contractNo === want || y.invoiceNo === want; })[0]; if (!x || F.amount || rec) return; if (x.invoiceNo) want = x.invoiceNo; F.cur = x.currency; if (x.want > 0) { aim = x; F.amount = plain(x.want); } draw(); look(true); }, function () {});
   }
   window.addEventListener('beforeunload', function (e) { if (busy) e.preventDefault(); });
   if (!A.hasSession()) { A.require(''); return; }

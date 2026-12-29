@@ -84,6 +84,10 @@ class Fake(fd.Fake):
                 return dict(ok=True, tasks=[])
             if action == "mon_home":   # v1.3 of home.js; the money pages themselves: money_test.py
                 return dict(ok=True, today=DAY, later=False, waiting=MONEY, unmatched=[]) if role in ("payer", "both", "admin") else self.forbid()
+            if action == "mon_old":
+                return dict(ok=True, check=[], done=[], today=DAY) if role in ("payer", "both", "admin") else self.forbid()
+            if action == "bank_get":
+                return dict(ok=True, today=DAY, day="", count=0) if role == "admin" else self.forbid()
             if action == "mon_of":
                 return dict(ok=True, deals=[], invoices={}, later=False) if role in ("payer", "both", "clerk", "admin") else self.forbid()
             if action == "mon_words":
@@ -138,7 +142,7 @@ test = lambda f: TESTS.append(f) or f
 @test
 def each_role_sees_its_own_home(br):
     full = ["Home", "Customers", "New", "Invoices", "More"]
-    want = dict(admin=(full, ["Follow up today", "Waiting for your reply"]), payer=(full, ["Waiting for money"]), clerk=(full, ["Invoices"]), both=(full, ["Waiting for money", "Invoices"]),
+    want = dict(admin=(full, ["Follow up today", "Cash in bank", "Waiting for your reply"]), payer=(full, ["Waiting for money"]), clerk=(full, ["Invoices"]), both=(full, ["Waiting for money", "Invoices"]),
                 sales=(["Home", "Customers", "New", "More"], ["Latest quotes and contracts"]), agent=(["Home", "Customers", "New", "More"], ["Your contracts"]))
     for who, (menu, heads) in want.items():
         for phone in (True, False):
@@ -147,7 +151,7 @@ def each_role_sees_its_own_home(br):
             asked = {c["action"] for c in f.calls}
             assert who == "admin" or not asked & {"crm_fuDay", "crm_leads", "crm_getTasks"}, asked
             assert who in ("clerk", "both") or "inv_list" not in asked, asked
-            assert who in ("payer", "both") or not [a for a in asked if a.startswith("mon_")], asked
+            assert who in ("payer", "both", "admin") or not [a for a in asked if a.startswith("mon_")], asked; assert who == "admin" or "bank_get" not in asked, asked
             assert "Loading" not in e.text() and "Could not" not in e.text(), e.text()
             nav = e.page.locator(".sh-nav").bounding_box(); assert (nav["y"] > 700) == phone, nav
             e.wide(); e.shot("home_%s_%s.png" % (who, "phone" if phone else "desktop")); e.end()
@@ -258,7 +262,7 @@ def search_from_any_page_by_role(br):
         f = Fake(); e = Env(br, f, who, False); e.page.fill("#sh-q", "2204" if invoices else "tulip"); e.page.press("#sh-q", "Enter"); e.page.wait_for_url("**/find.html?q=*"); e.page.wait_for_selector("h1"); e.page.wait_for_timeout(500)
         assert e.text().startswith("Tulip Label Sdn. Bhd.") and (e.page.locator("#f-inv").count() == 1) == invoices and ("inv_list" in {c["action"] for c in f.calls}) == invoices, (who, e.text())
         if who == "payer":
-            assert e.page.locator("#f-inv a.p-b").get_attribute("href") == "invoices.html?pay=S26-2204"
+            assert e.page.locator("#f-inv a.p-b").get_attribute("href") == "money.html?for=S26-2204"
         e.wide(); e.shot("find_%s_desktop.png" % who); e.end()
     f = Fake(); f.refused = {"inv_list", "crm_getFollowups"}; e = Env(br, f, "payer", page="find.html?q=orchid", wait="h1"); assert "Could not" not in e.text() and e.text().startswith("PT Orchid"); e.end()
     f = Fake(); f.broken = {"customerDB"}; e = Env(br, f, page="find.html?q=orchid", wait="h1"); assert "Could not load the customer file: The system is busy" in e.text() and "26-2921" in e.text(); e.end()

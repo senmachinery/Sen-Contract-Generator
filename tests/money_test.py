@@ -21,6 +21,7 @@ SC = "SEN/SC/NR/"
 DESK = dict(viewport=dict(width=1440, height=900))
 PHONE = dict(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True, device_scale_factor=2)
 BOTH = ((PHONE, "phone"), (DESK, "desktop"))
+OLD = ["26-2700", "26-2710", "26-2711"]
 FEW = ["27-0012", "27-0009", "27-0010", "27-0011", "27-0014", "27-0014(B)", "27-0022", "27-0023"]
 node = subprocess.Popen(["node", BRIDGE], stdout=subprocess.PIPE, text=True)
 INFO = json.loads(node.stdout.readline())
@@ -54,6 +55,10 @@ def post(who, **body):   # straight to the backend, as if done before
     r = json.loads(back("/post", json.dumps(dict(who=who, body=dict(dict(requestId="seed_%08d" % seq), **body))).encode()))
     assert r["ok"], r
     return r
+
+
+def bank(who="keeper", rev=0, date="2027-01-15", accounts=(("North MYR", "MYR", 412000), ("North USD", "USD", 85000.5), ("South SGD", "SGD", -1200))):
+    return post(who, action="bank_save", rev=rev, date=date, accounts=[dict(name=n, currency=c, amount=a) for n, c, a in accounts])
 
 
 def came(amount, cur, no=None, name="", date="2027-01-15", who="payer"):
@@ -184,8 +189,8 @@ def one_press(br):
 
 @test
 def close_amount_and_the_last_payment(br):
-    e = Env(br, only=FEW); e.fill("29975"); assert "Deposit 30% USD 30,000 · USD 25 less came in" in e.text(), e.text(); e.press("Yes"); e.say("Saved."); assert "short" not in rows()[0][5]
-    e.fill("70000"); assert "Balance USD 70,025 · USD 25 less came in" in e.text(), e.text(); e.press("Yes"); e.say("Nothing more will come: bank charges"); assert len(rows()) == 1, "asked before anything is saved"
+    e = Env(br, only=FEW); e.fill("29975"); assert "Deposit 30% USD 30,000 · USD 25 less than expected" in e.text(), e.text(); e.press("Yes"); e.say("Saved."); assert "short" not in rows()[0][5]
+    e.fill("70000"); assert "Balance USD 70,025 · USD 25 less than expected" in e.text(), e.text(); e.press("Yes"); e.say("Nothing more will come: bank charges"); assert len(rows()) == 1, "asked before anything is saved"
     e.fits(); e.shot("4_a_little_less_phone"); e.press("Nothing more will come"); e.say("Saved."); assert json.loads(rows()[1][5])[0]["short"] == 25; e.end()
     e = Env(br, only=FEW); e.fill("29975"); e.press("Yes"); e.say("Saved."); e.fill("70000"); e.press("Yes"); e.press("The customer still owes USD 25"); e.say("Saved."); assert "short" not in rows()[1][5]
     e.go("home.html"); assert "Rest of balance" in e.text() and "USD 25" in e.text(), e.text(); e.end()
@@ -211,8 +216,8 @@ def questions(br):
     e = Env(br, only=FEW); e.fill("500", "SGD"); e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "27-0022"); e.p.wait_for_selector("button:has-text('Choose')"); e.press("Choose"); e.p.fill("main .p-in >> nth=-1", "500"); e.press("Save"); e.say("SGD 100.00 more")
     e.press("Use SGD 400 here"); e.say("SGD 100 is not matched yet"); assert json.loads(rows()[0][5])[0]["amount"] == 400; e.end()
     e = Env(br, only=FEW); e.fill("500", "SGD"); e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "27-0022"); e.p.wait_for_selector("button:has-text('Choose')"); e.press("Choose"); e.p.fill("main .p-in >> nth=-1", "500"); e.press("Save"); e.press("All of it is for this one"); e.say("Saved."); assert json.loads(rows()[0][5])[0]["amount"] == 500; e.end()
-    e = Env(br, only=FEW + ["27-0013"]); e.fill("13710"); assert "SURYA PACK · 27-0011 Deposit 30% · exactly USD 13,710 · not marked signed" in e.text() and "DELTA" not in e.text(), e.text()
-    e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "delta"); e.p.wait_for_selector("button:has-text('Choose')"); assert "On Hold" in e.text(); e.press("Choose"); e.press("Save"); e.say('is "On Hold" in the CRM'); e.press("Yes, it is for this one"); e.say("Saved."); e.end()
+    e = Env(br, only=FEW + ["27-0013"]); e.fill("13710"); assert "SURYA PACK · 27-0011 Deposit 30% · exactly USD 13,710" in e.text() and "ZEPHYRA" not in e.text(), e.text()
+    e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "zephyra"); e.p.wait_for_selector("button:has-text('Choose')"); assert "On Hold" in e.text(); e.press("Choose"); e.press("Save"); e.say('is "On Hold" in the CRM'); e.press("Yes, it is for this one"); e.say("Saved."); e.end()
     e = Env(br, only=FEW); e.fill("100", "MYR"); e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "harbor"); e.say("in USD"); assert not e.p.locator("button:has-text('Choose')").count(), "another currency cannot be chosen"; e.end()
 
 
@@ -232,11 +237,10 @@ def line_drops(br):
 @test
 def undo(br):
     for opt, name in BOTH:
-        e = Env(br, opt=opt, only=FEW, seed=seeded); e.p.locator(".p-tx", has_text="USD 20,500").click(); e.say("Recorded by Payer"); e.press("Not this one"); e.press("Take it off this contract"); e.say("Please choose why."); assert len(json.loads(rows()[0][5])) == 1 and "undone" not in rows()[0][5]
-        e.p.select_option(".p-stack select", "Wrong contract or invoice"); e.fits(); e.shot("9_undo_" + name); e.press("Take it off this contract"); e.p.wait_for_selector(".p-row:has-text('USD 20,500') button:has-text('Find')")
+        e = Env(br, opt=opt, only=FEW, seed=seeded); e.p.locator(".p-tx", has_text="USD 20,500").click(); e.say("Recorded by Payer"); e.press("Wrong contract"); e.say("it is for another contract or invoice"); e.fits(); e.shot("9_wrong_contract_" + name); e.press("Choose another contract"); e.say("Find the contract")
         assert json.loads(rows()[0][5])[0]["undone"]["by"] == "sales:Payer"
-        e.p.locator(".p-row", has_text="USD 20,500").locator("button", has_text="Find").click(); e.say("Find the contract"); e.p.wait_for_selector("button:has-text('Yes')"); assert "KIRANA PACK · 27-0009 Deposit 25% · exactly USD 20,500" in e.text(), e.text(); e.press("Yes"); e.p.wait_for_selector("#m-amount")
-        e.p.locator(".p-tx", has_text="MYR 2,100").click(); e.p.locator("div:has(> .p-row .p-tx:has-text('MYR 2,100')) .p-more > button").click(); e.p.select_option(".p-stack select", "Entered twice"); e.press("Undo it"); e.p.wait_for_selector(".p-row:has-text('MYR 2,100'):has-text('Undone')")
+        e.p.wait_for_selector("button:has-text('Yes')"); assert "KIRANA PACK · 27-0009 Deposit 25% · exactly USD 20,500" in e.text(), e.text(); e.press("Yes"); e.p.wait_for_selector("#m-amount")
+        e.p.locator(".p-tx", has_text="MYR 2,100").click(); e.p.locator("div:has(> .p-row .p-tx:has-text('MYR 2,100')) .p-more > button").click(); e.say("never came in, or was typed wrong"); e.shot("9_undo_" + name); e.p.locator(".p-stack .p-b.k").click(); e.say("Please choose why."); e.p.select_option(".p-stack select", "Entered twice"); e.p.locator(".p-stack .p-b.k").click(); e.p.wait_for_selector(".p-row:has-text('MYR 2,100'):has-text('Undone')")
         assert len(rows()) == 2 and json.loads(rows()[1][6])["why"] == "Entered twice"; e.go("home.html"); assert "MYR 2,100" not in e.text(); e.end()
 
 
@@ -267,9 +271,9 @@ def who_sees_what_on_the_customer_page(br):
 def money_block_cases(br):
     e = Env(br, "clerk", PHONE, "find.html?q=mekar", seed=lambda: came(200000, "MYR", "27-0014(B)")); m = e.text("#f-mon"); assert m.count("Still to pay") == 1 and "same deal as 27-0014(B)" in m and "MYR 510,000" in m, m; e.end()
     e = Env(br, "clerk", PHONE, "find.html?q=mekar", seed=lambda: came(10000, "MYR", "S27-0030")); assert "MYR 8,400 still to pay" in e.text("#f-inv"), e.text("#f-inv"); e.end()
-    e = Env(br, "clerk", PHONE, "find.html?q=pelangi"); m = e.text("#f-mon"); assert "Nothing yet" in m and "Not clear" in m and "not the amount in the contract file" in m, m; e.fits(); e.end()
+    e = Env(br, "clerk", PHONE, "find.html?q=pelangi"); m = e.text("#f-mon"); assert "Nothing yet" in m and "Not clear" in m and "Ask Anise to check the contract amount" in m, m; e.fits(); e.end()
     e = Env(br, "clerk", PHONE, "find.html?q=wira", seed=lambda: came(400, "SGD", "27-0022")); m = e.text("#f-mon"); assert "Paid in full" in m and "SGD 600" in m, m; e.end()
-    e = Env(br, "clerk", PHONE, "find.html?q=sunrise"); assert not e.p.locator("#f-mon").count(), "an open quote has no money part"; e.end()
+    e = Env(br, "clerk", PHONE, "find.html?q=surya"); assert not e.p.locator("#f-mon").count(), "an open quote has no money part"; e.end()
     e = Env(br, "clerk", PHONE, None); e.broken["mon_of"] = ["down"]; e.go("find.html?q=harbor"); e.say("Could not load the payments"); e.p.locator("#f-mon .p-a").click(); e.p.wait_for_selector("#f-mon .p-row"); e.end()
 
 
@@ -289,6 +293,61 @@ def closed_doors_and_text(br):
     x = "<img src=x onerror=window.__xss=1>"; e = Env(br, only=FEW, seed=lambda: came(5, "USD", None, x)); assert "Name on slip: " + x in e.text(), e.text(); e.go("home.html"); assert x in e.text("#unm"); e.end()
     e = Env(br, "admin", PHONE, "more.html"); assert "Money received" in e.text(); e.p.locator(".p-row", has_text="Money received").click(); e.p.wait_for_selector("#m-amount"); e.end()
     e = Env(br, only=FEW, seed=seeded); back("/set", json.dumps(dict(sheet="MoneyIn", row=1, col=5, v="[{")).encode()); e.go("home.html"); assert "cannot be read" in e.text(), e.text(); e.go("money.html"); e.fill("5"); e.press("Not sure yet"); e.say("Not saved: A money record in the sheet cannot be read."); e.end()
+
+
+@test
+def older_contracts(br):
+    for opt, name in BOTH:
+        e = Env(br, opt=opt, page="home.html", only=OLD + ["27-0012"]); e.p.wait_for_selector("#old .p-row"); t = e.text("#old")
+        assert e.p.locator("main h2:visible").all_inner_texts()[:2] == ["Waiting for money", "Older contracts to check"], e.text()
+        assert "MARVANE PACK 26-2711 · New Sen FX-330 · SGD 50,000 Invoice IN/N/26-0080 USD 37,000 · Invoice is in USD, contract in SGD" in t and "QUILLON LABEL 26-2710 · New Sen SMP-320 · USD 194,500 No invoice in the CRM" in t, t
+        assert "SURIA" not in e.text("#mny"); e.fits(); e.shot("12_older_contracts_" + name); e.p.get_by_role("button", name="Check QUILLON LABEL 26-2710").click(); e.say("Received so far, in total (USD)")
+        i = e.p.locator("#old .p-in"); e.press("Save"); e.say("Please enter the total"); i.nth(0).fill("58,350.00"); e.press("Save"); e.say("Please enter the date of the last payment."); i.nth(1).fill("2026-11-20"); e.fits(); e.shot("13_older_contract_form_" + name)
+        e.broken["mon_start"] = ["lost"]; e.press("Save"); e.say("Not sure if it saved"); e.press("Save"); e.p.wait_for_selector("#mny-c .p-row:has-text('QUILLON')"); assert "USD 96,150" in e.text("#mny") and "26-2710 · Balance" in e.text("#mny"), e.text("#mny")
+        assert "QUILLON" not in e.text("#old") and e.p.locator("#old .p-in").count() == 2, "on to the next one"; first = "Nothing received" if "SURIA" in e.text("#old .p-c > div:has(.p-more)") else "Paid in full"
+        e.press(first); e.p.wait_for_function("() => document.querySelectorAll('#old .p-row').length === 1"); e.p.wait_for_selector("#old .p-in"); e.press("Paid in full" if first[0] == "N" else "Nothing received"); e.p.wait_for_function("() => !document.querySelector('#old .p-row')"); assert not e.p.locator("#old h2").count(), "the section goes away"
+        e.p.wait_for_selector("#mny-c .p-row:has-text('SURIA')"); assert "SURIA PACK 26-2700 · Deposit 30% USD 30,000" in e.text("#mny") and "MARVANE" not in e.text("#mny"), e.text("#mny"); e.end()
+    seed = lambda: post("payer", action="mon_start", contractNo=SC + "26-2700", currency="USD", amount=30000, date="2026-10-01")
+    for opt, name in BOTH:
+        e = Env(br, "admin", opt, "money.html", only=OLD, seed=seed); e.p.wait_for_selector("h2:has-text('Older contracts to check')"); t = e.text(); assert "1 of 3 checked" in t and "SURIA PACK 26-2700 · New Sen FX-330 · USD 100,000 USD 30,000 received up to 1 Oct 2026 · Payer, 15 Jan Undo" in t, t
+        e.fits(); e.shot("14_older_contracts_max_" + name); e.p.locator("div:has(> .p-row:has-text('SURIA')) > .p-row .p-b").click(); e.press("Undo it"); e.say("Please choose why."); e.p.locator(".p-stack select").select_option("Other"); e.press("Undo it"); e.say("0 of 3 checked"); e.end()
+    e = Env(br, "clerk", PHONE, "find.html?q=suria", seed=seed); m = e.text("#f-mon"); assert "USD 30,000" in m and "USD 70,000" in m and "Received up to this day" in m, m; e.end()
+    e = Env(br, "sales", PHONE, "find.html?q=suria", seed=seed); assert "Deposit in" in e.text("#f-con"), e.text(); e.end()
+    e = Env(br, "clerk", PHONE, "find.html?q=suria", seed=lambda: came(70000, "USD", "26-2700")); assert "may not be here" in e.text("#f-mon"), "not entered yet: as before"; e.end()
+
+
+@test
+def bank_balance(br):
+    for opt, name in BOTH:
+        e = Env(br, "keeper", opt, "home.html", only=["27-0012"]); e.p.wait_for_selector("#bank .p-row"); assert "Bank balance Only you and Max see this Not entered yet" in e.text("#bank"), e.text("#bank")
+        e.p.get_by_role("button", name="Update the bank balance").click(); e.p.get_by_label("Name of the account").fill("North MYR"); e.p.get_by_label("Currency of the account").select_option("MYR"); e.p.get_by_label("Amount").fill("412,000"); e.press("Add an account")
+        e.p.get_by_label("Name of the account").nth(1).fill("CIMB 80012345"); e.p.get_by_label("Currency of the account").nth(1).select_option("USD"); e.p.get_by_label("Amount").nth(1).fill("-85000.50"); e.press("Save"); e.say("Please do not type the account number"); e.p.get_by_label("Name of the account").nth(1).fill("North USD")
+        e.fits(); e.shot("15_bank_first_time_" + name); e.press("Save"); e.say("2 accounts"); assert "Friday 15 Jan" in e.text("#bank") and "412" not in e.text("#bank"), e.text("#bank"); e.shot("16_home_angelina_bank_" + name)
+        e.p.get_by_role("button", name="Update the bank balance").click(); a = e.p.get_by_label("North USD in USD"); assert a.input_value() == "-85,000.50"; a.fill("12x"); e.press("Save"); e.say("Please check the amount of North USD"); a.fill("90,000.25"); e.fits(); e.shot("17_bank_update_" + name)
+        bank("admin", 1, accounts=()) if False else None; e.broken["bank_save"] = ["lost"]; e.press("Save"); e.say("Not sure if it saved"); e.press("Save"); e.p.wait_for_selector("#bank .p-in", state="detached"); assert json.loads(back("/drive", b"{}"))["text"].count('"by"') == 2, "saved once"
+        kept = e.p.evaluate("JSON.stringify([Object.values(localStorage), Object.values(sessionStorage), location.href])"); assert not re.search("412|90000|90,000|North", kept), "nothing kept in the browser"; e.end()
+    e = Env(br, "keeper", PHONE, "home.html", only=["27-0012"], seed=lambda: bank(date="2027-01-06")); e.say("Last updated 6 Jan"); assert not re.search("overdue|late\\b", e.text(), re.I); e.end()
+    for opt, name in BOTH:
+        e = Env(br, "admin", opt, "home.html", seed=lambda: (bank(), came(2100, "MYR", None, "LIM TK"))); e.p.wait_for_selector("#cash .p-row"); e.p.wait_for_selector("#unm:not([hidden]) .p-row"); assert "Cash in bank History 15 Jan 3 accounts ••••••" in e.text("#cash") and not re.search("412|85,000", e.text()) and [c[1].get("what") for c in e.calls if c[0] == "bank_get"] == ["day"], e.text("#cash")
+        assert "MYR 2,100 · 15 Jan Name on slip: LIM TK" in e.text("#unm"); e.shot("18_home_max_dots_" + name); e.p.locator("#cash .p-row").click(); e.say("Total MYR"); t = e.text("#cash"); assert "North USD USD 85,000.5" in t and "South SGD SGD -1,200" in t and "about MYR 811,502" in t and "without SGD" in t, t
+        e.fits(); e.shot("19_home_max_cash_" + name); e.p.locator("#cash .p-row").first.click(); assert "412" not in e.text("#cash"); e.p.locator("#cash a").click(); e.p.wait_for_selector("h2:has-text('Bank balance')"); e.say("by Keeper, 15 Jan"); e.p.locator(".p-row", has_text="by Keeper").click(); e.fits(); e.shot("20_bank_history_" + name)
+        e.press("Undo this update"); e.press("Undo it"); e.say("Please choose why."); e.p.locator(".p-stack select").select_option("Wrong amount"); e.press("Undo it"); e.say("undone by Max"); e.end()
+    e = Env(br, "admin", PHONE, "home.html", only=["27-0012"]); assert not e.p.locator("#unm").is_visible() and not e.p.locator("#sheet").is_visible() and "Not entered yet." in e.text("#cash"), e.text(); back("/drive", b'{"sheet":{"access":"PRIVATE","editors":["a","b"],"viewers":[]}}'); e.go("home.html"); e.say("shared with 2 other accounts"); e.end()
+    for who in ("payer", "clerk", "sales", "agent"):
+        e = Env(br, who, PHONE, "home.html", only=["27-0012"], seed=bank); assert not e.count("bank_get") and "Bank balance" not in e.text() and "Cash" not in e.text(), (who, e.text()); e.end()
+    e = Env(br, "payer", PHONE, "money.html", only=["27-0012"], seed=bank); assert "Bank balance" not in e.text() and not e.count("bank_get"); e.end()
+    e = Env(br, "keeper", PHONE, None, only=["27-0012"], seed=bank); back("/drive", b'{"bank":{"viewers":["x"]}}'); e.go("home.html"); e.say("is shared with somebody"); e.end()
+
+
+@test
+def after_the_review(br):
+    e = Env(br, only=FEW); e.go("home.html"); e.go("money.html?for=S26-1500"); e.p.wait_for_selector("button:has-text('Yes')"); assert e.p.input_value("#m-amount") == "777.00" and "OLD OPEN CO · S26-1500 Invoice S26-1500 · exactly MYR 777" in e.text(), e.text(); e.press("Yes"); e.say("Saved."); e.end()
+    e = Env(br, only=[]); e.go("home.html"); assert "MEKAR" in e.text() and "No payments expected right now." not in e.text(); e.end()
+    e = Env(br, only=[], seed=lambda: came(18400, "MYR", "S27-0030")); e.go("home.html"); assert "No payments expected right now." in e.text(), e.text(); e.end()
+    e = Env(br, "payer", PHONE, "find.html?q=mekar"); e.p.locator("#f-inv a", has_text="Record").click(); e.p.wait_for_selector("button:has-text('Yes')"); assert e.p.input_value("#m-amount") == "18,400.00"; e.end()
+    e = Env(br, only=FEW, seed=lambda: came(30000, "USD", "27-0012")); back("/set", json.dumps(dict(sheet="Contracts", row=next(i for i, r in enumerate(json.loads(back("/peek"))["contracts"]) if r[0] == SC + "27-0012"), col=0, v=SC + "27-0099")).encode())
+    e.go("home.html"); assert "USD 30,000 · 15 Jan Was for HARBOR LABEL CO 27-0012, which is not in the CRM any more" in e.text("#unm"), e.text(); e.p.locator("#unm a").click(); e.say("Wrong contract"); e.press("Wrong contract"); e.press("Choose another contract"); e.say("Find the contract"); e.end()
+    e = Env(br, only=FEW, seed=lambda: [post("payer", action="mon_add", amount=5 + n, currency="USD", date="2026-%02d-10" % (1 + n % 12), name="Old %d" % n) for n in range(6)]); e.press("All"); assert e.p.locator(".p-row:has-text('Old ')").count() == 6; e.end()
 
 
 bad = 0

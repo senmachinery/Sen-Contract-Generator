@@ -418,85 +418,22 @@ def boxes_fit(page):
 
 
 @test
-def record_payment(browser, base):
+def record_goes_to_the_money_page_and_old_ones_can_be_undone(browser, base):
     for name, size in (("desktop", (1366, 900)), ("phone", (390, 844))):
         env = Env(browser, base, sid="S-PAYER", size=size)
+        env.fake.invoices[3].update(payment="Partial", payments=[dict(id="p_old", date="2026-12-05", amount=40, ref=XSS, by="Payer", at="2026-12-22T04:00:00Z", short=0, reason="")])
         env.open()
         p = env.page
         p.wait_for_selector("#l-box tbody tr")
-        assert p.is_hidden("[data-p=add]") and p.is_hidden("#p-add") and p.input_value("#l-pay") == "not"
-        assert p.locator("#l-box tbody tr").count() == 3 and p.inner_text("#l-sum") == "Not yet recorded as paid: MYR 111.50 · USD 41,400.00 (3 invoices)", p.inner_text("#l-sum")
-        assert "Not recorded" in p.inner_text("#l-box") and not re.search("Unpaid|Overdue|owes", p.inner_text("#main")) and p.get_by_role("button", name="Link").count() == 0
-        p.fill("#l-q", "daisy")
-        p.fill("#l-q", "")
-        env.fake.broken["inv_pay"] = ["abort-after-save"]
+        assert p.is_hidden("[data-p=add]") and p.input_value("#l-pay") == "not" and p.locator("#l-box tbody tr").count() == 3
+        assert "Not recorded" in p.inner_text("#l-box") and not re.search("Unpaid|Overdue|owes", p.inner_text("#main"))
         row = p.locator("#l-box tr", has_text="S26-1701").first
-        row.locator(".btn.pay").click()
-        ins = p.locator("tr.link input")
-        assert ins.nth(0).input_value() == "99.00" and ins.nth(1).input_value() == ins.nth(1).get_attribute("max") and boxes_fit(p)
-        ins.nth(1).fill("2026-12-05"); assert "Date in the bank: 5 Dec 2026" in p.inner_text("tr.link"); ins.nth(1).fill(ins.nth(1).get_attribute("max"))
-        ins.nth(0).fill("0"); p.click("tr.link .btn.go")
-        assert "above zero" in p.inner_text("tr.link") and env.fake.count("inv_pay") == 0
-        ins.nth(0).fill("99"); ins.nth(2).fill(XSS)
-        lists = env.fake.count("inv_list")
-        p.click("tr.link .btn.go")
-        p.wait_for_function("() => /Not sure/.test(document.querySelector('tr.link').innerText)")
-        p.click("tr.link .btn:has-text('Close')"); row.locator(".btn.pay").click()              # closed and opened: still the same payment
-        p.locator("tr.link input").nth(2).fill(XSS); p.click("tr.link .btn.go")
-        p.wait_for_selector("tr.done")
-        a, b = [c["body"] for c in env.fake.calls if c["action"] == "inv_pay"]
-        assert a == b and a["amount"] == 99 and a["currency"] == "MYR" and len(env.fake.invoices[3]["payments"]) == 1, (a, b)
-        assert "Paid" in p.inner_text("tr.done") and "MYR 99.00" in p.inner_text("tr.done") and p.locator("tr.done .btn.pay").count() == 0
-        assert p.locator("#l-box tbody tr").count() == 3 and env.fake.count("inv_list") == lists, "the list is not loaded again"
-        assert "(2 invoices)" in p.inner_text("#l-sum") and p.input_value("#l-pay") == "not"
-        # part payment, then short, then undo
-        row = p.locator("#l-box tr", has_text="IN/R/26-0090").first
-        row.locator(".btn.pay").click(); p.locator("tr.link input").nth(0).fill("41,380.00")
-        assert "Part payment. USD 20.00 stays open." in p.inner_text(".ask") and p.locator(".ask select").is_hidden()
-        p.get_by_text("Paid in full, short by USD 20.00").click()
-        p.locator("tr.link").scroll_into_view_if_needed(); p.screenshot(path=str(SHOTS / ("short_%s.png" % name)))
-        p.dblclick("tr.link .btn.go"); p.wait_for_function("() => /Closed, short by USD 20.00: Bank charges/.test(document.querySelector('#l-box').innerText)")
-        x = env.fake.last("inv_pay")["body"]
-        assert (x["shortBy"], x["shortReason"], "overBy" in x) == (20, "Bank charges", False) and env.fake.count("inv_pay") == 3, "a double tap sends once"
+        assert row.locator("a.btn.pay").get_attribute("href") == "money.html?for=S26-1701" and "Not recorded yet: MYR 59.00" in row.inner_text(), row.inner_text()
         row.get_by_role("button", name="Undo").click(); p.click(".ask .btn:has-text('Yes, undo')")
-        assert "choose why" in p.inner_text(".ask") and env.fake.count("inv_unpay") == 0
+        assert "choose why" in p.inner_text(".ask") and env.fake.count("inv_unpay") == 0 and boxes_fit(p)
         p.select_option(".ask select", "Wrong invoice"); p.screenshot(path=str(SHOTS / ("undo_%s.png" % name))); p.click(".ask .btn:has-text('Yes, undo')")
-        p.wait_for_function("() => /41,400.00 \\(2|USD 41,400.00/.test(document.querySelector('#l-sum').innerText)")
-        assert env.fake.last("inv_unpay")["body"]["why"] == "Wrong invoice" and row.locator(".btn.pay").count() == 1
-        row.locator(".btn.pay").click(); p.locator("tr.link input").nth(0).fill("41500"); p.click("tr.link .btn.go")   # too much
-        assert "tick the box" in p.inner_text("tr.link") and env.fake.count("inv_pay") == 3
-        p.click(".ask input"); p.click("tr.link .btn.go"); p.wait_for_function("() => /USD 41,500.00/.test(document.querySelector('#l-box').innerText)")
-        assert env.fake.last("inv_pay")["body"]["overBy"] == 100
-        env.close()
-
-
-@test
-def one_after_another_in_a_long_list(browser, base):
-    for size in ((1366, 900), (390, 844)):
-        env = Env(browser, base, sid="S-PAYER", size=size)
-        env.fake.invoices = [dict(invoiceNo="S26-%d" % (2000 + n), date="2026-%02d-%02d" % (10 + n % 2, 1 + n % 28), customer="ROSE %d" % n, category="Parts/Consumables", currency="MYR", amount=10 + n, contracts=[], ref="", link="po", payment="Not recorded") for n in range(80)]
-        env.open()
-        p = env.page
-        p.wait_for_selector("#l-box tbody tr")
-        p.fill("#l-q", "rose"); p.select_option("#l-month", "2026-11")
-        order = p.locator("#l-box tbody tr").evaluate_all("l => l.map(r => /S26-[0-9]+/.exec(r.innerText)[0])")
-        assert len(order) == 40
-        for n in (15, 16):
-            row = p.locator("#l-box tr", has_text=order[n]).first
-            if n == 15:
-                row.locator(".btn.pay").click()
-            else:                                       # after a save the next button has the focus: Enter is enough
-                assert p.evaluate("document.activeElement.getAttribute('aria-label')") == "Record payment for " + order[n]
-                p.keyboard.press("Enter")
-            sv = p.locator("tr.link .btn.go"); sv.scroll_into_view_if_needed()
-            top = "n => [...document.querySelectorAll('#l-box tr')].find(r => r.innerText.includes(n)).getBoundingClientRect().top"
-            y, t, u = p.evaluate("scrollY"), p.evaluate(top, order[n]), p.evaluate(top, order[n + 1])
-            sv.focus(); p.keyboard.press("Enter")
-            p.wait_for_function("n => [...document.querySelectorAll('tr.done')].some(r => r.innerText.includes(n))", arg=order[n])
-            t2, u2 = p.evaluate(top, order[n]), p.evaluate(top, order[n + 1])
-            assert y > 200 and 0 <= t2 < size[1] and (abs(t2 - t) < 5 or abs(u2 - u) < 5), (size, y, t, t2, u, u2)   # the saved row or the one after it stays put, and the saved row is on screen
-        assert p.locator("#l-box tbody tr").evaluate_all("l => l.map(r => /S26-[0-9]+/.exec(r.innerText)[0])") == order, "same rows, same order"
-        assert p.input_value("#l-q") == "rose" and p.input_value("#l-month") == "2026-11" and env.fake.count("inv_list") == 1 and "(38 invoices)" in p.inner_text("#l-sum")
+        p.wait_for_function("() => !/40.00/.test(document.querySelector('#l-box').innerText)")
+        assert env.fake.last("inv_unpay")["body"]["why"] == "Wrong invoice" and env.fake.count("inv_pay") == 0
         env.close()
 
 
@@ -526,8 +463,7 @@ def customer_page_button(browser, base):
             assert got == [want, True, 99], (page, sid, got)
             if sid == "S-ADMIN":
                 env.page.evaluate("recordInvoicePayment('S26-1701')")
-                env.page.wait_for_selector("tr.link[data-pay]")
-                assert "S26-1701" in env.page.inner_text("tr.link") and env.page.input_value("#l-q") == "S26-1701" and "?" not in env.page.url
+                env.page.wait_for_url("**/money.html?for=S26-1701")
             env.ctx.close()
     env = Env(browser, base, sid=None)              # an old-key device
     env.page.goto(base + "/privacy.html"); env.page.evaluate("localStorage.setItem('sen_api_token', 'x')")

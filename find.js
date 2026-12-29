@@ -157,7 +157,7 @@
       var is = g.inv.slice().sort(function (x, y) { return (q ? hitNo(y.invoiceNo, q) : 0) - (q ? hitNo(x.invoiceNo, q) : 0); }), u = A.user() || {};
       right.appendChild(part('f-inv', 'Invoices and payments', is, n, function (i) {
         var po = i.po ? S.button('p-b', 'Open PO', function () { S.openPo(i.invoiceNo, po); }) : null, paid = i.payment === 'Paid', pays = (i.payments || []).map(function (p) { return 'paid ' + S.day(p.date); }), part = mon && mon.invoices[i.invoiceNo], t = [S.money(i.currency, i.amount), S.day(i.date), i.po ? i.ref : '', part && part.paid && part.left ? S.money(part.currency, part.left) + ' still to pay' : ''].concat(pays.slice(-1)).filter(Boolean).join(' · ');
-        var line = S.row(i.invoiceNo, t, paid ? S.el('span', 'p-ok', 'Paid') : i.amount > 0 && u.canRecordPayments === true ? S.link('p-b', 'Record', 'invoices.html?pay=' + encodeURIComponent(i.invoiceNo)) : S.el('span', 'p-warn', i.paid > 0 ? 'Part paid' : 'Not recorded'));
+        var line = S.row(i.invoiceNo, t, paid ? S.el('span', 'p-ok', 'Paid') : i.amount > 0 && u.canRecordPayments === true ? S.link('p-b', 'Record', 'money.html?for=' + encodeURIComponent(i.invoiceNo)) : S.el('span', 'p-warn', i.paid > 0 ? 'Part paid' : 'Not recorded'));
         if (po) { po.setAttribute('aria-label', 'Open the PO of ' + i.invoiceNo); line.appendChild(po); } return line;
       }));
     }

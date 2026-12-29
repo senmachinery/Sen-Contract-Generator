@@ -11,7 +11,7 @@
      amount, above, invoiced but contract still open). The file is read in the browser (invoice-import.js); its rows go to Invoice.js through auth.js.
      For the admin and people with "Can record invoices" (users.html); the backend decides. Nothing is saved before the Save button, and the same file twice
      changes nothing, so a retry is always safe. Every value is put on screen with textContent. After editing an inline block run tests/invoices_test.py --fix-csp. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xoxWjd2LwM8QSfCLlvMbNOMbYq6zmhUcAaeysEa3AKk='; style-src 'self' 'sha256-tfj1hr3vjLN/Vd+pdbBKJA4t6L6XkWCFMae6ovhFJdw=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-M+IpEKB37718+s28scFG7KlWemnWblonmKYIGZr/j7c='; style-src 'self' 'sha256-tfj1hr3vjLN/Vd+pdbBKJA4t6L6XkWCFMae6ovhFJdw=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -218,7 +218,6 @@ tr.void td{color:#76787e}tr.void td.no,tr.void td.amt,tr.void td.co{text-decorat
   var accept = {};      // invoice no. -> true: take over the changed details
   var list = null, totals = null, rates = {}, busy = false, seq = 0;
   var may = { rec: false, pay: false }, paying = 0;   // what this account may do (the backend decides again)
-  var openFor = '';     // ?pay=<invoice no.> from the customer page
 
   /* ---------- DOM helpers: text only, never HTML ---------- */
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; }
@@ -387,10 +386,7 @@ tr.void td{color:#76787e}tr.void td.no,tr.void td.amt,tr.void td.co{text-decorat
       var m = $('l-month'), had = m.value, seen = {}, o = el('option', null, 'All months'); o.value = ''; clear(m).appendChild(o);
       list.forEach(function (i) { var k = i.date.slice(0, 7); if (/^\d{4}-\d{2}$/.test(k) && !seen[k]) { seen[k] = 1; var p = el('option', null, monthName(k)); p.value = k; m.appendChild(p); } });
       m.value = seen[had] ? had : '';
-      if (openFor) { $('l-q').value = openFor; $('l-pay').value = ''; }
       renderList();
-      if (openFor) list.forEach(function (i) { if (i.invoiceNo === openFor && i.tr && i.tr.isConnected && may.pay && notPaid(i)) openPay(i); });
-      openFor = '';
     }, function (e) { if (my === seq && !isAuth(e)) clear($('l-box')).appendChild(el('p', 'empty', 'Could not load: ' + e.message)); });
   }
   function renderList() {
@@ -410,7 +406,7 @@ tr.void td{color:#76787e}tr.void td.no,tr.void td.amt,tr.void td.co{text-decorat
   function invLine(i) {   // the row of one invoice; i.tr = where it is now, so that a payment changes this row only
     var con = add(el('div'), i.contracts.length ? el('div', null, i.contracts.join(', ')) : el('div', 'mut', i.ref || '—'), i.link === 'check' ? el('span', 'pill warn', 'Contract to check') : null, i.po ? btn('Open PO', 'sm', function () { Sen.openPo(i.invoiceNo, this); }) : null);
     var act = el('div'), b;
-    if (may.pay && notPaid(i)) act.appendChild(b = btn('Record payment', 'pay', function () { openPay(i); })).setAttribute('aria-label', 'Record payment for ' + i.invoiceNo);
+    if (may.pay && notPaid(i)) { act.appendChild(b = el('a', 'btn pay', 'Record payment')).setAttribute('aria-label', 'Record payment for ' + i.invoiceNo); b.href = 'money.html?for=' + encodeURIComponent(i.invoiceNo); }   // money is recorded in one place; here an old entry can still be undone
     if (may.rec && (i.typed || i.void)) act.appendChild(b = btn(i.void ? 'Put back' : 'Edit', 'sm', function () { openEdit(i); })).setAttribute('aria-label', (i.void ? 'Put back ' : 'Edit ') + i.invoiceNo);
     else if (may.rec) act.appendChild(b = btn(i.contracts.length ? 'Change link' : 'Link', 'sm', function () { openLink(this, i); })).setAttribute('aria-label', 'Link ' + i.invoiceNo + ' to a contract');
     return i.tr = line([[dmy(i.date), 'nw'], [i.invoiceNo, 'nw'], [i.customer, 'co'], [CAT[i.category] || i.category], [amt(i.currency, i.amount), 'amt'], [con], [payCell(i)], [act]]);
@@ -420,7 +416,6 @@ tr.void td{color:#76787e}tr.void td.no,tr.void td.amt,tr.void td.co{text-decorat
 
   /* ---------- payments (v1.1) ---------- */
   var shown = [];   // the invoices the search and the other filters leave, paid or not
-  var SHORT = ['Bank charges', 'Exchange difference', 'Discount agreed', 'Other (written in the reference)'];
   var UNDO = ['Wrong invoice', 'Wrong amount or date', 'Entered twice', 'Payment came back', 'Other'];
   function notPaid(i) { return i.amount > 0 && i.payment !== 'Paid'; }
   function cents(n) { return Math.round(n * 100) / 100; }
@@ -469,59 +464,6 @@ tr.void td{color:#76787e}tr.void td.no,tr.void td.amt,tr.void td.co{text-decorat
       send('inv_unpay', { invoiceNo: i.invoiceNo, paymentId: p.id, why: why.value }, function (e, t) { yes.disabled = false; err.textContent = t; if (!err.isConnected) msg(i.invoiceNo + ': ' + t); }, function (r) { fresh(i, r.invoice); });
     });
     x.appendChild(add(box, el('div', null, 'Undo this payment of ' + amt(i.currency, p.amount) + '?'), why, yes, btn('Keep it', 'sm', function () { box.remove(); }), err));
-  }
-  function openPay(i) {
-    var next = i.tr.nextSibling;
-    if (next && next.className === 'link') { var same = next.dataset.pay; next.remove(); if (same) return; }
-    var tr = el('tr', 'link'), td = el('td'), f = el('div', 'form'), a = el('input'), d = el('input'), ref = el('input'), ask = el('div', 'ask'), err = el('p', 'w'), sv, tick = null, full = null, why = null, asked = '';
-    tr.dataset.pay = '1'; td.colSpan = 8;
-    i.rid = i.rid || newId();   // kept until an answer comes: closing and opening the form again is still the same payment
-    function field(text, input, cls) { return add(el('label', cls), el('span', null, text), input); }
-    a.inputMode = 'decimal'; a.value = i.left.toFixed(2); a.autocomplete = 'off';
-    d.type = 'date'; d.max = d.value = today();
-    function sayDate() { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.value), s = d.previousSibling; s.textContent = 'Date in the bank' + (m ? ': ' + Number(m[3]) + ' ' + MON[m[2] - 1] + ' ' + m[1] : ''); }   // the date box itself may show the month first
-    ref.maxLength = 160; ref.autocomplete = 'off';
-    function num() { var s = a.value.replace(/,/g, '').trim(); return /^\d+(\.\d{1,2})?$/.test(s) ? Number(s) : NaN; }
-    function option(type, text) { var l = el('label'), c = el('input'); c.type = type; if (type === 'radio') c.name = 'pay-' + i.invoiceNo; ask.appendChild(add(l, c, el('span', null, text))); return c; }
-    function check() {   // more or less than what is open: one plain question under the fields
-      var n = num(), diff = cents(n - i.left), key = n > 0 && diff ? i.left + '|' + diff : '';
-      if (key === asked) return;
-      asked = key; tick = full = why = null; clear(ask).hidden = !key;
-      if (!key) return;
-      if (diff > 0) { tick = option('checkbox', 'Yes, the customer paid ' + amt(i.currency, diff) + ' more than is open on this invoice.'); return; }
-      option('radio', 'Part payment. ' + amt(i.currency, -diff) + ' stays open.').checked = true;
-      full = option('radio', 'Paid in full, short by ' + amt(i.currency, -diff) + '. Nothing more will come.');
-      why = choose(SHORT); why.setAttribute('aria-label', 'Why less came in'); why.hidden = true; ask.appendChild(why);
-      each(ask.querySelectorAll('input'), function (r) { r.addEventListener('change', function () { why.hidden = !full.checked; }); });
-    }
-    function save() {
-      var n = num(), b = { invoiceNo: i.invoiceNo, currency: i.currency, amount: n, date: d.value, ref: ref.value.trim(), requestId: i.rid }, diff = cents(n - i.left);
-      if (sv.disabled) return;
-      check();
-      err.textContent = !(n > 0) ? 'Please enter an amount above zero with at most two decimals.' : !d.value ? 'Please enter the date in the bank.' : d.value > today() ? 'The date in the bank cannot be in the future.' :
-        tick && !tick.checked ? 'Please tick the box if the customer really paid more.' : full && full.checked && /^Other/.test(why.value) && !b.ref ? 'Please write the reason in the reference.' : '';
-      if (err.textContent) return;
-      if (tick) b.overBy = diff;
-      if (full && full.checked) { b.shortBy = -diff; b.shortReason = why.value; }
-      sv.disabled = true; sv.textContent = 'Saving…';
-      send('inv_pay', b, function (e, t) {
-        if (e.code === 'ALREADY_SAVED') i.rid = newId();
-        if (e.json && e.json.invoice) { fresh(i, e.json.invoice); if (tr.isConnected) i.tr.after(tr); check(); }
-        sv.disabled = false; sv.textContent = 'Save'; err.textContent = t;
-        if (!tr.isConnected) msg(i.invoiceNo + ': ' + t);
-      }, function (r) {
-        var free = document.activeElement === document.body || tr.contains(document.activeElement), n, nx = null;
-        i.rid = ''; fresh(i, r.invoice, true);
-        for (n = i.tr.nextSibling; free && n && !nx; n = n.nextSibling) nx = n.querySelector('.btn.pay');
-        if (nx) nx.focus({ preventScroll: true });   // the next invoice is one key away; the list does not move
-      });
-    }
-    sv = btn('Save', 'go', save);
-    add(f, field('Amount in ' + i.currency, a), field('Date in the bank', d), field('Bank reference or note (optional)', ref, 'wide'));
-    add(td, el('b', null, 'Payment for ' + i.invoiceNo + ' · ' + i.customer), f, ask, err, add(el('div', 'bar'), sv, btn('Close', '', function () { tr.remove(); })));
-    ask.hidden = true; a.addEventListener('input', check); d.addEventListener('input', sayDate); sayDate();
-    [a, d, ref].forEach(function (x) { x.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') save(); }); });
-    i.tr.after(add(tr, td)); a.focus({ preventScroll: true }); a.select();
   }
   function openLink(b, i) {   // a row under the invoice: search a contract, choose, save
     var tr = b.closest('tr'), next = tr.nextSibling;
@@ -610,10 +552,10 @@ tr.void td{color:#76787e}tr.void td.no,tr.void td.amt,tr.void td.co{text-decorat
   Auth.require('invoices').then(function (u) {
     may.rec = u.canRecordInvoices === true; may.pay = u.canRecordPayments === true;
     var add1 = document.querySelector('#parts [data-p=new]'), want = new URLSearchParams(location.search).get('pay');
-    if (want) { openFor = want.slice(0, 40); history.replaceState(null, '', location.pathname); }
+    if (want && may.pay) { location.replace('money.html?for=' + encodeURIComponent(want.slice(0, 40))); return; }   // from the customer page of the CRM
     if (!may.rec) { add1.hidden = true; $('l-pay').value = 'not'; }
     else InvoiceEntry.start({ $: $, el: el, add: add, clear: clear, btn: btn, api: api, isAuth: isAuth, msg: msg, money: money, dmy: dmy, monthName: monthName, plural: plural, newId: newId, today: today, openPo: Sen.openPo, day: function (d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? Number(m[3]) + ' ' + MON[m[2] - 1] + ' ' + m[1] : String(d || ''); } }, u);   // the accountant starts with what is not recorded as paid
-    if (!may.rec || openFor) go('list'); else InvoiceEntry.show();
+    if (!may.rec) go('list'); else InvoiceEntry.show();
     $('main').hidden = false; }, function (e) {
     if (isAuth(e)) return;   // auth.js is sending the visitor to sign in
     if (e && e.code === 'FORBIDDEN') { blocked('Not available for your account.', 'Max can turn on "Can record invoices" or "Can record payments" for you on the Users page.'); return; }

@@ -399,7 +399,7 @@ def who_sees_what(br):
     e = Env(br, "payer"); assert not e.p.is_visible("#e-form") and e.p.is_visible("#l-box") and e.p.locator("#parts button:visible").all_inner_texts() == ["All invoices", "By contract"] and not e.count("inv_form"); e.end()
     for who in ("sales", "agent"):
         e = Env(br, who, page=None); e.p.goto(BASE + "invoices.html"); e.p.wait_for_selector("#blocked:not([hidden])"); assert "Not available for your account" in e.text("#blocked") and not [c for c in e.calls if str(c[0]).startswith("inv_")]; e.end()
-    e = Env(br, "admin"); e.fill("INK", amt=5); e.save("S27-1803"); e.p.click("[data-p=list]"); r = e.p.locator("#l-box tr", has_text="S27-1803").first; r.locator(".btn.pay").click(); e.p.click("tr.link .btn.go"); e.p.wait_for_selector("tr.done"); assert row("S27-1803")[12] == "Paid"
+    e = Env(br, "admin"); e.fill("INK", amt=5); e.save("S27-1803"); e.p.click("[data-p=list]"); r = e.p.locator("#l-box tr", has_text="S27-1803").first; r.locator(".btn.pay").click(); e.p.wait_for_url("**/money.html?for=S27-1803"); e.p.wait_for_selector("button:has-text('Yes')"); e.p.get_by_role("button", name="Yes").first.click(); e.say("Saved."); e.go(); e.p.click("[data-p=list]"); e.p.wait_for_selector("#l-box tr:has-text('S27-1803'):has-text('Paid')")
     e.p.click("[data-p=new]"); e.saved("S27-1803"); e.line("S27-1803", "Edit"); e.void(); e.say("A payment is recorded for S27-1803"); e.end()
 
 

@@ -115,14 +115,26 @@ function ldShow_() {
 function drawMoney(r) {
   const box = S.clear($('mny-c')), l = r.waiting || [], n = S.phone() ? 5 : 10, um = r.unmatched || [];
   headRight('mny', l.length > n && !ALL.mny ? S.button('', 'All', () => { ALL.mny = true; drawMoney(r); }) : null);
-  if (!l.length) box.appendChild(note('Nothing is waited for.'));
+  if (!l.length) box.appendChild(note('No payments expected right now.'));
   l.slice(0, ALL.mny ? l.length : n).forEach(x => {
     const no = x.contractNo || x.invoiceNo, right = x.amount ? S.el('span', 'p-n', S.money(x.currency, x.amount)) : S.el('span', 'p-g', 'Not clear');
-    const text = [x.contractNo ? S.shortNo(no) : '', x.amount ? x.label : x.note, x.amount && x.contractNo && !x.invoices && x.note && x.label !== 'Full payment' ? x.note.toLowerCase() : '', x.invoices ? (x.invoices.length > 1 ? 'invoices ' : 'invoice ') + x.invoices.join(', ') : ''];
-    box.appendChild(S.row(x.customer, text.filter(Boolean).join(' · '), right, 'money.html?for=' + encodeURIComponent(no)));
+    const text = [x.contractNo ? S.shortNo(no) : '', x.amount ? x.label : x.note, x.amount && x.contractNo && !x.invoices && x.note && x.label !== 'Full payment' ? x.note.toLowerCase() : '', x.invoices ? (x.invoices.length > 1 ? 'invoices ' : 'invoice ') + x.invoices.join(', ') : '', !x.contractNo && (x.contracts || []).length ? x.contracts.map(S.shortNo).join(', ') : ''];
+    const row = S.row(x.customer, text.filter(Boolean).join(' · '), right, 'money.html?for=' + encodeURIComponent(no)); if (!x.amount) row.querySelector('.p-m').classList.add('w'); box.appendChild(row);
   });
+  drawUnmatched(um);
+}
+// Money whose contract is not known yet, or is not in the CRM any more. Max gets it too, only when there is some.
+function drawUnmatched(um) {
   const u = S.clear($('unm-c')); $('unm').hidden = !um.length;
-  um.forEach(x => { const b = S.link('p-b', 'Find', 'money.html?id=' + encodeURIComponent(x.id)); b.setAttribute('aria-label', 'Find the contract for ' + S.money(x.currency, x.left)); u.appendChild(S.row(S.money(x.currency, x.left) + ' · ' + S.day(x.date), (x.left < x.amount ? 'The rest of ' + S.money(x.currency, x.amount) + ' · ' : '') + (x.name ? 'Name on slip: ' + x.name : 'No name on the slip'), b)); });
+  um.forEach(x => { const gone = (x.parts || []).filter(p => p.lost)[0], n = gone ? gone.amount : x.left, b = S.link('p-b', 'Find', 'money.html?id=' + encodeURIComponent(x.id)); b.setAttribute('aria-label', 'Find the contract for ' + S.money(x.currency, n)); const row = S.row(S.money(x.currency, n) + ' · ' + S.day(x.date), gone ? 'Was for ' + [gone.customer, S.shortNo(gone.contractNo || gone.invoiceNo)].filter(Boolean).join(' ') + ', which is not in the CRM any more' : (x.left < x.amount ? 'The rest of ' + S.money(x.currency, x.amount) + ' · ' : '') + (x.name ? 'Name on slip: ' + x.name : 'No name on the slip'), b); if (gone) row.querySelector('.p-m').classList.add('w'); u.appendChild(row); });
+}
+// Max: also one quiet line when other accounts can open the contract Sheet, because the payments are in it
+function loadUnmatched() {
+  apiGet('mon_home', { sheet: '1' }).then(r => {
+    r = r || {}; const s = $('sheet');
+    if (s && r.sheet) { s.hidden = false; s.textContent = 'The contract Sheet is shared with ' + (r.sheet === 1 ? 'another account' : r.sheet + ' other accounts') + '. They can read the payments in it. To change this: open the Sheet, Share.'; }
+    if (r.ok === true) drawUnmatched(r.unmatched || []); else if (r.code === 'MONEY_BAD') { $('unm').hidden = false; failed('unm', Auth.message(r), loadUnmatched); }
+  }, () => {});
 }
 let mnyMore = 0;
 function loadMoney() { S.read('mon_home', 0, r => { drawMoney(r); if (r.later && mnyMore++ < 6) loadMoney(); }, text => { $('unm').hidden = true; failed('mny', text, loadMoney); }); }
@@ -151,14 +163,21 @@ function loadContracts() { S.read('crm_getAllContracts', 30000, drawContracts, t
 // ---------- by account ----------
 let drawnFor = '';
 function draw(u, pages) {
-  const day = u.role === 'admin' && u.readOnly !== true, inv = u.role !== 'admin' && pages.includes('invoices'), pay = inv && u.canRecordPayments === true, rec = inv && u.canRecordInvoices === true, key = [u.uid, u.role, day, pay, rec, pages.join()].join('|');
+  const me = u;
+  const day = u.role === 'admin' && u.readOnly !== true, inv = u.role !== 'admin' && pages.includes('invoices'), pay = inv && u.canRecordPayments === true, rec = inv && u.canRecordInvoices === true, key = [u.uid, u.role, day, pay, rec, SenBank.may(u), pages.join()].join('|');
   if (key === drawnFor) return; drawnFor = key;
   const main = S.clear($('main')), parts = [], load = [];
-  if (day) { parts.push(block('fu', 'Follow up today'), block('wait', 'Waiting for your reply')); load.push(fu5Load, leadsLoad, loadTasks); }
+  if (day) {
+    const u = block('unm', 'Not matched yet'); u.hidden = true;
+    const cash = S.el('section'), sh = S.el('p', 'p-m w'); cash.id = 'cash'; sh.id = 'sheet'; sh.hidden = true;
+    parts.push(block('fu', 'Follow up today'), S.add(S.el('div'), cash, block('wait', 'Waiting for your reply'), u, sh)); load.push(fu5Load, leadsLoad, loadTasks, loadUnmatched, () => SenBank.cash(cash));
+  }
   LISTEN.length = 0; const ids = [];
   if (pay) {
     const b = block('mny', 'Waiting for money'), u = block('unm', 'Not matched yet'), s = S.el('div'); u.hidden = true;
-    parts.push(S.add(s, S.link('p-b x', 'Money came in', 'money.html'), b, u)); load.push(loadMoney);
+    const old = S.el('section'); old.id = 'old';
+    const bank = u2 => { if (SenBank.may(u2)) { const x = S.el('section'); x.id = 'bank'; s.appendChild(x); load.push(() => SenBank.home(x)); } };
+    parts.push(S.add(s, S.link('p-b x', 'Money came in', 'money.html'), b, old, u)); bank(me); load.push(loadMoney, () => SenOld.start(old, { changed: loadMoney }));
   }
   if (rec) { const b = block('mon', 'Invoices'); b.appendChild(S.link('p-b x', 'Add invoice', 'invoices.html')); parts.push(b); LISTEN.push(drawMonths); ids.push('mon'); }
   if (ids.length) load.push(() => loadInvoices(ids));
