@@ -60,6 +60,7 @@
           if (e.code === 'ALREADY_SAVED') delete rid[k]; bad(lost(e) ? UNSURE : 'Not saved: ' + e.message);
         });
       }
+      f.addEventListener('input', function () { S.clear(say); });   // an error, or a question about the old amount, goes away as soon as something is changed
       return S.add(f, S.el('div', 'p-m w', 'Look in the bank: everything received for this contract so far, deposits and paid invoices too' + (x.paid ? ' (also the ' + m(x.currency, x.paid) + ' already recorded)' : '') + '.'), field('Received so far, in total (' + x.currency + ')', a), field('Date of the last payment', d), say,
         S.add(S.el('div', 'p-stack'), S.button('p-b k', 'Save', function () { var n = num(a.value); if (!(n > 0)) { bad('Please enter the total, like 30,000.00.'); return; } if (!d.value) { bad('Please enter the date of the last payment.'); return; } send({ amount: n, date: d.value }); }),
           S.button('p-b', 'Paid in full', function () { var q = { full: true }; if (a.value.trim()) { q.amount = num(a.value); if (!(q.amount > 0)) { bad('Please check the total.'); return; } } if (d.value) q.date = d.value; send(q); }),

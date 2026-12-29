@@ -208,6 +208,7 @@
     old = S.el('section', 'p-one'); F = blank(); want = (Q.get('for') || '').slice(0, 60); draw(); loadList(); window.SenOld.start(old, { done: true }); if (window.SenBank.may(u)) { bank = S.el('section', 'p-one'); main.appendChild(bank); window.SenBank.history(bank, !!Q.get('bank')); }
     if (want) api('GET', 'mon_find', { q: want }).then(function (r) { var x = r.targets.filter(function (y) { return y.contractNo === want || y.invoiceNo === want; })[0]; if (!x || F.amount || rec) return; if (x.invoiceNo) want = x.invoiceNo; F.cur = x.currency; if (x.want > 0) { aim = x; F.amount = plain(x.want); } draw(); look(true); }, function () {});
   }
+  main.addEventListener('input', function () { if (U.say && !busy) S.clear(U.say); });   // an error, or a question about the old amount, goes away as soon as something is changed
   window.addEventListener('beforeunload', function (e) { if (busy) e.preventDefault(); });
   if (!A.hasSession()) { A.require(''); return; }
   main.appendChild(note('Loading…'));

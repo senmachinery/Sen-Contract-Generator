@@ -1,5 +1,5 @@
 /* Sen bank.js v1.0 (2026-12-29) - the bank balance: on Home of the account that may see it (day and "Update"), on Max's Home ("Cash in bank", dots until it is tapped) and the
- * history on money.html. Backend: Bank.js (bank_get, bank_save, bank_undo), which decides who may. Nothing is kept in this browser: no storage, no address, and the amounts are
+ * history on money.html. Backend: Bank.js (bank_get, bank_save, bank_undo), which decides who may. No balance is kept in this browser (only the public exchange rates), none is in an address, and the amounts are
  * asked for only when they are opened. Loaded after shell.js. Everything goes on screen with textContent. */
 (function (global) {
   'use strict';
@@ -17,6 +17,20 @@
   function count(n) { return n + (n === 1 ? ' account' : ' accounts'); }
   function sums(o) { return CURS.filter(function (c) { return o[c] !== undefined; }).map(function (c) { return m(c, o[c]); }).join(' · '); }
   function select(items, first, label) { var s = S.el('select', 'p-in'), o = S.el('option', null, first); o.value = ''; s.appendChild(o); items.forEach(function (x) { s.appendChild(S.el('option', null, x)); }); s.setAttribute('aria-label', label); return s; }
+
+  // "about MYR": today's rate from the source the CRM and the generator use (open.er-api.com, nothing is sent; the CRM's own copy on this device, rates only). Not to be had:
+  // the last one saved here, with its date. Never the rate of an invoice, never a fixed number.
+  var FX_KEY = 'sen_fx_rm';
+  function fxOk(o) { var x = o && o.rates && Number(o.rates.MYR); return !!o && /^\d{4}-\d{2}-\d{2}$/.test(String(o.day)) && x > 2 && x < 10; }
+  function fx() {
+    var had = null, ac = new AbortController(), t; try { had = JSON.parse(localStorage.getItem(FX_KEY) || 'null'); } catch (e) {} if (!fxOk(had)) had = null;
+    if (had && had.day === S.today()) return Promise.resolve(had);
+    t = setTimeout(function () { ac.abort(); }, 5000);
+    return fetch('https://open.er-api.com/v6/latest/USD', { signal: ac.signal }).then(function (r) { return r.json(); }).then(function (d) {
+      clearTimeout(t); var o = { day: S.today(), rates: d && d.rates }; if (!fxOk(o)) return had; try { localStorage.setItem(FX_KEY, JSON.stringify(o)); } catch (e) {} return o;
+    }).catch(function () { clearTimeout(t); return had; });
+  }
+  function rm(o, cur) { var u = o && Number(o.rates[cur]), r = u > 0 ? Number(o.rates.MYR) / u : 0; return r > 0 && isFinite(r) ? r : 0; }   // ringgit for 1
 
   // The form: one amount per account; names and accounts are changed one tap deeper
   function form(D, done, close) {
@@ -47,6 +61,7 @@
         if (e.code === 'CHANGED' && e.json.now) { rid = newId(); fill(e.json.now); } bad(lost(e) ? UNSURE : 'Not saved: ' + e.message);
       });
     }
+    f.addEventListener('input', function () { S.clear(say); });   // an error goes away as soon as something is changed
     S.add(f, box, S.add(dl, S.el('span', null, 'Date'), date), say, S.add(S.el('div', 'p-stack'), S.button('p-b k', 'Save', save), S.button('p-b', 'Cancel', close))); fill(D); return f;
   }
 
@@ -67,18 +82,18 @@
   }
 
   function cash(at) {   // Max: dots until it is tapped; the amounts are not even asked for before
-    var D = null, X = null, err = '';
+    var D = null, X = null, FX = null, err = '';
     function load() { err = ''; api('GET', 'bank_get', { what: 'day' }).then(function (r) { D = r; draw(); }, function (e) { if (!isAuth(e)) { err = e.message; draw(); } }); }
     function draw() {
       S.clear(at); if (!D && !err) return; var c = S.el('div', 'p-c'); S.add(at, head('Cash in bank', S.link('', 'History', 'money.html?bank=1')), c);
       if (err) { S.add(c, S.add(S.el('div', 'p-note p-bad', err + ' '), S.button('p-a', 'Try again', load))); return; }
       if (!D.day) { c.appendChild(S.el('div', 'p-note', 'Not entered yet.')); return; }
-      var t = S.row(S.day(D.day), count(D.count), S.el('span', 'p-n', X ? 'Hide' : '••••••'), function () { if (X) { X = null; draw(); return; } t.disabled = true; api('GET', 'bank_get', {}).then(function (r) { X = r; draw(); }, function (e) { if (!isAuth(e)) { err = e.message; draw(); } }); });
+      var t = S.row(S.day(D.day), count(D.count), S.el('span', 'p-n', X ? 'Hide' : '••••••'), function () { if (X) { X = null; draw(); return; } t.disabled = true; api('GET', 'bank_get', {}).then(function (r) { X = r; draw(); if (r.last && Object.keys(r.last.sums).some(function (k) { return k !== 'MYR'; })) fx().then(function (o) { FX = o; if (X) draw(); }); }, function (e) { if (!isAuth(e)) { err = e.message; draw(); } }); });
       t.setAttribute('aria-expanded', String(!!X)); t.setAttribute('aria-label', X ? 'Hide the bank balance' : 'Show the bank balance'); c.appendChild(t); if (!X || !X.last) return;
       X.last.list.forEach(function (x) { c.appendChild(S.row(x.name, '', S.el('span', 'p-n', m(x.currency, x.amount)))); });
-      var s = X.last.sums, cur = CURS.filter(function (k) { return s[k] !== undefined; }), miss = cur.filter(function (k) { return k !== 'MYR' && !X.rates[k]; }), used = cur.filter(function (k) { return X.rates[k]; });
+      var s = X.last.sums, cur = CURS.filter(function (k) { return s[k] !== undefined; }), miss = cur.filter(function (k) { return k !== 'MYR' && !rm(FX, k); }), used = cur.filter(function (k) { return k !== 'MYR' && rm(FX, k); }), all;
       cur.forEach(function (k) { var r = S.row('Total ' + k, '', S.el('span', 'p-n', m(k, s[k]))); r.classList.add('p-top'); c.appendChild(r); });
-      if (used.length) c.appendChild(S.row('All together', used.map(function (k) { return k + ' ' + X.rates[k].rate + ' (' + S.day(X.rates[k].date) + ')'; }).join(' · ') + (miss.length ? ' · without ' + miss.join(', ') : ''), S.el('span', 'p-n off', 'about MYR ' + Math.round(cur.reduce(function (n, k) { return n + (k === 'MYR' ? s[k] : X.rates[k] ? s[k] * X.rates[k].rate : 0); }, 0)).toLocaleString('en-US'))));
+      if (used.length) { all = S.row('All together', used.map(function (k) { return '1 ' + k + ' = MYR ' + rm(FX, k).toFixed(4); }).join(' · ') + ' · ' + (FX.day === S.today() ? 'rate of today, ' : 'last known rate, ') + S.day(FX.day) + (miss.length ? ' · without ' + miss.join(', ') : ''), S.el('span', 'p-n off', 'about MYR ' + Math.round(cur.reduce(function (n, k) { return n + (k === 'MYR' ? s[k] : s[k] * rm(FX, k)); }, 0)).toLocaleString('en-US'))); all.querySelector('.p-m').classList.add('w'); c.appendChild(all); }
     }
     load();
   }
