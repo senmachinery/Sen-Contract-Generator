@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Sen Proforma v1.0 (2026-12-30): a proforma invoice for a customer who needs a paper to pay by bank (proforma.js, proforma.css). For the office accounts; the backend (Proforma.js, v11.29)
+     decides, gives the number and the bank account, and keeps each one. It is not an invoice and not a sale. The company stamp comes from the backend: it is not in this repository. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f6f4">
+<title>Proforma invoice — Sen Labels CRM</title>
+<link rel="icon" type="image/png" href="icon-crm-192.png">
+<link rel="apple-touch-icon" href="icon-crm-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="proforma.css">
+<script src="auth.js"></script>
+</head>
+<body>
+<script src="shell.js" data-tab="contracts"></script>
+<main id="main" hidden>
+  <h1>Proforma invoice</h1>
+  <p class="lead">A paper for a customer who needs it to pay by bank. It is not an invoice and does not count as a sale.</p>
+  <div class="msg" id="msg" role="alert" hidden></div>
+  <div id="view"></div>
+</main>
+<div id="paper-box"></div>
+<div id="blocked" class="card" hidden></div>
+<script src="proforma.js"></script>
+</body>
+</html>

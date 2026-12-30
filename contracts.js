@@ -234,6 +234,7 @@
     }
     var show0 = P.refresh; P.refresh = function (x) { show0(x); sd.box.hidden = !/^(signed|paid)$/.test(x.status); sd.box.querySelector('input').disabled = x.status === 'paid'; }; P.refresh(r);
 
+    if (/^(quoted|signed|hold|unsure)$/.test(r.status)) g.appendChild(add(el('div', 'f w4'), S.link('btn sm', 'Proforma invoice', 'proforma.html#no=' + encodeURIComponent(r.contractNo))));
     // files
     var pickF = el('input'); pickF.type = 'file'; pickF.accept = '.pdf,.xlsx,.xls'; pickF.hidden = true; pickF.setAttribute('aria-label', 'Add a file');
     g.appendChild(add(el('div', 'f w4'), el('span', 'lb', 'Files: the Excel file, the signed contract as PDF'), files, fl)); fl.setAttribute('role', 'status');

@@ -150,7 +150,7 @@ tr.void td{color:#76787e}tr.void td.no,tr.void td.amt,tr.void td.co{text-decorat
 
 <main id="main" hidden>
   <h2>Invoices</h2>
-  <p class="lead">This only records invoices already made in AutoCount. It does not issue an invoice and sends nothing to LHDN / MyInvois.</p>
+  <p class="lead">This only records invoices already made in AutoCount. It does not issue an invoice and sends nothing to LHDN / MyInvois. A customer needs a paper to pay first? <a class="lnk" href="proforma.html">Make a proforma invoice</a></p>
   <div class="parts" id="parts">
     <button class="tab active" type="button" data-p="new">Add invoices</button>
     <button class="tab" type="button" data-p="list">All invoices</button>
@@ -159,6 +159,7 @@ tr.void td{color:#76787e}tr.void td.no,tr.void td.amt,tr.void td.co{text-decorat
   <div id="msg" class="msg" role="alert" hidden></div>
 
   <section id="p-new">
+    <div id="e-todo"></div>
     <div class="card" id="e-form"></div>
     <div class="card" id="e-queue" hidden></div>
     <div class="card">
