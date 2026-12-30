@@ -305,7 +305,7 @@
     if (f.size > MAX) { result(false, 'File not added.', f.name + ' is too large: ' + size(f.size) + ' (6 MB at most).'); return; }
     if (!/\.(pdf|xlsx|xls)$/i.test(f.name)) { result(false, 'File not added.', 'Only the Excel file or the signed contract as PDF can be added.'); return; }
     function end() { sendingN--; busy(false); }
-    sendingN++; busy(true); stop = bar(box, 'Adding ' + f.name + '…', size(f.size) + ' · Please keep this page open');
+    sendingN++; busy(true); stop = bar(box, 'Adding ' + f.name + '…', size(f.size) + ' · Please keep this page open'); box.scrollIntoView({ block: 'nearest' });
     rd.onerror = function () { end(); result(false, 'File not added.', 'The file could not be read.', again()); };
     rd.onload = function () {
       post('ctr_file', { requestId: k, contractNo: no, name: f.name, base64: String(rd.result).split(',')[1] || '' }, WAITF).then(function (x) {
