@@ -23,7 +23,7 @@
 
   /* ---------- the paper ---------- */
   function paper(p) {   // p as the backend answers it; piNo '' = not saved yet
-    var pg = el('div', 'pg'), its = el('table', 'its'), tb = el('tbody'), tot = el('div', 'tot'), b = p.bank, lg = el('img'), part = p.payNow < p.total - 0.004, to = p.to;
+    var pg = el('div', 'pg'), its = el('table', 'its'), tb = el('tbody'), tot = el('div', 'tot'), b = p.bank, lg = el('img'), less = p.less || 0, part = p.payNow < p.total - less - 0.004, to = p.to;
     function line(k, v, bold) { return add(el('div'), el(bold ? 'b' : 'span', null, k), el(bold ? 'b' : 'span', null, v)); }
     function block(k, name, rest) { return add(el('div', 'bl'), el('b', null, k), add(el('div'), el('b', null, name + (rest ? '\n' : '')), el('span', null, rest))); }
     lg.src = 'logo-doc.png'; lg.alt = 'Sen';
@@ -40,7 +40,7 @@
     });
     add(pg, add(its, tb));
     function sum(k, n, cls) { add(tot, el('span', cls, k), el('span', cls, p.currency), el('span', cls, m2(n))); }
-    sum(p.term || 'TOTAL', p.total); sum((part ? (p.payFor || 'Part payment').toUpperCase() + ' : ' : '') + 'TO T/T', p.payNow, 'now');
+    sum(p.term || 'TOTAL', p.total); if (less) { sum('LESS : AS PER CONTRACT', -less); sum('NET', r2(p.total - less)); } sum((part ? (p.payFor || 'Part payment').toUpperCase() + ' : ' : '') + 'TO T/T', p.payNow, 'now');
     add(pg, tot, el('div', 'nt', '* TT NET AMOUNT EXCLUDE BANK CHARGES'));
     if (b) {
       var t = el('div', 't'), bk = el('div', 'bk');
@@ -118,7 +118,7 @@
     // what will the customer pay now?
     var other = input('', 16, 'Other amount'); other.className = 'oth'; other.inputMode = 'decimal'; other.placeholder = 'Amount';
     function steps(total) {
-      var l = d.steps.map(function (s, i) { return { k: 's' + i, label: s.label, amount: s.amount }; });
+      var l = d.steps.map(function (s, i) { return { k: 's' + i, label: s.label, amount: s.amount }; }); total = r2(total - (d.less || 0));   // a trade-in is not paid by bank
       if (!l.some(function (s) { return Math.abs(s.amount - total) < 0.005; })) l.push({ k: 'full', label: 'Full payment', amount: total }); l.push({ k: 'other', label: 'Other amount' }); return l;
     }
     function read() {   // what stands in the form now
@@ -127,7 +127,7 @@
         var q = qty(o.q.value), p = num(o.p.value); return { title: o.t.value.trim(), specs: [], qty: q || 0, unit: o.u.value.trim(), amount: q && p !== null ? r2(q * p) : null };
       }), total = con ? d.total : r2(ls.reduce(function (s, l) { return s + (l.amount || 0); }, 0)), s = steps(total), way = s.filter(function (x) { return x.k === pick; })[0] || s[0];
       return { piNo: '', contractNo: d.contractNo, customer: con ? d.customer : I.customer.value.trim(), currency: cur, date: I.date.value, term: I.term.value.trim(), to: { addr: I.addr.value.trim(), tel: I.tel.value.trim(), email: I.email.value.trim(), attn: I.attn.value.trim() },
-        lines: ls, total: total, payNow: way.k === 'other' ? num(other.value) : way.amount, payFor: way.k === 'other' ? '' : way.label };
+        lines: ls, total: total, less: d.less || 0, payNow: way.k === 'other' ? num(other.value) : way.amount, payFor: way.k === 'other' ? '' : way.label };
     }
     function choose(k) { pick = k; drawn = ''; draw(); }
     function drawPay(total) {
@@ -149,7 +149,7 @@
       if (!p.customer) { err('customer', 'Please enter the customer.'); return; } if (!p.date) { err('date', 'Please enter the date.'); return; } if (!p.to.addr) { err('addr', 'Please enter the address: the bank asks for it.'); return; }
       p.lines.some(function (l, j) { if (!l.title || (!con && !l.amount)) { i = j; return true; } return false; });
       if (i >= 0) { say.textContent = p.lines[i].title ? 'Please check the quantity and the price of item ' + (i + 1) + ' (plain numbers, at most 2 decimals).' : 'Please write what item ' + (i + 1) + ' is.'; var n = p.lines[i].title ? L[i].p : L[i].t; n.classList.add('bad-f'); n.focus(); return; }
-      if (!p.payNow || p.payNow > p.total + 0.004) { err('pay', 'Please check the amount to pay now. It cannot be more than ' + cur + ' ' + m2(p.total) + '.'); return; }
+      if (!p.payNow || p.payNow > p.total - p.less + 0.004) { err('pay', 'Please check the amount to pay now. It cannot be more than ' + cur + ' ' + m2(p.total - p.less) + '.'); return; }
       busy = true; lock(true); save.textContent = 'Saving…'; p.requestId = id; delete p.piNo;
       var over = false, t = setTimeout(function () { fail({ unsure: true }); }, 60000);
       function fail(e) {

@@ -282,9 +282,9 @@ def money_block_cases(br):
 @test
 def invoice_form_says_what_is_in(br):
     for opt, name in ((dict(viewport=dict(width=1700, height=1000)), "desktop"), (PHONE, "phone")):
-        e = Env(br, "clerk", opt, None, seed=lambda: came(30000, "USD", "27-0012")); e.p.goto(BASE + "invoices.html"); e.p.wait_for_selector("#e-lists details"); e.p.fill("#e-con", "27-0012"); e.p.locator(".pick:visible .opt").first.click()
+        e = Env(br, "clerk", opt, None, seed=lambda: came(30000, "USD", "27-0012")); e.p.goto(BASE + "invoices.html"); e.p.wait_for_selector("#e-todo details"); e.p.fill("#e-con", "27-0012"); e.p.locator(".pick:visible .opt").first.click()
         e.say("27-0012: USD 30,000.00 is in (Deposit 30%, 15 Jan 2027). Still to pay USD 70,000.00."); e.p.wait_for_selector("text=deposit is in", state="attached"); e.fits_only = 1; assert e.p.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"); e.shot("11_invoice_form_ms_chong_" + name); e.end()
-    e = Env(br, "clerk", DESK, None); e.p.goto(BASE + "invoices.html"); e.p.wait_for_selector("#e-lists details"); e.p.fill("#e-con", "27-0009"); e.p.locator(".pick:visible .opt").first.click(); e.p.wait_for_timeout(600); assert "is in" not in e.text(".hint"), "nothing in: nothing said"; e.end()
+    e = Env(br, "clerk", DESK, None); e.p.goto(BASE + "invoices.html"); e.p.wait_for_selector("#e-todo details"); e.p.fill("#e-con", "27-0009"); e.p.locator(".pick:visible .opt").first.click(); e.p.wait_for_timeout(600); assert "is in" not in e.text(".hint"), "nothing in: nothing said"; e.end()
 
 
 @test

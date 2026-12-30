@@ -190,7 +190,7 @@ def first_screen(br):
             e.p.click(".seg button:has-text('%s')" % kind); assert no() == want, no()
         e.p.fill("#e-date", "2026-12-30"); assert no() == "S26-1803", "a late December invoice keeps S26-"
         e.p.fill("#e-date", "2027-01-15"); assert "No invoice in Jan 2027" in e.text("#e-month")
-        t = e.text("#e-lists"); assert "Signed, no invoice yet (2)" in t and "PO missing" not in t, t   # the old signed ones and the old PO lines are not poured out
+        t = e.text("#e-todo"); assert "Signed, no invoice yet (2)" in t and "PO missing" not in e.text("#e-lists"), t   # the old signed ones and the old PO lines are not poured out
         e.p.select_option("#e-ym", "2026-12"); assert "S26-1802" in e.text("#e-month") and "8,888.81" in e.text("#e-month")
         e.fits(); e.shot("entry_1_open_" + name); e.end()
 

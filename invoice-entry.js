@@ -380,15 +380,15 @@
 
   /* ---------- the two quiet lists ---------- */
   function drawLists() {
-    var by = {}, box = clear($('e-lists')), todo = clear($('e-todo')), po = live().filter(function (i) { return i.typed && !i.contracts.length && !i.po; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var by = {}, box = clear($('e-lists')), todo = $('e-todo') ? clear($('e-todo')) : box, po = live().filter(function (i) { return i.typed && !i.contracts.length && !i.po; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     live().forEach(function (i) { i.contracts.forEach(function (n) { by[n] = 1; }); }); Q.forEach(function (q) { q.f.contracts.forEach(function (n) { by[n] = 1; }); });
-    var con = D.con.filter(function (c) { return c.at === 'signed' && !/paid/i.test(c.status) && since(c) >= SINCE && !by[c.no]; }).sort(function (a, b) { return since(a) < since(b) ? 1 : -1; });
+    var con = D.con.filter(function (c) { return (c.at === 'signed' || c.at === 'open' && c.came) && !/paid/i.test(c.status) && since(c) >= SINCE && !by[c.no]; }).sort(function (a, b) { return since(a) < since(b) ? 1 : -1; });
     function since(c) { return c.came || c.day; }   // came = the day the signed copy was added, when nobody typed a day of signing
     function part(id, title, sub, rows, up) { var d = el('details', 'card'); d.id = id; d.open = open[id] === undefined ? !!up : open[id]; d.addEventListener('toggle', function () { open[id] = d.open; }); add(d, el('summary', null, title + ' (' + rows.length + ')'), el('p', 'sub', sub)); rows.forEach(function (r) { d.appendChild(r); }); if (rows.length) (up ? todo : box).appendChild(d); }
     part('e-po', 'PO missing', 'Invoices without a contract, whose customer PO is not here yet. Add the PDF or a photo and the line goes away.', po.map(function (i) { return add(el('div', 'li'), add(el('div', 'grow'), el('b', null, i.customer), el('div', 'mut', [i.invoiceNo, dmy(i.date), i.currency + ' ' + money(i.amount), i.ref].filter(String).join(' · '))), poPart(i)); }));
     function pro(c) { var a = el('a', 'btn sm', 'Proforma'); a.href = 'proforma.html#no=' + encodeURIComponent(c.no); a.setAttribute('aria-label', 'Proforma for ' + c.co); return a; }
     askWords(con.map(function (c) { return c.no; }));
-    part('e-none', 'Signed, no invoice yet', 'Contracts signed since ' + dmy(SINCE) + '.', con.map(function (c) { return add(el('div', 'li'), add(el('div', 'grow'), el('b', null, c.co), el('div', 'mut', [c.no, c.cur + ' ' + money(c.amount), dmy(since(c))].concat(WORD[c.no] === 'paid' ? 'paid' : WORD[c.no] ? 'deposit is in' : []).join(' · '))), btn('Add invoice', 'sm', function () {
+    part('e-none', 'Signed, no invoice yet', 'Contracts signed, or whose signed copy was added, since ' + dmy(SINCE) + '.', con.map(function (c) { return add(el('div', 'li'), add(el('div', 'grow'), el('b', null, c.co), el('div', 'mut', [c.no, c.cur + ' ' + money(c.amount), dmy(since(c))].concat(WORD[c.no] === 'paid' ? 'paid' : WORD[c.no] ? 'deposit is in' : []).join(' · '))), btn('Add invoice', 'sm', function () {
       if (F.was || dirty(F)) { H.msg('Please save or clear the invoice in the form first.'); window.scrollTo(0, 0); return; }
       F.customer = c.co; F.contracts = [c.no]; autofill(); drawForm(); keep(); H.msg(''); window.scrollTo(0, 0); U.no.focus({ preventScroll: true });
     }), pro(c)); }), true);

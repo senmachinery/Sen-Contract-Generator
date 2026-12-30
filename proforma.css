@@ -63,12 +63,13 @@ textarea{display:block;resize:vertical;line-height:1.4}
 .bk{display:flex;justify-content:space-between;gap:6mm;margin-top:6mm;break-inside:avoid}
 .bk u{font-weight:700}.bk .t{display:grid;grid-template-columns:26mm 1fr;gap:.8mm 2mm;margin-top:1.5mm;white-space:pre-line}
 .bk img{width:68mm;height:auto;align-self:flex-start}
-@page{size:A4;margin:0}
+@page{size:A4;margin:12mm 0}
+@page :first{margin-top:0}
 @media print{
 html,body{background:#fff;min-height:0;padding:0!important}
 body>*:not(#paper-box){display:none!important}
 #paper-box{padding:0;overflow:visible}
-.pg{box-shadow:none;margin:0;min-height:0}
+.pg{box-shadow:none;margin:0;min-height:0;padding-bottom:0}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @media screen and (max-width:760px){
