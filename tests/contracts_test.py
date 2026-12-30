@@ -263,11 +263,43 @@ def files(br):
     e = Env(br); p = e.p; e.open("27-0003")
     p.set_input_files("tr.ed input[type=file]", dict(name="notes.txt", mimeType="text/plain", buffer=b"x")); p.wait_for_selector("text=Only the Excel file or the signed contract")
     p.set_input_files("tr.ed input[type=file]", dict(name="fake.pdf", mimeType="application/pdf", buffer=b"<html>")); e.until("document.querySelector('tr.ed').innerText.includes('as PDF can be added.')")
-    p.set_input_files("tr.ed input[type=file]", dict(name="signed.pdf", mimeType="application/pdf", buffer=PDF)); p.wait_for_selector("tr.ed .files .btn:has-text('Signed contract · signed.pdf')")
-    p.set_input_files("tr.ed input[type=file]", dict(name="old form.xlsx", mimeType="application/octet-stream", buffer=xlsx())); p.wait_for_selector("tr.ed .files .btn:has-text('Excel file · old form.xlsx')")
+    p.set_input_files("tr.ed input[type=file]", dict(name="signed.pdf", mimeType="application/pdf", buffer=PDF)); p.wait_for_selector("tr.ed .files .fi:has-text('Signed contract · signed.pdf')")
+    p.set_input_files("tr.ed input[type=file]", dict(name="old form.xlsx", mimeType="application/octet-stream", buffer=xlsx())); p.wait_for_selector("tr.ed .files .fi:has-text('Excel file · old form.xlsx')")
     with p.expect_download() as d:
-        p.click("tr.ed .files .btn:has-text('Excel file')")
+        p.click("tr.ed .files .fi:has-text('Excel file') .btn")
     got = pathlib.Path(d.value.path()).read_bytes(); assert d.value.suggested_filename == "Contract 27-0003.xlsx" and zipfile.ZipFile(io.BytesIO(got)).read("xl/workbook.xml") == b"<workbook/>", (d.value.suggested_filename, got[:20]); e.log.clear(); e.end()
+
+
+def real_pdf():
+    from PIL import Image
+    b = io.BytesIO(); a = Image.new("RGB", (600, 850), "#cfe3ff"); a.save(b, "PDF", save_all=True, append_images=[Image.new("RGB", (600, 850), "#ffe0cf")]); return b.getvalue()
+
+
+@test
+def upload_bar(br):
+    f = dict(name="signed.pdf", mimeType="application/pdf", buffer=real_pdf()); pick = "tr.ed input[type=file]"
+    for opt, name in BOTH:
+        e = Env(br, opt=opt); p = e.p; e.open("27-0003"); p.evaluate("(ms) => { const f = window.fetch; window.fetch = (u, i) => i && String(i.body).includes('ctr_file') ? new Promise(r => setTimeout(r, ms)).then(() => f(u, i)) : f(u, i); }", 2500); p.set_input_files(pick, f)
+        p.wait_for_selector("tr.ed .up [role=progressbar]"); assert "Adding signed.pdf" in e.text("tr.ed .up") and "KB" in e.text("tr.ed .up") and p.locator("tr.ed .files > .btn").is_disabled(); e.fits(); e.shot("20_adding_" + name, full=False)
+        p.wait_for_selector("tr.ed .up.ok:has-text('File added.')"); p.wait_for_selector("tr.ed .fi:has-text('signed.pdf')"); assert not p.locator("tr.ed .up [role=progressbar]").count() and p.locator("tr.ed .files > .btn").is_enabled(); e.fits(); e.shot("21_added_" + name, full=False)
+        for sel in ("tr.ed .up.ok .btn", "tr.ed .fi .btn"):
+            if name == "desktop" and p.evaluate("navigator.pdfViewerEnabled !== false && matchMedia('(pointer:fine)').matches"):
+                p.click(sel); p.wait_for_selector("dialog.pv iframe[src^='blob:']"); assert p.locator("dialog.pv a").count() == 2; p.wait_for_timeout(600); e.shot("22_preview_" + name, full=False); p.keyboard.press("Escape"); e.until("!document.querySelector('dialog')")
+            else:
+                with e.ctx.expect_page() as w:
+                    p.click(sel)
+                e.until("!document.querySelector('dialog') || !!document.querySelector('dialog a')"); w.value.close(); p.evaluate("document.querySelector('dialog') && document.querySelector('dialog').close()")
+        e.log.clear(); e.end()
+    # not added, and what then
+    e = Env(br); p = e.p; e.open("27-0003"); p.set_input_files(pick, dict(name="big.pdf", mimeType="application/pdf", buffer=b"%PDF-" + b"0" * (6 * 1024 * 1024 + 1))); p.wait_for_selector(".up.bad:has-text('too large')"); assert not e.count("ctr_file")
+    e.broken["ctr_file"] = ["lost"]; p.set_input_files(pick, f); p.wait_for_selector(".up.bad:has-text('Not sure if the file was added.')"); e.shot("23_not_sure", full=False); p.click(".up.bad .btn"); p.wait_for_selector(".up.ok"); p.wait_for_selector("tr.ed .fi"); assert p.locator("tr.ed .fi").count() == 1, "never twice"
+    ids = [b["requestId"] for a, b in e.calls if a == "ctr_file"]; assert len(ids) == 2 and ids[0] == ids[1]
+    # the row is closed while it is on its way: the result stands at the top
+    p.evaluate("(ms) => { const f = window.fetch; window.fetch = (u, i) => i && String(i.body).includes('ctr_file') ? new Promise(r => setTimeout(r, ms)).then(() => f(u, i)) : f(u, i); }", 1500); p.set_input_files(pick, dict(name="two.pdf", mimeType="application/pdf", buffer=f["buffer"] + b" ")); p.wait_for_selector(".up [role=progressbar]"); e.row("27-0003").locator("button").click(); p.wait_for_selector("#msg.good:has-text('File added. two.pdf')")
+    e.open("27-0003"); e.broken["ctr_fileGet"] = ["down"]
+    if p.evaluate("navigator.pdfViewerEnabled !== false && matchMedia('(pointer:fine)').matches"):
+        p.locator("tr.ed .fi .btn").first.click(); p.wait_for_selector("dialog .up.bad:has-text('Could not open the file.')"); p.click("dialog .up.bad .btn"); p.wait_for_selector("dialog iframe"); p.click("dialog button:has-text('Close')"); e.until("!document.querySelector('dialog')")
+    e.log.clear(); e.end()
 
 
 @test

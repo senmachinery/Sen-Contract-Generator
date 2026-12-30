@@ -1,4 +1,4 @@
-/* Sen contracts.js v1.1 (2026-12-29: Remove this contract, Removed, Put back; Max cancels a signed one) v1.0 (2026-12-29) - contracts.html: every contract in one table, for the office.
+/* Sen contracts.js v1.2 (2026-12-30: adding a file shows a bar, then clearly added or not added; a PDF is shown on the page) v1.1 (2026-12-29: Remove this contract, Removed, Put back; Max cancels a signed one) v1.0 (2026-12-29) - contracts.html: every contract in one table, for the office.
  *   Table: newest first, 50 at a time, search, status, year (this year and what is still open from before; a search looks in all years).
  *   A row opened: each field saves by itself, says "Saved" and offers Undo. A contract made in the generator keeps customer, machine, amount and deposit on its paper: "Open contract".
  *   Add: a contract made in the old Excel file gets the next number (or the one that already stands in her file).
@@ -8,7 +8,7 @@
   'use strict';
   var A = window.Auth, S = window.Sen, el = S.el, add = S.add, clear = S.clear, $ = function (id) { return document.getElementById(id); };
   var WORD = { quoted: ['Quoted', ''], signed: ['Signed', 'ok'], paid: ['Paid', 'ok'], hold: ['On hold', ''], lost: ['Lost', ''], unsure: ['Not sure if signed', 'warn'], price: ['Price list', ''], cancelled: ['Cancelled', ''], removed: ['Removed', ''] };
-  var PICK = ['quoted', 'signed', 'hold', 'lost'], CUR = ['MYR', 'USD', 'SGD', 'IDR'], WAIT = 45000, MAX = 6 * 1024 * 1024, DRAFT = 'sen_q_ctr_draft', LIST = 'sen_q_ctr_list';
+  var PICK = ['quoted', 'signed', 'hold', 'lost'], CUR = ['MYR', 'USD', 'SGD', 'IDR'], WAIT = 45000, WAITF = 150000, MAX = 6 * 1024 * 1024, DRAFT = 'sen_q_ctr_draft', LIST = 'sen_q_ctr_list';
   var UNSURE = 'Not sure if it was saved (no clear answer). ';
   var D = { rows: [], gone: [], by: {}, cust: [], rep: {}, reps: [], today: S.today(), ok: false }, shown = 50, open = '', panel = null, fresh = '', keepMsg = false, readAt = 0, line = Promise.resolve();
 
@@ -30,10 +30,10 @@
   function same(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
 
   // One saving after the other. → the answer; an error without an answer has e.unsure
-  function post(action, body) {
+  function post(action, body, wait) {
     var run = function () {
       return new Promise(function (yes, no) {
-        var t = setTimeout(function () { var e = new Error('No answer from the server.'); e.unsure = true; no(e); }, WAIT);
+        var t = setTimeout(function () { var e = new Error('No answer from the server.'); e.unsure = true; no(e); }, wait || WAIT);
         A.post(action, body).then(function (r) {
           clearTimeout(t); store(LIST, null); store('sen_q_crm_getAllContracts', null);   // Home and the search read again
          
@@ -122,9 +122,9 @@
 
   /* ---------- one row opened ---------- */
   function makePanel(r0) {
-    var tr = el('tr', 'ed'), td = el('td'), P = { tr: tr, no: r0.contractNo }, r = r0, comps = [], one = null, hist = null; td.colSpan = 8; tr.appendChild(td);
+    var tr = el('tr', 'ed'), td = el('td'), P = { tr: tr, no: r0.contractNo }, r = r0, comps = [], one = null, hist = null, sending = false; td.colSpan = 8; tr.appendChild(td);
     P.refresh = function (x) { r = x; comps.forEach(function (c) { c.show(); }); };
-    P.busy = function () { return comps.some(function (c) { return c.dirty(); }) || tr.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); };
+    P.busy = function () { return sending || comps.some(function (c) { return c.dirty(); }) || tr.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); };
 
     // A field: ui = its inputs, get() = what they say now ({ field: value } or null when it is not complete), set(row) = show a row.
     function field(label, cls, ui, keys, get, set) {
@@ -203,7 +203,7 @@
     if (r.fix) { td.appendChild(el('div', 'say', r.fix)); P.refresh = function () {}; return P; }
     if (r.paper || r.status === 'price') td.appendChild(add(el('div', 'paper'), el('span', null, r.status === 'price' ? 'An agent price list can only be read here.' : 'Customer, machine, amount and deposit are on the contract. To change them, open the contract.'), btn('k', r.status === 'price' ? 'Open price list' : 'Open contract', function () { if (r.status === 'price') S.openContract(r.contractNo); else window.open('generator.html?contract=' + encodeURIComponent(r.contractNo) + '&load=true', '_blank'); })));
     if (r.status === 'price') return P;
-    var g = el('div', 'gr'), pd = null, sd, files = el('div', 'files'), fl = el('div', 'st'), paid = /^(paid|cancelled)$/.test(r.status); td.appendChild(g);
+    var g = el('div', 'gr'), pd = null, sd, files = el('div', 'files'), fl = el('div'), paid = /^(paid|cancelled)$/.test(r.status); td.appendChild(g);
     g.appendChild(status().box);
     sd = day('Signed on', 'signed'); g.appendChild(sd.box);
     g.appendChild(rep().box);
@@ -237,12 +237,11 @@
     // files
     var pickF = el('input'); pickF.type = 'file'; pickF.accept = '.pdf,.xlsx,.xls'; pickF.hidden = true; pickF.setAttribute('aria-label', 'Add a file');
     g.appendChild(add(el('div', 'f w4'), el('span', 'lb', 'Files: the Excel file, the signed contract as PDF'), files, fl)); fl.setAttribute('role', 'status');
-    function saidF(t, k, more) { clear(fl); fl.className = 'st ' + (k || ''); fl.textContent = t; if (more) fl.appendChild(more); }
     function drawFiles() {
-      clear(files); (one ? one.files : []).forEach(function (f) { var b = btn('sm', (f.kind === 'signed' ? 'Signed contract' : 'Excel file') + (f.name ? ' · ' + (f.name.length > 34 ? f.name.slice(0, 31) + '…' : f.name) : ''), function () { openFile(r.contractNo, f, b, saidF); }); files.appendChild(b); });
-      add(files, one ? null : el('span', 'st', 'Loading…'), btn('sm', 'Add a file', function () { pickF.click(); }), pickF);
+      clear(files); (one ? one.files : []).forEach(function (f) { files.appendChild(fileLine(r, f)); });
+      var b = btn('sm', 'Add a file', function () { pickF.click(); }); b.disabled = sending; add(files, one ? null : el('span', 'st', 'Loading…'), b, pickF);
     }
-    pickF.addEventListener('change', function () { var f = pickF.files[0]; pickF.value = ''; if (f) sendFile(r.contractNo, f, saidF, function (x) { put(x.row); load(); }); });
+    pickF.addEventListener('change', function () { var f = pickF.files[0]; pickF.value = ''; if (f && !sending) sendFile(r.contractNo, f, fl, function (x) { put(x.row); load(); }, function (on) { sending = on; drawFiles(); }); });
     // history
     var de = el('details'), hb = el('div'); add(de, el('summary', null, 'History'), hb); td.appendChild(de); de.addEventListener('toggle', function () { if (de.open) { drawHist(); if (hist === 'old') load(); } });
     function stale() { hist = 'old'; if (de.open) load(); }
@@ -286,25 +285,68 @@
       get: function () { var v = s.value, n = num(i.value.replace('%', '')); return v === '' ? null : v === 'none' ? { none: true } : v === 'pct' || v === 'amount' ? (n === null ? undefined : v === 'pct' ? { pct: n } : { amount: n }) : { pct: Number(v) }; },
       set: function (d) { s.value = !d ? '' : d.none ? 'none' : d.amount ? 'amount' : ['30', '20', '50'].indexOf(String(d.pct)) >= 0 ? String(d.pct) : 'pct'; i.value = d && d.amount ? money('', d.amount) : d && s.value === 'pct' ? String(d.pct) : ''; look(); } };
   }
-  function sendFile(no, f, say, done, id) {
-    if (f.size > MAX) { say('This file is too large (6 MB at most).', 'bad'); return; } if (!/\.(pdf|xlsx|xls)$/i.test(f.name)) { say('Only the Excel file or the signed contract as PDF can be added.', 'bad'); return; }
-    var rd = new FileReader(), k = id || newId(); say('Adding ' + f.name + '…'); rd.onerror = function () { say('The file could not be read.', 'bad'); };
+  function size(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  // A moving bar with the seconds. The server tells nothing on the way, so no percentage is shown: it would be made up. → stop()
+  function bar(box, title, text) {
+    var t0 = Date.now(), n = el('span'), b = el('div', 'bar2'), t; clear(box); box.className = 'up'; b.setAttribute('role', 'progressbar'); b.setAttribute('aria-label', title); n.setAttribute('aria-hidden', 'true');
+    function tick() { n.textContent = text + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s'; } tick(); t = setInterval(tick, 1000);
+    add(box, el('b', null, title), add(b, el('i')), n); return function () { clearInterval(t); };
+  }
+  var sendingN = 0;
+  window.addEventListener('beforeunload', function (e) { if (sendingN) { e.preventDefault(); e.returnValue = ''; } });
+  // box = where the bar and the result stand; busy(true | false) = a file is on its way
+  function sendFile(no, f, box, done, busy, id) {
+    var k = id || newId(), stop = function () {}, rd = new FileReader();
+    function result(ok, title, text, more) {
+      stop(); clear(box); box.className = 'up ' + (ok ? 'ok' : 'bad'); add(box, el('b', null, (ok ? '✓ ' : '✕ ') + title), el('span', null, text), more);
+      if (!box.isConnected) { if (ok) said(short(no) + ': ' + title + ' ' + f.name); else msg(short(no) + ': ' + title + ' ' + text); }   // the row was closed meanwhile
+    }
+    function again(id2) { return btn('sm', 'Try again', function () { sendFile(no, f, box, done, busy, id2); }); }
+    if (f.size > MAX) { result(false, 'File not added.', f.name + ' is too large: ' + size(f.size) + ' (6 MB at most).'); return; }
+    if (!/\.(pdf|xlsx|xls)$/i.test(f.name)) { result(false, 'File not added.', 'Only the Excel file or the signed contract as PDF can be added.'); return; }
+    function end() { sendingN--; busy(false); }
+    sendingN++; busy(true); stop = bar(box, 'Adding ' + f.name + '…', size(f.size) + ' · Please keep this page open');
+    rd.onerror = function () { end(); result(false, 'File not added.', 'The file could not be read.', again()); };
     rd.onload = function () {
-      post('ctr_file', { requestId: k, contractNo: no, name: f.name, base64: String(rd.result).split(',')[1] || '' }).then(function (x) { say('File added.', 'ok'); done(x); },
-        function (e) { say(e.unsure ? UNSURE : e.message, 'bad', e.unsure ? lnk('Try again', function () { sendFile(no, f, say, done, k); }, 'd') : null); });
+      post('ctr_file', { requestId: k, contractNo: no, name: f.name, base64: String(rd.result).split(',')[1] || '' }, WAITF).then(function (x) {
+        end(); result(true, 'File added.', f.name + ' · ' + size(f.size), /\.pdf$/i.test(f.name) ? btn('sm', 'Preview', function () { preview(short(no) + ' · ' + f.name, f.name, function () { return Promise.resolve(new Blob([f], { type: 'application/pdf' })); }); }) : null); done(x);
+      }, function (e) {
+        end(); if (e.unsure) result(false, 'Not sure if the file was added.', 'No clear answer came back. Try again: it is never added twice.', again(k)); else result(false, 'File not added.', e.message, /^(BUSY|SERVER)$/.test(e.code) ? again() : null);
+      });
     };
     rd.readAsDataURL(f);
   }
-  function openFile(no, f, b, say) {   // a PDF in a new tab, an Excel file as a download. Asked from the backend with this sign-in: nobody needs a Drive link
-    var w = f.kind === 'signed' ? window.open('', '_blank') : null, was = b.textContent; b.disabled = true; b.textContent = 'Opening…';
-    function end(t) { b.disabled = false; b.textContent = was; if (t) { if (w) w.close(); say(t, 'bad'); } }
-    A.get('ctr_fileGet', { no: no, id: f.id }).then(function (r) {
-      if (!r || r.ok !== true || !/^application\/(pdf|vnd\.ms-excel|vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet)$/.test(r.type)) { end('Could not open the file: ' + A.message(r)); return; }
+  function fileLine(r, f) {   // one file: what it is, and Preview (PDF) or Download (Excel)
+    var pdf = f.kind === 'signed', st = el('span', 'fs'), b = btn('sm', pdf ? 'Preview' : 'Download', function () {
+      clear(st); if (pdf) { preview(short(r.contractNo) + ' · ' + r.company, '', function () { return stored(r.contractNo, f); }); return; }
+      b.disabled = true; b.textContent = 'Downloading…'; stored(r.contractNo, f).then(function (x) { save(x, x.name); }).catch(function (e) { st.textContent = 'Could not open the file: ' + e.message; }).then(function () { b.disabled = false; b.textContent = 'Download'; });
+    }); st.setAttribute('role', 'status');
+    return add(el('div', 'fi'), el('span', 'fn', (pdf ? 'Signed contract' : 'Excel file') + (f.name ? ' · ' + f.name : '')), b, st);
+  }
+  function stored(no, f) {   // the file as the backend has it, asked with this sign-in: nobody needs a Drive link
+    return A.get('ctr_fileGet', { no: no, id: f.id }).then(function (r) {
+      if (!r || r.ok !== true || !/^application\/(pdf|vnd\.ms-excel|vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet)$/.test(r.type)) throw new Error(A.message(r));
       var s = window.atob(r.base64), a = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
-      var u = URL.createObjectURL(new Blob([a], { type: r.type })); setTimeout(function () { URL.revokeObjectURL(u); }, 600000);
-      if (w && !w.closed && r.type === 'application/pdf') w.location.replace(u); else { if (w) w.close(); var l = el('a'); l.href = u; l.download = r.name; document.body.appendChild(l); l.click(); l.remove(); }
-      end();
-    }, function (e) { end('Could not open the file: ' + ((e && e.message) || '')); });
+      var b = new Blob([a], { type: r.type }); b.name = r.name; return b;
+    });
+  }
+  function link(b) { var u = URL.createObjectURL(b); setTimeout(function () { URL.revokeObjectURL(u); }, 600000); return u; }
+  function save(b, name) { var l = el('a'); l.href = link(b); l.download = name; document.body.appendChild(l); l.click(); l.remove(); }
+  function preview(title, name, get) {   // a computer: over the page. A phone shows only the first page of a PDF inside a page, so there it gets its own tab
+    var big = navigator.pdfViewerEnabled !== false && window.matchMedia('(min-width:761px) and (pointer:fine)').matches, w = big ? null : window.open('', '_blank');
+    var d = el('dialog', 'pv'), body = el('div', 'pb'), acts = el('span', 'pa'), stop = function () {}; add(d, add(el('div', 'ph'), el('b', null, title), acts, btn('sm', 'Close', function () { d.close(); })), body); d.setAttribute('aria-label', 'Preview: ' + title);
+    d.addEventListener('close', function () { stop(); d.remove(); }); document.body.appendChild(d); d.showModal(); go();
+    function go() {
+      var box = el('div'); clear(body).appendChild(box); stop = bar(box, 'Opening the file…', 'Please wait');
+      get().then(function (b) {
+        stop(); if (!d.open) { if (w) w.close(); return; } var u = link(b);
+        if (w && !w.closed) { w.location.replace(u); d.close(); return; }
+        var t = el('a', 'btn sm', 'Open in a new tab'), l = el('a', 'btn sm', 'Download'); t.href = l.href = u; t.target = '_blank'; l.download = name || b.name || 'contract.pdf'; clear(acts); add(acts, t, l); clear(body);
+        if (big) { var fr = el('iframe'); fr.title = title; fr.src = u; body.appendChild(fr); } else body.appendChild(el('div', 'empty', 'The file is ready. Press Open in a new tab.'));
+      }).catch(function (e) {
+        stop(); if (w) { w.close(); w = null; } clear(box); box.className = 'up bad'; add(box, el('b', null, '✕ Could not open the file.'), el('span', null, (e && e.message) || ''), btn('sm', 'Try again', go));
+      });
+    }
   }
 
   /* ---------- add a contract made in Excel ---------- */
@@ -355,14 +397,15 @@
   }
   function closeForm() { F = null; $('form').hidden = true; clear($('form')); $('add').hidden = false; }
   function finished(r, file) {
-    var box = clear($('form')), no = r.row.contractNo, st = el('div', 'st'), cp, pk = el('input'); F = null; box.className = 'card done'; fresh = no; put(r.row); if (r.newCustomer) { D.cust.push([r.row.company, r.row.rep]); D.rep[norm(r.row.company)] = r.row.rep; list(); } draw();
+    var box = clear($('form')), no = r.row.contractNo, st = el('div', 'st'), ub = el('div'), cp, ab, pk = el('input'); ub.setAttribute('role', 'status'); F = null; box.className = 'card done'; fresh = no; put(r.row); if (r.newCustomer) { D.cust.push([r.row.company, r.row.rep]); D.rep[norm(r.row.company)] = r.row.rep; list(); } draw();
     function say(t, k, more) { clear(st); st.className = 'st ' + (k || ''); st.textContent = t; if (more) st.appendChild(more); }
     cp = btn('k', 'Copy number', function () { var ok = function () { cp.textContent = 'Copied'; }; if (navigator.clipboard) navigator.clipboard.writeText(no).then(ok, function () { say(no); }); else say(no); });
-    pk.type = 'file'; pk.accept = '.pdf,.xlsx,.xls'; pk.hidden = true; pk.setAttribute('aria-label', 'Add a file'); pk.addEventListener('change', function () { if (pk.files[0]) up(pk.files[0]); });
-    function up(f) { sendFile(no, f, say, function (x) { put(x.row); }); }
+    pk.type = 'file'; pk.accept = '.pdf,.xlsx,.xls'; pk.hidden = true; pk.setAttribute('aria-label', 'Add a file'); pk.addEventListener('change', function () { var f = pk.files[0]; pk.value = ''; if (f) up(f); });
+    function up(f) { sendFile(no, f, ub, function (x) { put(x.row); }, function (on) { ab.disabled = on; }); }
+    ab = btn('', 'Add a file', function () { pk.click(); });
     add(box, el('h2', null, 'Saved' + (r.again ? ' before' : '') + ': ' + r.row.company), add(el('div', 'num'), el('b', null, S.shortNo(no)), el('span', null, 'Write this number in the Excel file: ' + no)),
       r.notSigned ? el('div', 'say', 'It is saved as Quoted, but not yet as Signed: ' + r.notSigned + ' Open its row below and choose Signed.') : null,
-      add(el('div', 'acts'), cp, btn('', 'Add a file', function () { pk.click(); }), pk, btn('', 'Add another contract', function () { closeForm(); openForm(); }), btn('', 'Close', function () { fresh = ''; closeForm(); draw(); })), st);
+      add(el('div', 'acts'), cp, ab, pk, btn('', 'Add another contract', function () { closeForm(); openForm(); }), btn('', 'Close', function () { fresh = ''; closeForm(); draw(); })), st, ub);
     if (file) up(file); box.scrollIntoView({ block: 'nearest' });
   }
   function list() { var d = $('cust') || document.body.appendChild(el('datalist')); d.id = 'cust'; clear(d); D.cust.forEach(function (c) { var o = el('option'); o.value = c[0]; d.appendChild(o); }); }
