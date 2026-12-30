@@ -119,6 +119,7 @@
     var other = input('', 16, 'Other amount'); other.className = 'oth'; other.inputMode = 'decimal'; other.placeholder = 'Amount';
     function steps(total) {
       var l = d.steps.map(function (s, i) { return { k: 's' + i, label: s.label, amount: s.amount }; }); total = r2(total - (d.less || 0));   // a trade-in is not paid by bank
+      l = l.filter(function (s) { return s.amount <= total + 0.004; });   // an instalment with interest above the contract amount cannot be asked for here
       if (!l.some(function (s) { return Math.abs(s.amount - total) < 0.005; })) l.push({ k: 'full', label: 'Full payment', amount: total }); l.push({ k: 'other', label: 'Other amount' }); return l;
     }
     function read() {   // what stands in the form now
