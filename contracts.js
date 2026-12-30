@@ -260,7 +260,7 @@
         hb.appendChild(x);
       });
     }
-    add(td, removal()); drawFiles(); load(); return P;
+    P.reload = load; add(td, removal()); drawFiles(); load(); return P;
   }
   var NAME = { rep: 'Sales rep', port: 'Port / delivery', note: 'Notes', dep: 'Deposit', signed: 'Signed on', company: 'Customer', item: 'Machine / item', date: 'Contract date', status: 'Status', amount: 'Amount', currency: 'Currency' };
   function when(at) { var d = new Date(at); return isNaN(d) ? '' : d.toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ''); }
@@ -299,7 +299,9 @@
     var k = id || newId(), stop = function () {}, rd = new FileReader();
     function result(ok, title, text, more) {
       stop(); clear(box); box.className = 'up ' + (ok ? 'ok' : 'bad'); add(box, el('b', null, (ok ? '✓ ' : '✕ ') + title), el('span', null, text), more);
-      if (!box.isConnected) { if (ok) said(short(no) + ': ' + title + ' ' + f.name); else msg(short(no) + ': ' + title + ' ' + text); }   // the row was closed meanwhile
+      if (box.isConnected) return;   // else the row was closed meanwhile: the result stands at the top, and the row reads its files again when it is open once more
+      if (ok) said(short(no) + ': ' + title + ' ' + f.name); else msg(short(no) + ': ' + title + ' ' + f.name + '. Please open the contract and look at its files.');
+      if (panel && open === no && panel.reload) panel.reload();
     }
     function again(id2) { return btn('sm', 'Try again', function () { sendFile(no, f, box, done, busy, id2); }); }
     if (f.size > MAX) { result(false, 'File not added.', f.name + ' is too large: ' + size(f.size) + ' (6 MB at most).'); return; }
@@ -330,16 +332,16 @@
       var b = new Blob([a], { type: r.type }); b.name = r.name; return b;
     });
   }
-  function link(b) { var u = URL.createObjectURL(b); setTimeout(function () { URL.revokeObjectURL(u); }, 600000); return u; }
-  function save(b, name) { var l = el('a'); l.href = link(b); l.download = name; document.body.appendChild(l); l.click(); l.remove(); }
+  function drop(u) { setTimeout(function () { URL.revokeObjectURL(u); }, 600000); }
+  function save(b, name) { var l = el('a'); l.href = URL.createObjectURL(b); drop(l.href); l.download = name; document.body.appendChild(l); l.click(); l.remove(); }
   function preview(title, name, get) {   // a computer: over the page. A phone shows only the first page of a PDF inside a page, so there it gets its own tab
     var big = navigator.pdfViewerEnabled !== false && window.matchMedia('(min-width:761px) and (pointer:fine)').matches, w = big ? null : window.open('', '_blank');
-    var d = el('dialog', 'pv'), body = el('div', 'pb'), acts = el('span', 'pa'), stop = function () {}; add(d, add(el('div', 'ph'), el('b', null, title), acts, btn('sm', 'Close', function () { d.close(); })), body); d.setAttribute('aria-label', 'Preview: ' + title);
-    d.addEventListener('close', function () { stop(); d.remove(); }); document.body.appendChild(d); d.showModal(); go();
+    var d = el('dialog', 'pv'), body = el('div', 'pb'), acts = el('span', 'pa'), stop = function () {}, u = ''; if (w) try { w.document.title = title; w.document.body.textContent = 'Opening the file…'; } catch (e) {} add(d, add(el('div', 'ph'), el('b', null, title), acts, btn('sm', 'Close', function () { d.close(); })), body); d.setAttribute('aria-label', 'Preview: ' + title);
+    d.addEventListener('close', function () { stop(); if (u) drop(u); d.remove(); }); document.body.appendChild(d); d.showModal(); go();
     function go() {
       var box = el('div'); clear(body).appendChild(box); stop = bar(box, 'Opening the file…', 'Please wait');
       get().then(function (b) {
-        stop(); if (!d.open) { if (w) w.close(); return; } var u = link(b);
+        stop(); if (!d.open) { if (w) w.close(); return; } u = URL.createObjectURL(b);
         if (w && !w.closed) { w.location.replace(u); d.close(); return; }
         var t = el('a', 'btn sm', 'Open in a new tab'), l = el('a', 'btn sm', 'Download'); t.href = l.href = u; t.target = '_blank'; l.download = name || b.name || 'contract.pdf'; clear(acts); add(acts, t, l); clear(body);
         if (big) { var fr = el('iframe'); fr.title = title; fr.src = u; body.appendChild(fr); } else body.appendChild(el('div', 'empty', 'The file is ready. Press Open in a new tab.'));

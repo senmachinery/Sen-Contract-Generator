@@ -296,6 +296,8 @@ def upload_bar(br):
     ids = [b["requestId"] for a, b in e.calls if a == "ctr_file"]; assert len(ids) == 2 and ids[0] == ids[1]
     # the row is closed while it is on its way: the result stands at the top
     p.evaluate("(ms) => { const f = window.fetch; window.fetch = (u, i) => i && String(i.body).includes('ctr_file') ? new Promise(r => setTimeout(r, ms)).then(() => f(u, i)) : f(u, i); }", 1500); p.set_input_files(pick, dict(name="two.pdf", mimeType="application/pdf", buffer=f["buffer"] + b" ")); p.wait_for_selector(".up [role=progressbar]"); e.row("27-0003").locator("button").click(); p.wait_for_selector("#msg.good:has-text('File added. two.pdf')")
+    # closed and opened again while it is on its way: the row shows the new file too
+    e.open("27-0003"); n = p.locator("tr.ed .fi").count(); p.set_input_files(pick, dict(name="three.pdf", mimeType="application/pdf", buffer=f["buffer"] + b"  ")); p.wait_for_selector(".up [role=progressbar]"); e.row("27-0003").locator("button").click(); e.row("27-0003").locator("button").click(); p.wait_for_selector("tr.ed .fi:has-text('three.pdf')"); assert p.locator("tr.ed .fi").count() == n + 1; e.row("27-0003").locator("button").click()
     e.open("27-0003"); e.broken["ctr_fileGet"] = ["down"]
     if p.evaluate("navigator.pdfViewerEnabled !== false && matchMedia('(pointer:fine)').matches"):
         p.locator("tr.ed .fi .btn").first.click(); p.wait_for_selector("dialog .up.bad:has-text('Could not open the file.')"); p.click("dialog .up.bad .btn"); p.wait_for_selector("dialog iframe"); p.click("dialog button:has-text('Close')"); e.until("!document.querySelector('dialog')")
