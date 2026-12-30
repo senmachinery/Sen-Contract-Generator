@@ -87,7 +87,7 @@ class Fake(fd.Fake):
             if action == "mon_old":
                 return dict(ok=True, check=[], done=[], today=DAY) if role in ("payer", "both", "admin") else self.forbid()
             if action == "bank_get":
-                return dict(ok=True, today=DAY, day="", count=0) if role == "admin" else self.forbid()
+                return dict(ok=True, today=DAY, lines=[dict(id="", currency=c, name="", day="", ask=0) for c in ("MYR", "USD", "SGD")]) if role == "admin" else self.forbid()
             if action == "mon_of":
                 return dict(ok=True, deals=[], invoices={}, later=False) if role in ("payer", "both", "clerk", "admin") else self.forbid()
             if action == "mon_words":

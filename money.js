@@ -1,4 +1,4 @@
-/* Sen money.js v1.0 (2026-12-29) - money.html: one line of the bank is typed once; the page finds the contract or invoice it is for, one press says yes.
+/* Sen money.js v1.1 (2026-12-30: the bank balance stands at the top, bank.js) v1.0 (2026-12-29) - money.html: one line of the bank is typed once; the page finds the contract or invoice it is for, one press says yes.
  *   money.html                 a new one            money.html?for=<contract or invoice no.>   from a line of "Waiting for money"
  *   money.html?id=<receipt>    one that is not matched yet, or one to look at
  * Backend: Money.js (v11.27), which decides who may and checks everything again. Every saving carries its own id: pressing twice, or again after a lost answer, never
@@ -8,7 +8,7 @@
   var S = window.Sen, A = window.Auth, main = document.getElementById('main'), Q = new URLSearchParams(location.search);
   var CURS = ['MYR', 'USD', 'SGD'], WHY = ['Wrong amount or date', 'Entered twice', 'It never came in', 'Payment came back', 'Other'], CAP = { MYR: 150, USD: 60, SGD: 60 };   // CAP: as in Money.js
   var UNSURE = 'Not sure if it saved (no clear answer). Please press the button again: nothing is recorded twice.';
-  var F, rec = null, fits = null, view = 'fit', found = null, pick = null, said = null, list = null, listErr = '', all = false, open = {}, busy = false, seq = 0, timer = 0, U = {}, want = '', aim = null, older = false, old = null, bank = null;
+  var F, rec = null, fits = null, view = 'fit', found = null, pick = null, said = null, list = null, listErr = '', all = false, open = {}, busy = false, seq = 0, timer = 0, U = {}, want = '', aim = null, older = false, old = null, bank = null, bankAt = null;
   // rec = the saved receipt that is being matched (null: a new one); said = what the last press did; pick = the contract chosen by hand
 
   /* ---------- helpers ---------- */
@@ -120,7 +120,7 @@
     if (!rec && t) body.to = t; if (same) body.same = true;
     busy = true; lock(true); tell('Saving…');
     api('POST', rec ? 'mon_match' : 'mon_add', body).then(function (r) {
-      busy = false; lock(false); forget(); said = { r: r.receipt, t: r.again ? 'It was saved before.' : 'Saved.' }; put(r.receipt); reset(r.receipt.left > 0 && r.receipt.parts.length ? r.receipt : null); window.scrollTo(0, 0);
+      busy = false; lock(false); forget(); said = { r: r.receipt, t: r.again ? 'It was saved before.' : 'Saved.' }; put(r.receipt); reset(r.receipt.left > 0 && r.receipt.parts.length ? r.receipt : null); if (bankAt) bankAt.load(); window.scrollTo(0, 0);
     }, function (e) {
       busy = false; lock(false); if (isAuth(e)) return;
       if (lost(e)) { tell(UNSURE, true); return; }
@@ -165,7 +165,7 @@
     var why = choose(p ? ['Wrong contract or invoice'] : WHY, 'Why?', 'Why is it undone'), err = S.el('div', 'p-bad'), b = S.button('p-b k', p ? 'Choose another contract' : 'Undo this payment', function () {
       if (!why.value) { err.textContent = 'Please choose why.'; return; }
       var q = { id: r.id, why: why.value }; if (p) q.partId = p.id; b.disabled = true; err.textContent = '';
-      api('POST', 'mon_undo', q).then(function (x) { forget(); put(x.receipt); if (said && said.r.id === r.id) said = null; if (p) { said = null; reset(x.receipt); window.scrollTo(0, 0); } else if (rec && rec.id === r.id) reset(null); else { draw(); if (!rec) look(true); } }, function (e) { b.disabled = false; if (!isAuth(e)) err.textContent = lost(e) ? UNSURE : 'Not saved: ' + e.message; });
+      api('POST', 'mon_undo', q).then(function (x) { forget(); put(x.receipt); if (bankAt) bankAt.load(); if (said && said.r.id === r.id) said = null; if (p) { said = null; reset(x.receipt); window.scrollTo(0, 0); } else if (rec && rec.id === r.id) reset(null); else { draw(); if (!rec) look(true); } }, function (e) { b.disabled = false; if (!isAuth(e)) err.textContent = lost(e) ? UNSURE : 'Not saved: ' + e.message; });
     });
     d.appendChild(S.add(S.el('div', 'p-stack'), S.el('div', 'p-m w', p ? 'The money did come in, but it is for another contract or invoice.' : 'Only when the money never came in, or was typed wrong. The line stays in the list, crossed out.'), p ? null : why, err, b, S.button('p-b', 'Keep it', function () { this.parentNode.remove(); }))); if (p) why.value = 'Wrong contract or invoice'; why.addEventListener('change', function () { err.textContent = ''; });
   }
@@ -187,8 +187,9 @@
   function draw() {
     S.clear(main); U = {}; var p = S.el('section', 'p-one'), a, c, d, n;
     if (said) {
-      var r = said.r, x = r.parts[r.parts.length - 1]; p.appendChild(S.add(S.el('div', 'p-c p-done'), S.add(S.el('div', 'p-row'), S.add(S.el('span', 'p-tx'), S.el('span', 'p-t p-ok', said.t), S.el('span', 'p-m w', m(r.currency, r.amount) + ' · ' + S.day(r.date) + ' · ' + (r.left ? (x ? m(r.currency, r.left) + ' is not matched yet' : 'Not matched yet') : usedFor(r)))), S.button('p-b', 'Undo', function () { open[r.id] = true; all = true; drawList(); U.list.scrollIntoView(); }))));
+      var r = said.r, x = r.parts[r.parts.length - 1], q = S.el('div'); S.add(p, S.add(S.el('div', 'p-c p-done'), S.add(S.el('div', 'p-row'), S.add(S.el('span', 'p-tx'), S.el('span', 'p-t p-ok', said.t), S.el('span', 'p-m w', m(r.currency, r.amount) + ' · ' + S.day(r.date) + ' · ' + (r.left ? (x ? m(r.currency, r.left) + ' is not matched yet' : 'Not matched yet') : usedFor(r)))), S.button('p-b', 'Undo', function () { open[r.id] = true; all = true; drawList(); U.list.scrollIntoView(); }))), q);
     }
+    if (bankAt) bankAt.slot(said && said.r.id, q);   // "Is this payment already in the balance you typed?" stands right below "Saved."
     if (rec) {
       S.add(p, S.el('h1', null, 'Find the contract'), box([S.row(m(rec.currency, rec.left) + ' · ' + S.day(rec.date), (rec.left < rec.amount ? 'The rest of ' + m(rec.currency, rec.amount) + ' · ' : '') + (rec.name ? 'Name on slip: ' + rec.name : 'No name on the slip'))]));
     } else {
@@ -201,11 +202,11 @@
       d.addEventListener('input', function () { F.date = d.value; day(); }); n.addEventListener('input', function () { F.name = n.value; look(); });
       S.add(p, S.add(S.el('div', 'p-pair'), field('Amount in the bank', a), field('Currency', c)), dl, field('Name on the bank slip (optional)', n));
     }
-    U.fits = S.el('div'); U.list = S.el('div'); S.add(main, S.add(p, U.fits, U.list), old, bank); old.hidden = !!rec; if (bank) bank.hidden = !!rec; drawFits(); drawList(); if (said && !rec) return; if (a && !F.amount && !S.phone()) a.focus({ preventScroll: true });
+    U.fits = S.el('div'); U.list = S.el('div'); S.add(main, bank, S.add(p, U.fits, U.list), old); old.hidden = !!rec; if (bank) bank.hidden = !!rec; drawFits(); drawList(); if (said && !rec) return; if (a && !F.amount && !S.phone()) a.focus({ preventScroll: true });
   }
   function begin(u) {
     if (u.canRecordPayments !== true || u.role !== 'admin' && u.role !== 'sales') { S.clear(main).appendChild(note('Not available for your account.', true)); return; }
-    old = S.el('section', 'p-one'); F = blank(); want = (Q.get('for') || '').slice(0, 60); draw(); loadList(); window.SenOld.start(old, { done: true }); if (window.SenBank.may(u)) { bank = S.el('section', 'p-one'); main.appendChild(bank); window.SenBank.history(bank, !!Q.get('bank')); }
+    old = S.el('section', 'p-one'); F = blank(); want = (Q.get('for') || '').slice(0, 60); if (window.SenBank.may(u)) { bank = S.el('section', 'p-one'); bankAt = window.SenBank.panel(bank, !!Q.get('bank')); } draw(); loadList(); window.SenOld.start(old, { done: true });
     if (want) api('GET', 'mon_find', { q: want }).then(function (r) { var x = r.targets.filter(function (y) { return y.contractNo === want || y.invoiceNo === want; })[0]; if (!x || F.amount || rec) return; if (x.invoiceNo) want = x.invoiceNo; F.cur = x.currency; if (x.want > 0) { aim = x; F.amount = plain(x.want); } draw(); look(true); }, function () {});
   }
   main.addEventListener('input', function () { if (U.say && !busy) S.clear(U.say); });   // an error, or a question about the old amount, goes away as soon as something is changed

@@ -57,8 +57,11 @@ def post(who, **body):   # straight to the backend, as if done before
     return r
 
 
-def bank(who="keeper", rev=0, date="2027-01-15", accounts=(("North MYR", "MYR", 412000), ("North USD", "USD", 85000.5), ("South SGD", "SGD", -1200))):
-    return post(who, action="bank_save", rev=rev, date=date, accounts=[dict(name=n, currency=c, amount=a) for n, c, a in accounts])
+def bank(who="keeper", date="2027-01-15", cur=(("MYR", 412000), ("USD", 85000.5), ("SGD", -1200))):   # the balances are typed, one after the other
+    r = dict(rev=0, lines=[])
+    for c, a in cur:
+        r = post(who, action="bank_save", rev=r["rev"], account="".join(x["id"] for x in r["lines"] if x["currency"] == c), currency=c, amount=a, date=date)
+    return r
 
 
 def came(amount, cur, no=None, name="", date="2027-01-15", who="payer"):
@@ -318,34 +321,67 @@ def older_contracts(br):
     e = Env(br, "clerk", PHONE, "find.html?q=suria", seed=lambda: came(70000, "USD", "26-2700")); assert "may not be here" in e.text("#f-mon"), "not entered yet: as before"; e.end()
 
 
+def bank_file():
+    return json.loads(back("/drive", b"{}")).get("text") or ""
+
+
+def kept(e):
+    return e.p.evaluate("JSON.stringify([Object.values(localStorage), Object.values(sessionStorage), location.href])")
+
+
 @test
 def bank_balance(br):
     for opt, name in BOTH:
-        e = Env(br, "keeper", opt, "home.html", only=["27-0012"]); e.p.wait_for_selector("#bank .p-row"); assert "Bank balance Only you and Max see this Not entered yet" in e.text("#bank"), e.text("#bank")
-        e.p.get_by_role("button", name="Update the bank balance").click(); e.p.get_by_label("Name of the account").fill("North MYR"); e.p.get_by_label("Currency of the account").select_option("MYR"); e.p.get_by_label("Amount").fill("412,000"); e.press("Add an account")
-        e.p.get_by_label("Name of the account").nth(1).fill("Main 80012345"); e.p.get_by_label("Currency of the account").nth(1).select_option("USD"); e.p.get_by_label("Amount").nth(1).fill("-85000.50"); e.press("Save"); e.say("Please do not type the account number"); e.p.get_by_label("Name of the account").nth(1).fill("North USD")
-        e.fits(); e.shot("15_bank_first_time_" + name); e.press("Save"); e.say("2 accounts"); assert "Friday 15 Jan" in e.text("#bank") and "412" not in e.text("#bank"), e.text("#bank"); e.shot("16_home_angelina_bank_" + name)
-        e.p.get_by_role("button", name="Update the bank balance").click(); a = e.p.get_by_label("North USD in USD"); assert a.input_value() == "-85,000.50"; a.fill("12x"); e.press("Save"); e.say("Please check the amount of North USD"); a.fill("90,000.25"); assert not e.p.locator("#bank .p-bad").count(), "the error goes away"; e.fits(); e.shot("17_bank_update_" + name)
-        bank("admin", 1, accounts=()) if False else None; e.broken["bank_save"] = ["lost"]; e.press("Save"); e.say("Not sure if it saved"); e.press("Save"); e.p.wait_for_selector("#bank .p-in", state="detached"); assert json.loads(back("/drive", b"{}"))["text"].count('"by"') == 2, "saved once"
-        kept = e.p.evaluate("JSON.stringify([Object.values(localStorage), Object.values(sessionStorage), location.href])"); assert not re.search("412|90000|90,000|North", kept), "nothing kept in the browser"; e.end()
-    e = Env(br, "keeper", PHONE, "home.html", only=["27-0012"], seed=lambda: bank(date="2027-01-06")); e.say("Last updated 6 Jan"); assert not re.search("overdue|late\\b", e.text(), re.I); e.end()
+        e = Env(br, "keeper", opt, "home.html", only=["27-0012"]); t = e.text("#bank"); assert "Bank balance Update Ringgit Not entered yet US dollar Not entered yet Singapore dollar Not entered yet" in t, t; e.p.locator("#bank .p-h a").click(); e.p.wait_for_selector("h2:has-text('Bank balance')"); e.say("MYR"); e.p.wait_for_timeout(600)
+        t = e.text(); assert t.index("Bank balance") < t.index("Money came in") and "Only you and Max see this MYR Ringgit · Not entered yet Update USD US dollar · Not entered yet Update SGD Singapore dollar · Not entered yet Update" in t, t; e.fits(); e.shot("15_bank_first_time_" + name)
+        up = lambda c: e.p.get_by_role("button", name="Update " + c); amt = e.p.get_by_label("Balance in the bank"); up("US dollar").click(); assert "Date of this balance: 15 Jan" in e.text(); amt.fill("12x"); e.press("Save"); e.say("Please check the amount"); amt.fill("-85,000.50"); assert not e.p.locator(".p-bad:not(:empty)").count(), "the error goes away"; e.fits(); e.shot("16_bank_update_" + name)
+        e.broken["bank_save"] = ["lost"]; e.press("Save"); e.say("Not sure if it saved"); e.press("Save"); amt.wait_for(state="detached"); e.say("USD -85,000.50"); assert bank_file().count('"n":') == 1, "saved once"
+        up("Ringgit").click(); amt.fill("412000"); e.p.get_by_label("Date of this balance").fill("2027-01-13"); assert "Date of this balance: 13 Jan" in e.text(); e.press("Save"); e.say("MYR 412,000"); t = e.text(); assert "Ringgit · Typed 13 Jan Update" in t and "US dollar · Typed 15 Jan Update" in t and "Singapore dollar · Not entered yet" in t, t
+        up("Ringgit").click(); amt.fill("5"); e.p.get_by_label("Date of this balance").fill("2027-01-02"); e.press("Save"); e.say("The balance of 13 Jan is newer, so that one still counts."); assert "MYR 412,000" in e.text(); up("Ringgit").click(); up("US dollar").click(); assert amt.count() == 2, "two forms, each its own"; e.press("Cancel"); e.press("Cancel"); assert not amt.count()
+        e.press("Show"); e.say("by Keeper, 15 Jan"); t = e.text(); assert t.index("MYR 5 · 2 Jan") < t.index("MYR 412,000 · 13 Jan") < t.index("USD -85,000.50 · 15 Jan"), t; e.p.locator("button.p-row", has_text="MYR 412,000").click(); e.press("Undo this balance"); e.press("Undo it"); e.say("Please choose why."); e.p.locator(".p-stack select").select_option("Wrong amount"); assert "Please choose why." not in e.text(); e.fits(); e.shot("20_bank_history_" + name); e.press("Undo it"); e.say("undone by Keeper: Wrong amount"); t = e.text(); assert "MYR 5 Ringgit · Typed 2 Jan" in t and "USD -85,000.50 US dollar · Typed 15 Jan" in t, t
+        e.go("home.html"); t = e.text("#bank"); assert "Ringgit Last update 2 Jan Not updated today US dollar Last update 15 Jan Updated today Singapore dollar Not entered yet" in t and not re.search("85,000|overdue|late\\b", e.text(), re.I) and not e.p.locator("#bank .p-bad").count(), t; e.fits(); e.shot("17_home_angelina_bank_" + name)
+        assert not re.search("412|85000|85,000", kept(e)), "nothing kept in the browser"; e.end()
     for opt, name in BOTH:
-        e = Env(br, "admin", opt, "home.html", seed=lambda: (bank(), came(2100, "MYR", None, "LIM TK"))); e.p.wait_for_selector("#cash .p-row"); e.p.wait_for_selector("#unm:not([hidden]) .p-row"); assert "Cash in bank History 15 Jan 3 accounts ••••••" in e.text("#cash") and not re.search("412|85,000", e.text()) and [c[1].get("what") for c in e.calls if c[0] == "bank_get"] == ["day"], e.text("#cash")
-        assert "MYR 2,100 · 15 Jan Name on slip: LIM TK" in e.text("#unm"); e.shot("18_home_max_dots_" + name); e.p.locator("#cash .p-row").click(); e.say("All together"); t = e.text("#cash"); assert "North USD USD 85,000.5" in t and "South SGD SGD -1,200" in t and "about MYR 752,585" in t and "1 USD = MYR 4.0512 · 1 SGD = MYR 3.1405 · rate of today, 15 Jan" in t, t
-        assert e.p.evaluate("[...document.querySelectorAll('#cash .p-m')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => [x.textContent, x.scrollWidth, x.clientWidth])") == [], "cut"
-        e.fits(); e.shot("19_home_max_cash_" + name); e.p.locator("#cash .p-row").first.click(); assert "412" not in e.text("#cash"); e.p.locator("#cash a").click(); e.p.wait_for_selector("h2:has-text('Bank balance')"); e.say("by Keeper, 15 Jan"); e.p.locator(".p-row", has_text="by Keeper").click(); e.fits(); e.shot("20_bank_history_" + name)
-        e.press("Undo this update"); e.press("Undo it"); e.say("Please choose why."); e.p.locator(".p-stack select").select_option("Wrong amount"); e.press("Undo it"); e.say("undone by Max"); e.end()
-    e = Env(br, "admin", PHONE, "home.html", only=["27-0012"]); assert not e.p.locator("#unm").is_visible() and "Not entered yet." in e.text("#cash"), e.text(); back("/drive", b'{"sheet":{"access":"PRIVATE","editors":["a@example.invalid","b@example.invalid","r@p.iam.gserviceaccount.com"],"viewers":[]}}'); e.go("home.html"); t = e.text("#cash"); assert "2 other people can open the contract Sheet" in t and "remove them." in t and "Try again" not in t and not e.p.locator("#cash .p-bad").count() and "@" not in t, t; e.fits(); e.shot("21_home_max_gate_phone"); e.end()
-    e = Env(br, "keeper", PHONE, None, only=["27-0012"], seed=bank); back("/drive", b'{"sheet":{"access":"PRIVATE","editors":["a@example.invalid"],"viewers":[]}}'); e.go("home.html"); assert "Max has to finish the setup first." in e.text("#bank") and not e.p.locator("#bank button").count(), e.text("#bank"); e.shot("22_home_angelina_gate_phone"); e.end()
+        e = Env(br, "admin", opt, "home.html", seed=lambda: (bank(date="2027-01-14"), came(2100, "MYR", None, "LIM TK"))); e.p.wait_for_selector("#cash .p-row"); e.p.wait_for_selector("#unm:not([hidden]) .p-row"); assert "Cash in bank History 3 accounts MYR 14 Jan · USD 14 Jan · SGD 14 Jan ••••••" in e.text("#cash") and not re.search("412|414|85,000", e.text()) and [c[1].get("what") for c in e.calls if c[0] == "bank_get"] == ["day"], e.text("#cash")
+        assert "MYR 2,100 · 15 Jan Name on slip: LIM TK" in e.text("#unm"); e.shot("18_home_max_dots_" + name); e.p.locator("#cash .p-row").click(); e.say("All together"); t = e.text("#cash"); assert "Ringgit Typed 14 Jan: MYR 412,000 · Came in since: MYR 2,100 MYR 414,100 US dollar Typed 14 Jan USD 85,000.50 Singapore dollar Typed 14 Jan SGD -1,200" in t and "about MYR 754,685" in t and "1 USD = MYR 4.0512 · 1 SGD = MYR 3.1405 · rate of today, 15 Jan" in t, t
+        assert e.p.evaluate("[...document.querySelectorAll('#cash .p-m')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => [x.textContent, x.scrollWidth, x.clientWidth])") == [], "cut"; assert not re.search("412|414|85000|85,000", kept(e))
+        e.fits(); e.shot("19_home_max_cash_" + name); e.p.locator("#cash .p-row").first.click(); assert "414" not in e.text("#cash"); e.p.locator("#cash a").click(); e.p.wait_for_selector("h2:has-text('Balances typed before')"); e.say("by Keeper, 15 Jan"); e.end()
+    e = Env(br, "admin", PHONE, "home.html", only=["27-0012"]); assert not e.p.locator("#unm").is_visible() and "MYR not entered yet · USD not entered yet · SGD not entered yet" in e.text("#cash"), e.text(); e.p.locator("#cash .p-row").click(); e.say("Singapore dollar"); assert "All together" not in e.text("#cash") and "NaN" not in e.text() and "undefined" not in e.text(), e.text("#cash"); back("/drive", b'{"sheet":{"access":"PRIVATE","editors":["a@example.invalid","b@example.invalid","r@p.iam.gserviceaccount.com"],"viewers":[]}}'); e.go("home.html"); t = e.text("#cash"); assert "2 other people can open the contract Sheet" in t and "remove them." in t and "Try again" not in t and not e.p.locator("#cash .p-bad").count() and "@" not in t, t; e.fits(); e.shot("21_home_max_gate_phone"); e.end()
+    e = Env(br, "keeper", PHONE, None, only=["27-0012"], seed=bank); back("/drive", b'{"sheet":{"access":"PRIVATE","editors":["a@example.invalid"],"viewers":[]}}'); e.go("home.html"); assert "Max has to finish the setup first." in e.text("#bank") and not e.p.locator("#bank button").count(), e.text("#bank"); e.shot("22_home_angelina_gate_phone"); e.go("money.html"); assert "Max has to finish the setup first." in e.text() and "Money came in" in e.text(); e.end()
     for who in ("payer", "clerk", "sales", "agent"):
         e = Env(br, who, PHONE, "home.html", only=["27-0012"], seed=bank); assert not e.count("bank_get") and "Bank balance" not in e.text() and "Cash" not in e.text(), (who, e.text()); e.end()
-    e = Env(br, "payer", PHONE, "money.html", only=["27-0012"], seed=bank); assert "Bank balance" not in e.text() and not e.count("bank_get"); e.end()
     e = Env(br, "keeper", PHONE, None, only=["27-0012"], seed=bank); back("/drive", b'{"bank":{"viewers":["x"]}}'); e.go("home.html"); e.say("is shared with somebody"); e.end()
 
 
 @test
+def bank_and_a_payment_of_the_same_day(br):
+    ask = "is this payment already in the balance you typed?"
+    for (opt, name), press, end in ((BOTH[0], "No, add it", "USD 115,000.50 US dollar · Typed 15 Jan: USD 85,000.50 · Came in since: USD 30,000 Update"), (BOTH[1], "Yes, it is in", "USD 85,000.50 US dollar · Typed 15 Jan Update")):
+        e = Env(br, "keeper", opt, only=["27-0012"], seed=bank); e.fill("30000"); e.press("Yes"); e.say("Saved."); e.p.wait_for_selector(".p-ask"); t = e.text(); assert t.count(ask) == 1 and t.index("Saved.") < t.index("USD 30,000 of 15 Jan: " + ask) < t.index("Recorded") and "USD 85,000.50 US dollar · Typed 15 Jan · 1 payment is waiting for an answer, not added yet Update" in t, t; e.fits(); e.shot("24_same_day_question_" + name)
+        e.go("home.html"); assert "Last update 15 Jan · 1 payment is waiting for an answer Updated today" in e.text("#bank"), e.text("#bank"); e.go("money.html"); assert e.text().count(ask) == 1 and not e.p.locator(".p-ask").count(), "now it stands at the balance"; e.fits(); e.shot("25_question_at_the_balance_" + name)
+        e.broken["bank_in"] = ["lost"]; e.press(press); e.say("Not sure if it saved"); e.press(press); e.p.wait_for_selector("text=" + ask, state="detached"); assert end in e.text(), e.text(); assert bank_file().count('"in":') == 1
+        e.p.locator(".p-tx", has_text="USD 30,000 · 15 Jan").click(); e.press("Undo this payment"); e.p.locator(".p-stack select").select_option("Entered twice"); e.press("Undo this payment", 1); e.say("Undone by Keeper"); e.p.wait_for_timeout(500); assert "USD 85,000.50 US dollar · Typed 15 Jan Update" in e.text() and ask not in e.text(), e.text(); e.end()
+    e = Env(br, "keeper", PHONE, only=["27-0012"], seed=lambda: bank(date="2027-01-14")); e.fill("30000"); e.press("Yes"); e.say("Came in since: USD 30,000"); assert ask not in e.text() and "USD 115,000.50" in e.text(), "a later day: added without a question"; e.end()
+    e = Env(br, "keeper", PHONE, only=["27-0012"]); e.fill("30000"); e.press("Yes"); e.say("Saved."); e.p.wait_for_timeout(600); assert ask not in e.text() and "US dollar · Not entered yet" in e.text(), "no typed balance: no balance, no question"; e.end()
+    e = Env(br, "payer", PHONE, only=["27-0012"], seed=bank); e.fill("30000"); e.press("Yes"); e.say("Saved."); e.p.wait_for_timeout(600); assert not e.count("bank_get") and not re.search("bank balance|balance you|waiting for an answer|85,000", e.text(), re.I), e.text(); e.end()
+    e = Env(br, "keeper", PHONE, None, only=["27-0012"], seed=lambda: (bank(date="2027-01-14"), came(30000, "USD", "27-0012"))); back("/set", json.dumps(dict(sheet="MoneyIn", row=1, col=3, v="abc")).encode()); e.go("money.html"); t = e.text(); assert "Payments could not be added" in t and "USD 85,000.50 US dollar · Typed 14 Jan Update" in t and "115,000" not in t, t; e.fits(); e.shot("26_payments_unreadable_phone"); e.end()
+
+
+@test
+def bank_two_people_and_old_files(br):
+    e = Env(br, "keeper", PHONE, only=["27-0012"], seed=lambda: bank(cur=(("MYR", 1000), ("USD", 2000)))); e.p.get_by_role("button", name="Update US dollar").click(); amt = e.p.get_by_label("Balance in the bank"); amt.fill("2500"); f = json.loads(bank_file()); post("admin", action="bank_save", rev=f["rev"], account=f["accounts"][0]["id"], currency="MYR", amount=1111, date="2027-01-15")
+    e.press("Save"); e.say("Somebody else changed the balances meanwhile"); assert "MYR 1,111" in e.text() and "USD 2,000" in e.text() and amt.input_value() == "2500", "the newest are shown, what was typed is still there"; e.fits(); e.shot("27_two_people_phone"); e.press("Save"); e.say("USD 2,500"); assert "Somebody else" not in e.text() and "MYR 1,111" in e.text(); e.end()
+    x = lambda a, n, c, v: dict(a=a, name=n, cur=c, n=v); en = lambda i, d, l, **k: dict(dict(id=i, date=d, by="keeper:Keeper", at=d + "T02:00:00.000Z", list=l), **k)
+    one = dict(v=1, rev=2, accounts=[dict(id="a1", name="North USD", cur="USD", hidden=False)], entries=[en("b_1", "2027-01-13", [x("a1", "North USD", "USD", 900)]), en("b_2", "2027-01-14", [x("a1", "North USD", "USD", 9000)], undone=dict(by="admin:Max", at="2027-01-14T03:00:00.000Z", why="Wrong amount"))])
+    e = Env(br, "keeper", PHONE, None, only=["27-0012"]); back("/drive", json.dumps(dict(put=one)).encode()); e.go("money.html?bank=1"); e.say("undone by Max: Wrong amount"); t = e.text(); assert "MYR Ringgit · Not entered yet Update USD 900 US dollar · Typed 13 Jan Update SGD Singapore dollar" in t and "USD 900 · 13 Jan" in t and "USD 9,000 · 14 Jan" in t, t; e.end()
+    two = dict(v=1, rev=1, accounts=[dict(id="a1", name="North USD", cur="USD", hidden=False), dict(id="a2", name="South USD", cur="USD", hidden=False)], entries=[en("b_1", "2027-01-13", [x("a1", "North USD", "USD", 100), x("a2", "South USD", "USD", 200)])])
+    e = Env(br, "admin", PHONE, None, only=["27-0012"], seed=lambda: came(50, "USD")); back("/drive", json.dumps(dict(put=two)).encode()); e.go("home.html"); e.p.locator("#cash .p-row").click(); e.say("All together"); t = e.text("#cash"); assert "4 accounts" in t and "US dollar, North USD Typed 13 Jan · Payments are not added: there are several USD accounts USD 100" in t and "US dollar, South USD" in t and "about MYR 1,215" in t and "without MYR, SGD" in t, t; e.fits(); e.shot("28_two_usd_accounts_phone"); e.end()
+    e = Env(br, "keeper", PHONE, None, only=["27-0012"], seed=bank); old = json.dumps(dict(ok=True, today="2027-01-15", day="2027-01-15", count=2, rev=1, accounts=[])); e.ctx.route(re.compile("action=bank_get"), lambda r, q: r.fulfill(status=200, content_type="application/json", body=old)); e.go("home.html"); assert "The bank balance is being updated. Please try again in a few minutes." in e.text("#bank"); e.go("money.html"); assert "is being updated" in e.text() and "Money came in" in e.text(), "the page is newer than the backend: the rest works"; e.end()
+
+
+@test
 def the_rate(br):
-    e = Env(br, "admin", PHONE, "home.html", only=["27-0012"], seed=bank); e.rate = ""; go = lambda: (e.p.locator("#cash .p-row").first.click(), e.say("Total SGD"), e.p.wait_for_timeout(500)); go(); assert "about" not in e.text("#cash"), "no rate at all: no sum"
+    e = Env(br, "admin", PHONE, "home.html", only=["27-0012"], seed=bank); e.rate = ""; go = lambda: (e.p.locator("#cash .p-row").first.click(), e.say("Singapore dollar"), e.p.wait_for_timeout(500)); go(); assert "about" not in e.text("#cash"), "no rate at all: no sum"
     e.p.evaluate("k => localStorage.setItem(k, JSON.stringify({ day: '2027-01-11', rates: { MYR: 4, USD: 1 } }))", "sen_fx_rm"); e.go("home.html"); go(); t = e.text("#cash"); assert "about MYR 752,002" in t and "last known rate, 11 Jan · without SGD" in t, t; e.end()
     e = Env(br, "payer", PHONE, "money.html", only=FEW); e.fill("500", "SGD"); e.press("Search another"); e.p.fill("input[type=search] >> nth=-1", "27-0022"); e.p.wait_for_selector("button:has-text('Choose')"); e.press("Choose"); e.p.fill("main .p-in >> nth=-1", "500"); e.press("Save"); e.say("SGD 100.00 more")
     e.p.fill("main .p-in >> nth=-1", "300"); assert not e.p.locator(".p-ask").count(), "a question about the old amount goes away"; e.end()
