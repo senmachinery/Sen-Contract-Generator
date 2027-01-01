@@ -38,7 +38,7 @@ def keeper_moves_stock(br):
         e.shot("41_machines_" + name); p.click("#kinds button:has-text('Ink')"); p.wait_for_selector(".it:has-text('UV ink Cyan')"); assert "12.5 Kg" in e.text("#box"); p.click(".it .hd"); p.wait_for_selector(".lg b:has-text('Added')")
         p.click("text=− Out"); p.fill("[aria-label='How many']", "100"); p.fill("[aria-label='For whom']", "Tulip Label"); p.click(".mv .btn.go"); p.wait_for_selector(".mv .st.bad:has-text('Only 12.5 Kg')")
         p.fill("[aria-label='How many']", "2.5"); e.shot("42_out_" + name); p.keyboard.press("Enter"); p.wait_for_selector("#msg:has-text('UV ink Cyan: 10 Kg now.')"); p.wait_for_selector(".lg b:has-text('Out -2.5 → 10')"); assert "Tulip Label" in e.text(".lg"); e.shot("43_after_" + name)
-        p.click("text=Undo"); p.wait_for_selector("#msg:has-text('Undone.')"); p.wait_for_selector(".it:has-text('12.5')"); p.wait_for_selector(".lg .u:has-text('Out')"); assert p.locator(".lg button").count() == 1, e.text(".lg")
+        p.click("text=Undo"); p.click("text=Keep it"); p.click("text=Undo"); p.click("text=Yes, undo"); p.wait_for_selector("#msg:has-text('Undone.')"); p.wait_for_selector(".it:has-text('12.5')"); p.wait_for_selector(".lg .u:has-text('Out')"); assert p.locator(".lg button").count() == 1, e.text(".lg")
         p.click("text=Count"); p.fill("[aria-label='How many']", "0"); p.click(".mv .btn.go"); p.wait_for_selector("#msg:has-text('0 Kg now')"); p.wait_for_selector(".empty"); p.select_option("#f-st", "none"); p.wait_for_selector(".it"); e.fits() if name == "phone" else None; e.end()
 
 
@@ -54,7 +54,7 @@ def add_and_edit(br):
     for opt, name in BOTH:
         seed(); e = go(br, "clerk", opt); p = e.p; p.click("#kinds button:has-text('Spare parts')"); p.click("#add"); p.click("#form .btn.go"); p.wait_for_selector("#form .st.bad"); p.fill("#form [aria-label='What is it']", "Fuser"); p.fill("#form [aria-label='How many']", "3"); p.fill("#form [aria-label='Cost in RM, each']", "1,250.50")
         e.shot("44_add_" + name); e.fits() if name == "phone" else None; p.click("#form .btn.go"); p.wait_for_selector("#msg:has-text('Added: Fuser.')"); p.wait_for_selector(".it:has-text('Fuser') .in"); assert "1,250.50" in e.text(".it:has-text('Fuser') .dt"), e.text("#box")
-        p.click(".in .btn:has-text('Edit')"); p.fill(".mv [aria-label=Note]", "shelf 3"); p.click(".mv .btn.go"); p.wait_for_selector("#msg:has-text('Saved.')"); assert "shelf 3" in e.text(".in"); e.end()
+        p.click(".in .btn:has-text('Edit')"); p.fill(".mv [aria-label^=Note]", "shelf 3"); p.click(".mv .btn.go"); p.wait_for_selector("#msg:has-text('Saved.')"); assert "shelf 3" in e.text(".in"); e.end()
 
 
 @test
@@ -69,8 +69,24 @@ def two_people_and_lost_answers(br):
     seed(); e = go(br, "clerk"); p = e.p; p.click("#kinds button:has-text('Spare parts')"); p.click(".it .hd"); p.click("text=+ In"); p.fill("[aria-label='How many']", "5")
     i = back("/post", dict(who="admin", body=dict(action="stk_add", kind="part", name="x", qty=1, requestId="probe00001")))["item"]; assert i["qty"] == 1
     lst = p.evaluate("Auth.get('stk_list', {}).then(r => r.items.filter(x => x.name === 'Drum')[0])"); post("admin", action="stk_move", id=lst["id"], rev=lst["rev"], dir="out", qty=1)
-    p.click(".mv .btn.go"); p.wait_for_selector("#msg:has-text('Somebody changed this a moment ago')"); p.wait_for_selector(".it:has-text('10 Pcs')"); p.click("text=+ In"); p.fill("[aria-label='How many']", "5")
-    e.broken["stk_move"] = ["lost"]; p.click(".mv .btn.go"); p.wait_for_selector(".st.bad:has-text('Not sure if it was saved')"); p.click(".mv .btn.go"); p.wait_for_selector("#msg:has-text('15 Pcs now')"); e.end()
+    p.fill("[aria-label=Note]", "typed"); p.click(".mv .btn.go"); p.wait_for_selector(".mv .st.bad:has-text('there are 10 Pcs now')"); assert p.input_value("[aria-label=Note]") == "typed"
+    e.broken["stk_move"] = ["lost"]; p.click(".mv .btn.go"); p.wait_for_selector(".st.bad:has-text('Not sure if it was saved')"); p.click(".mv .btn.go"); p.wait_for_selector("#msg:has-text('15 Pcs now')")
+    p.click("text=− Out"); p.fill("[aria-label='How many']", "1,5"); p.click(".mv .btn.go"); p.wait_for_selector(".st.bad:has-text('write a number')"); p.fill("[aria-label='How many']", "1"); e.broken["stk_move"] = ["lost"]; p.click(".mv .btn.go"); p.wait_for_selector(".st.bad:has-text('Not sure')")
+    p.fill("[aria-label='How many']", "3"); p.click(".mv .btn.go"); p.wait_for_selector(".mv .st.bad:has-text('there are 14 Pcs now')"); p.click("text=Cancel"); e.end()   # another number is another saving, and the first one is told
+
+
+@test
+def two_people_edit(br):
+    seed(); e = go(br, "clerk"); p = e.p; p.click("#kinds button:has-text('Ink')"); p.click(".it .hd"); p.click(".in .btn:has-text('Edit')"); p.fill(".mv [aria-label=Model]", "X9")
+    it = p.evaluate("Auth.get('stk_list', {}).then(r => r.items.filter(x => x.name === 'UV ink Cyan')[0])"); post("admin", action="stk_edit", id=it["id"], rev=it["rev"], name="UV ink Cyan", code="INK-C", group="Ipuv", model="", unit="Kg", note="", cost=40, extra={})
+    p.click(".mv .btn.go"); p.wait_for_selector(".mv .st.bad:has-text('What you typed is still here')"); assert p.input_value(".mv [aria-label=Model]") == "X9" and p.input_value(".mv [aria-label='Cost in RM, each']") == "40"
+    p.click(".mv .btn.go"); p.wait_for_selector("#msg:has-text('Saved.')"); t = e.text(".it .dt"); assert "X9" in t and "40.00" in t, t; e.end()
+
+
+@test
+def removed_and_put_back(br):
+    seed(); e = go(br, "clerk"); p = e.p; p.click("#kinds button:has-text('Spare parts')"); p.click(".it .hd"); p.click("text=Remove this line"); p.fill("[aria-label=Why]", "typed twice"); p.click(".mv .btn.k"); p.wait_for_selector("#msg:has-text('Removed.')"); p.select_option("#f-st", "removed")
+    p.click(".it .hd"); assert p.locator(".in .btn").count() == 1; p.click("text=Put back in the list"); p.wait_for_selector("#msg:has-text('Back in the list.')"); p.wait_for_selector(".it:has-text('11 Pcs')"); e.end()
 
 
 @test

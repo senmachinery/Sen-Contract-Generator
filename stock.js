@@ -6,7 +6,7 @@
   'use strict';
   var A = window.Auth, S = window.Sen, el = S.el, add = S.add, clear = S.clear, $ = function (id) { return document.getElementById(id); };
   var KIND = { machine: ['Machines', 'Unit'], ink: ['Ink', 'Kg'], part: ['Spare parts', 'Pcs'] };
-  var WHAT = { add: 'Added', 'import': 'First list', 'in': 'In', out: 'Out', count: 'Counted', edit: 'Changed', check: 'Checked', remove: 'Removed', undo: 'Undone' };
+  var WHAT = { add: 'Added', 'import': 'First list', 'in': 'In', out: 'Out', count: 'Counted', edit: 'Changed', check: 'Checked', remove: 'Removed', back: 'Put back', undo: 'Undone' };
   var D = { items: [], may: false, today: S.today(), ok: false }, kind = 'machine', open = '', shown = 60, busy = 0;
 
   function btn(cls, text, fn) { return S.button('btn ' + cls, text, fn); }
@@ -21,18 +21,21 @@
   function msg(text, good) { var m = $('msg'); m.className = 'msg' + (good ? ' good' : ''); m.textContent = text || ''; m.hidden = !text; }
   function input(type, v, label) { var i = el('input'); i.type = type; i.value = v === undefined || v === null ? '' : v; i.autocomplete = 'off'; i.setAttribute('aria-label', label); return i; }
   function field(label, node, cls) { return add(el('div', 'f' + (cls ? ' ' + cls : '')), el('label', null, label), node); }
-  function toNum(s) { s = String(s).replace(/,/g, '').trim(); return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; }
+  function toNum(s) { s = String(s).trim(); return /^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(s) ? Number(s.replace(/,/g, '')) : NaN; }   // 1,500 is fine; 1,5 is asked again, never guessed
   function byId(id) { return D.items.filter(function (x) { return x.id === id; })[0]; }
   function put(item) { var i = D.items.indexOf(byId(item.id)); if (i < 0) D.items.push(item); else D.items[i] = item; }
 
-  // One saving. The same id is used again when the answer was lost, so nothing is saved twice.
-  function save(action, body, say, done, fields) {
+  // One saving. The same id is used again when the answer was lost, so nothing is saved twice; when something else is typed meanwhile it is another saving.
+  // changed(item): somebody else was faster. The form stays open with what was typed, and is told the newest.
+  function save(action, body, say, done, fields, changed) {
     if (busy) return;
+    var id = body.requestId, now; delete body.requestId; now = JSON.stringify(body); body.requestId = body._sent && body._sent !== now ? newId() : id; Object.defineProperty(body, '_sent', { value: now, writable: true, configurable: true, enumerable: false });
     busy++; say.className = 'st'; say.textContent = 'Saving…';
     A.post(action, body).then(function (r) {
       busy--;
       if (r && r.ok === true) { put(r.item); body.requestId = newId(); done(r.item); return; }
       var code = (r && r.code) || ''; if (code !== 'SERVER' && code !== 'BUSY') body.requestId = newId();
+      if (r && r.item && changed) { put(r.item); body.rev = r.item.rev; changed(r.item); return; }
       if (r && r.item) { put(r.item); draw(); msg(r.error); return; }
       say.className = 'st bad'; say.textContent = A.message(r);
       var f = fields && r && r.field && fields[r.field]; if (f) { f.classList.add('bad-f'); f.focus(); }
@@ -103,8 +106,9 @@
       if (!x.checked) { var ck = { id: x.id, rev: x.rev, requestId: newId() }; act.appendChild(btn('', 'Checked, this is right', function () { save('stk_check', ck, say, function () { draw(); }); })); }
       add(act, btn('', 'Edit', function () { show(details(x)); }), lnk('Remove this line', function () { show(remove(x)); }));
     }
+    if (D.may && x.state === 'removed') { var bk = { id: x.id, rev: x.rev, requestId: newId() }; act.appendChild(btn('k', 'Put back in the list', function () { save('stk_back', bk, say, function (i) { $('f-st').value = i.qty > 0 ? 'have' : 'all'; msg('Back in the list.', true); draw(); }); })); }
     var d = el('div', 'dt');
-    [['Group', x.group], ['Model', x.model], ['Code', x.code], ['Serial no.', x.extra.serial], ['Year', x.extra.year], ['Colours', x.extra.colours], ['Arrived', dmy(x.extra.arrived)], ['Supplier', x.extra.supplier], ['Supplier invoice', x.extra.invoice], ['Buying price', x.extra.price], [m ? 'Cost' : 'Cost per ' + x.unit, rm(x.cost)], ['Note', x.note]].forEach(function (r) { if (r[1]) d.appendChild(add(el('div'), el('span', null, r[0]), txt(r[1]))); });
+    [['Group', x.group], ['Model', x.model], ['Code', x.code], ['Serial no.', x.extra.serial], ['Year', x.extra.year], ['Colours', x.extra.colours], ['Arrived', dmy(x.extra.arrived)], ['Supplier', x.extra.supplier], ['Supplier invoice', x.extra.invoice], ['Buying price', x.extra.price], ['Tax paid', x.extra.tax], [m ? 'Cost' : 'Cost per ' + x.unit, rm(x.cost)], ['Note', x.note]].forEach(function (r) { if (r[1]) d.appendChild(add(el('div'), el('span', null, r[0]), txt(r[1]))); });
     add(p, act, say, slot, d, lg); history(x, lg, say); return p;
   }
   function history(x, box, say) {
@@ -117,9 +121,15 @@
         var t = WHAT[l.what] || l.what, body = { id: x.id, rev: x.rev, logId: l.id, requestId: newId() };
         if (l.change !== null && ['edit', 'check', 'remove'].indexOf(l.what) < 0) t += ' ' + (l.change > 0 ? '+' : '') + num(l.change) + (l.after !== null ? ' → ' + num(l.after) : '');
         box.appendChild(add(el('div'), el('span', 'w', dmy(l.day) || when(l.at)), el(l.undone ? 'span' : 'b', l.undone ? 'u' : '', t), l.text ? el('span', null, l.text) : null, el('span', 'w', l.by),
-          l.canUndo ? lnk('Undo', function () { save('stk_undo', body, say, function (i) { msg(i.state === 'removed' ? 'Undone: the line is under "Removed".' : 'Undone.', true); draw(); }); }) : null));
+          l.canUndo ? undo(body, say) : null));
       });
     }, bad);
+  }
+  function undo(body, say) {   // asked once more: an undo itself cannot be undone
+    var w = el('span', 'w'), first = lnk('Undo', function () {
+      add(clear(w), txt('Undo this change? '), lnk('Yes, undo', function () { save('stk_undo', body, say, function (i) { msg(i.state === 'removed' ? 'Undone: the line is under "Removed".' : 'Undone.', true); draw(); }); }), txt(' '), lnk('Keep it', function () { clear(w).appendChild(first); }));
+    });
+    return add(w, first);
   }
   function move(x, dir) {
     var m = x.kind === 'machine', body = { id: x.id, rev: x.rev, dir: dir, requestId: newId() }, say = el('div', 'st'), form = el('form', 'mv');
@@ -130,14 +140,14 @@
       var n = toNum(q.value); Object.keys(F).forEach(function (k) { F[k].classList.remove('bad-f'); });
       if (isNaN(n)) { q.classList.add('bad-f'); say.className = 'st bad'; say.textContent = 'Please write a number.'; q.focus(); return; }
       body.qty = n; body.day = day.value; body.text = t.value;
-      save('stk_move', body, say, function (i) { msg(i.name + ': ' + (m ? (i.qty ? 'in stock' : 'gone') : num(i.qty) + ' ' + i.unit + ' now') + '.', true); draw(); }, F);
+      save('stk_move', body, say, function (i) { msg(i.name + ': ' + (m ? (i.qty ? 'in stock' : 'gone') : num(i.qty) + ' ' + i.unit + ' now') + '.', true); draw(); }, F, function (i) { say.className = 'st bad'; say.textContent = 'Somebody changed this a moment ago: ' + (m ? (i.qty ? 'it is in stock' : 'it is gone') : 'there are ' + num(i.qty) + ' ' + i.unit) + ' now. Nothing was saved. If yours is still right, press Save again.'; });
     });
     ok.type = 'submit'; form.addEventListener('submit', function (e) { e.preventDefault(); });
-    return add(form, el('h3', null, title), add(el('div', 'gr q'), m ? null : field('How many (' + x.unit + ')', q), field('Date', day), field(dir === 'out' ? (m ? 'Customer, or what happened' : 'For which customer or job') : 'Note (not needed)', t, 'w4')), add(el('div', 'acts'), ok, lnk('Cancel', function () { if (!busy) form.remove(); })), say);
+    return add(form, el('h3', null, title), add(el('div', 'gr q'), m ? null : field('How many (' + x.unit + ')', q), field('Date', day), field(dir === 'out' ? (m ? 'Customer, or what happened' : 'For which customer or job') : 'Note, if needed', t, 'w4')), add(el('div', 'acts'), ok, lnk('Cancel', function () { if (!busy) form.remove(); })), say);
   }
   function remove(x) {
     var body = { id: x.id, rev: x.rev, requestId: newId() }, say = el('div', 'st'), t = input('text', '', 'Why'), form = el('form', 'mv');
-    var ok = btn('k', 'Remove', function () { body.text = t.value; save('stk_remove', body, say, function () { msg('Removed. You find it under "Removed", where it can be undone.', true); open = ''; draw(); }, { text: t }); });
+    var ok = btn('k', 'Remove', function () { body.text = t.value; save('stk_remove', body, say, function () { msg('Removed. You find it under "Removed", where it can be undone.', true); open = ''; draw(); }, { text: t }, function () { say.className = 'st bad'; say.textContent = 'Somebody changed this a moment ago. Nothing was removed. If it is still right, press Remove again.'; }); });
     ok.type = 'submit'; form.addEventListener('submit', function (e) { e.preventDefault(); }); t.maxLength = 300;
     return add(form, el('h3', null, 'Remove this line from the list?'), el('p', 'sub', 'Only for a line that should not be here, such as one typed twice. Something sold or used is "' + (x.kind === 'machine' ? 'Sold or gone' : 'Out') + '".'), field('Why', t), add(el('div', 'acts'), ok, lnk('Keep it', function () { if (!busy) form.remove(); })), say);
   }
@@ -150,10 +160,11 @@
     if (!x && !m) { f('qty', 'How many', ''); F.qty.inputMode = 'decimal'; }
     if (!m) f('unit', 'Unit', x ? x.unit : KIND[k][1]);
     if (m) { f('serial', 'Serial no.', e.serial); f('year', 'Year', e.year); f('colours', 'Colours', e.colours); }
-    f('arrived', 'Arrived', e.arrived, '', 'date'); f('supplier', 'Supplier', e.supplier); f('invoice', 'Supplier invoice no.', e.invoice); f('price', 'Buying price (with currency)', e.price);
-    f('cost', m ? 'Cost in RM' : 'Cost in RM, each', x && x.cost); F.cost.inputMode = 'decimal'; f('note', 'Note', x && x.note, 'w2');
+    f('arrived', 'Arrived', e.arrived, '', 'date'); f('supplier', 'Supplier', e.supplier); f('invoice', 'Supplier invoice no.', e.invoice); f('price', 'Buying price (with currency)', e.price); f('tax', 'Tax paid', e.tax);
+    f('cost', m ? 'Cost in RM' : 'Cost in RM, each', x && x.cost); F.cost.inputMode = 'decimal'; f('note', 'Note (everybody in the office sees this)', x && x.note, 'w2');
     list.id = 'groups-' + (x ? 'edit' : 'add'); F.group.setAttribute('list', list.id);
     D.items.forEach(function (i) { if (i.kind === k && i.group && !seen[i.group]) { seen[i.group] = 1; list.appendChild(opt(i.group, i.group)); } });
+    var start = {}; Object.keys(F).forEach(function (i) { start[i] = F[i].value; });
     function bad(i, text) { F[i].classList.add('bad-f'); F[i].focus(); say.className = 'st bad'; say.textContent = text; }
     var ok = btn('go', x ? 'Save' : 'Add to stock', function () {
       Object.keys(F).forEach(function (i) { F[i].classList.remove('bad-f'); });
@@ -162,13 +173,17 @@
       if (c !== null && isNaN(c)) { bad('cost', 'Please write the cost as a number.'); return; }
       ['name', 'code', 'group', 'model', 'note'].forEach(function (i) { body[i] = F[i].value; });
       body.unit = F.unit ? F.unit.value : x ? x.unit : ''; body.cost = c; body.extra = {};
-      ['serial', 'year', 'colours', 'arrived', 'supplier', 'invoice', 'price'].forEach(function (i) { body.extra[i] = F[i] ? F[i].value : e[i] || ''; });
+      ['serial', 'year', 'colours', 'arrived', 'supplier', 'invoice', 'price', 'tax'].forEach(function (i) { body.extra[i] = F[i] ? F[i].value : e[i] || ''; });
       if (x) { body.id = x.id; body.rev = x.rev; } else { body.kind = k; body.qty = q; }
       save(x ? 'stk_edit' : 'stk_add', body, say, function (i) {
         closeForm(); open = i.id; if (!x) { $('q').value = ''; $('f-gr').value = ''; $('f-st').value = i.qty > 0 ? 'have' : 'all'; shown = 9999; }
         filters(); msg(x ? 'Saved.' : 'Added: ' + i.name + '.', true); draw();
         var n = document.querySelector('.it[data-id="' + i.id + '"]'); if (n) n.scrollIntoView({ block: 'center' });
-      }, F);
+      }, F, function (i) {   // what this person did not touch takes the newest value; what was typed stays
+        var v = { name: i.name, code: i.code, group: i.group, model: i.model, unit: i.unit, note: i.note, cost: i.cost === null || i.cost === undefined ? '' : String(i.cost) }, ch = []; ['serial', 'year', 'colours', 'arrived', 'supplier', 'invoice', 'price', 'tax'].forEach(function (k) { v[k] = i.extra[k] || ''; });
+        Object.keys(F).forEach(function (k) { if (v[k] === undefined) return; if (F[k].value === start[k]) F[k].value = v[k]; else if (v[k] !== start[k]) { ch.push(k); F[k].classList.add('bad-f'); } start[k] = v[k]; });
+        x = i; e = i.extra; say.className = 'st bad'; say.textContent = 'Somebody changed this line a moment ago. Nothing was saved. What you typed is still here' + (ch.length ? '; please look at the marked fields' : '') + ', then press Save again.';
+      });
     });
     ok.type = 'submit'; form.addEventListener('submit', function (ev) { ev.preventDefault(); });
     return add(form, el('h3', null, x ? 'Edit' : 'Add to stock: ' + KIND[k][0]), g, list, add(el('div', 'acts'), ok, lnk('Cancel', function () { if (busy) return; if (x) form.remove(); else closeForm(); })), say);

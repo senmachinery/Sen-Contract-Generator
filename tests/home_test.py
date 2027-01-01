@@ -299,8 +299,8 @@ def old_addresses(br):
 
 @test
 def more_by_role(br):
-    all_ = ["Target " + DAY[:4], "Charts", "All enquiries", "Add an enquiry", "Agents and staff", "Users", "Settings"]
-    for who, want in (("admin", all_), ("sales", all_[:4]), ("agent", ["Target " + DAY[:4], "Charts", "All enquiries"])):
+    all_ = ["Stock", "Target " + DAY[:4], "Charts", "All enquiries", "Add an enquiry", "Agents and staff", "Users", "Settings"]
+    for who, want in (("admin", all_), ("sales", all_[:5]), ("agent", ["Target " + DAY[:4], "Charts", "All enquiries"])):
         f = Fake(); e = Env(br, f, who, page="more.html"); got = e.page.locator(".p-c > .p-row .p-t, .p-c > details > summary .p-t").all_inner_texts(); assert got == want, (who, got)
         e.shot("more_%s_phone.png" % who); e.tap(e.page.locator("summary")); assert "Funnel" in e.text()
         e.page.evaluate("sessionStorage.setItem('sen_q_x','1')"); left = "Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter(k=>/^sen_(q_|sid|user|pages)/.test(k))"
