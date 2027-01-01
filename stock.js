@@ -1,4 +1,4 @@
-/* Sen stock.js v1.0 (2027-01-01) - stock.html: machines, ink and spare parts. Max: Ms Chong keeps it up to date, he does not have to ask her.
+/* Sen stock.js v1.1 (2027-01-01: Export to Excel, Upload an Excel list) v1.0 (2027-01-01) - stock.html: machines, ink and spare parts. Max: Ms Chong keeps it up to date, he does not have to ask her.
  *   Everybody in the office sees what is there. Who may change it (the stock keeper and Max) also sees cost, supplier and buying price, and the buttons In, Out, Count, Edit, Undo.
  *   Every saving says which version of the line the person saw (rev) and carries its own id: two people never overwrite each other, pressing twice saves once.
  * The backend (Stock.js) decides everything. Everything goes on screen with textContent. */
@@ -6,7 +6,7 @@
   'use strict';
   var A = window.Auth, S = window.Sen, el = S.el, add = S.add, clear = S.clear, $ = function (id) { return document.getElementById(id); };
   var KIND = { machine: ['Machines', 'Unit'], ink: ['Ink', 'Kg'], part: ['Spare parts', 'Pcs'] };
-  var WHAT = { add: 'Added', 'import': 'First list', 'in': 'In', out: 'Out', count: 'Counted', edit: 'Changed', check: 'Checked', remove: 'Removed', back: 'Put back', undo: 'Undone' };
+  var WHAT = { add: 'Added', 'import': 'First list', 'in': 'In', out: 'Out', count: 'Counted', edit: 'Changed', check: 'Checked', remove: 'Removed', back: 'Put back', excel: 'From Excel', undo: 'Undone' };
   var D = { items: [], may: false, today: S.today(), ok: false }, kind = 'machine', open = '', shown = 60, busy = 0;
 
   function btn(cls, text, fn) { return S.button('btn ' + cls, text, fn); }
@@ -190,11 +190,78 @@
   }
   function closeForm() { clear($('form')); $('form').hidden = true; }
 
+  /* ---------- Excel (stock-excel.js) ---------- */
+  function download() {
+    var a = el('a'); a.href = URL.createObjectURL(window.StockExcel.build(D.items, D.may, D.today)); a.download = 'Sen Labels - Stock List - ' + D.today + '.xlsx';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+  }
+  function upload(file) {
+    if (busy || !file) return;
+    msg('Reading ' + file.name + '…'); closeForm(); open = ''; draw();
+    var w = A.writes();
+    Promise.all([file.arrayBuffer().then(window.StockExcel.read), A.get('stk_list', {})]).then(function (r) {   // compared with the newest list, not with the one on the screen
+      if (!r[1] || r[1].ok !== true) throw new Error(A.message(r[1]));
+      if (A.writes() !== w || busy) throw new Error('Something was saved meanwhile. Please choose the file again.');
+      take(r[1]); msg(''); var b = clear($('form')); b.hidden = false; b.appendChild(preview(file.name, r[0])); b.scrollIntoView({ block: 'start' });
+    }).catch(function (e) { if (!/^(AUTH_|BAD_TOKEN$)/.test((e && e.code) || '')) msg((e && e.message) || 'This file could not be read.'); });
+  }
+  function preview(name, tables) {
+    var box = el('div', 'xl'), list = el('div'), say = el('div', 'st'), body = { file: name, requestId: newId() }, on = { add: true, set: true, same: true, gone: false }, R, go = btn('go', 'Save', send), K = window.StockExcel.NAMES;
+    var tb = el('div'); tables.forEach(function (t) {
+      var s = el('select'); Object.keys(K).forEach(function (k) { s.appendChild(opt(k, K[k])); }); s.appendChild(opt('', 'Leave out')); s.value = t.kind; s.setAttribute('aria-label', 'What is in ' + t.title);
+      var row = add(el('div', 'tb' + (t.sure ? '' : ' q')), el('b', null, t.title), el('span', 'sub', t.rows.length + (t.rows.length === 1 ? ' line' : ' lines')), s, t.sure ? null : el('span', 'no', 'Please check what this is.'));
+      s.addEventListener('change', function () { t.kind = s.value; row.className = 'tb'; calc(); }); tb.appendChild(row);
+    });
+    function part(key, l, title, lines) {
+      if (!l.length) return;
+      var c = input('checkbox', '', title), ul = el('ul'); c.checked = on[key]; c.addEventListener('change', function () { on[key] = c.checked; count(); });
+      l.slice(0, 400).forEach(function (x) { ul.appendChild(el('li', null, lines(x))); });
+      add(list, add(el('label', 'ck'), c, el('span', null, title)), add(el('details'), el('summary', null, 'Show'), ul));
+    }
+    function calc() {
+      R = window.StockExcel.compare(tables, D.items); clear(list);
+      var n = function (i, one, many) { return i + ' ' + (i === 1 ? one : many); };
+      part('add', R.add, n(R.add.length, 'new line', 'new lines') + ': add to the stock list', function (x) { return K[x.kind] + ': ' + [x.row.code, x.row.name].filter(Boolean).join(' · ') + (x.kind === 'machine' ? (x.qty ? '' : ' (gone)') : ' · ' + num(x.qty) + ' ' + x.body.unit); });
+      part('set', R.set, n(R.set.length, 'line is', 'lines are') + ' different: take what the Excel says', function (x) { return [x.item.code, x.item.name].filter(Boolean).join(' · ') + ' — ' + x.text.join('; '); });
+      part('same', R.same, n(R.same.length, 'line is', 'lines are') + ' the same: mark as checked', function (x) { return [x.item.code, x.item.name].filter(Boolean).join(' · '); });
+      part('gone', R.gone, n(R.gone.length, 'line is', 'lines are') + ' in the CRM but not in this Excel: mark as gone', function (x) { return [x.item.code, x.item.name].filter(Boolean).join(' · ') + (x.item.kind === 'machine' ? '' : ' · ' + num(x.item.qty) + ' ' + x.item.unit); });
+      var bad = R.bad.concat(R.twice.map(function (t) { return t + ' is in the Excel twice: only the first one is used'; }));
+      if (bad.length) { var ul = el('ul'); bad.slice(0, 400).forEach(function (t) { ul.appendChild(el('li', null, t)); }); var d = add(el('details'), el('summary', 'no', n(bad.length, 'line cannot', 'lines cannot') + ' be used'), ul); d.open = bad.length <= 5; list.appendChild(d); }
+      if (!R.add.length && !R.set.length && !R.same.length && !R.gone.length && !bad.length) list.appendChild(el('p', 'empty', 'Nothing to take from this file.'));
+      count();
+    }
+    function rows() { var l = []; ['add', 'set', 'same', 'gone'].forEach(function (k) { if (on[k]) R[k].forEach(function (x) { l.push(x.body); }); }); return l; }
+    function count() { var n = rows().length; go.textContent = 'Save ' + n + (n === 1 ? ' line' : ' lines'); go.disabled = !n; }
+    function send() {
+      if (busy) return; body.rows = rows(); var now = JSON.stringify(body.rows); if (body._sent && body._sent !== now) body.requestId = newId(); Object.defineProperty(body, '_sent', { value: now, writable: true, configurable: true, enumerable: false });
+      busy++; say.className = 'st'; say.textContent = 'Saving. This can take half a minute…'; go.disabled = true;
+      A.post('stk_excel', body).then(function (r) {
+        busy--; go.disabled = false;
+        if (r && r.ok === true) { D.items = r.items; closeForm(); filters(); draw(); done(r); return; }
+        var code = (r && r.code) || ''; if (code !== 'SERVER' && code !== 'BUSY') body.requestId = newId();
+        say.className = 'st bad'; say.textContent = A.message(r);
+      }, function (e) { busy--; go.disabled = false; if (/^(AUTH_|BAD_TOKEN$)/.test((e && e.code) || '')) return; say.className = 'st bad'; say.textContent = 'Not sure if it was saved (no clear answer). Please press Save again: nothing is saved twice.'; });
+    }
+    calc();
+    return add(box, el('h3', null, name), el('p', 'sub', 'Nothing is saved yet. Please look at what will change.'), tb, list, add(el('div', 'acts'), go, lnk('Cancel', function () { if (!busy) closeForm(); })), say);
+  }
+  function done(r) {   // the whole upload can be taken back, also later through each line
+    var c = r.count || {}, m = $('msg'), b = { upload: r.upload, requestId: newId() };
+    msg(r.again ? 'Saved.' : 'Saved: ' + [[c.add, 'new'], [c.set, 'changed'], [c.check, 'checked'], [c.gone, 'gone']].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(', ') + '.', true);
+    var u = lnk('Undo the whole upload', function () {
+      if (busy) return; if (!window.confirm('Take back everything this Excel changed?')) return; busy++; u.disabled = true; u.textContent = 'Undoing…';
+      A.post('stk_excelUndo', b).then(function (x) {
+        busy--; if (x && x.ok === true) { D.items = x.items; filters(); draw(); msg(x.undone + ' lines are as before the upload.' + (x.kept ? ' ' + x.kept + ' were changed again since and stay as they are.' : ''), true); return; }
+        msg(A.message(x));
+      }, function () { busy--; u.disabled = false; u.textContent = 'Not sure if it worked. Press again'; });
+    }); m.appendChild(u);
+  }
+
   /* ---------- start ---------- */
   function typing() { return !!busy || !$('form').hidden || !!document.querySelector('.mv'); }
   function take(r) {
     if (!Array.isArray(r.items)) { msg('The list could not be read. Please reload the page.'); return; }
-    D.items = r.items.slice(); D.may = r.may === true; D.today = r.today || S.today(); D.ok = true; $('add').hidden = !D.may; $('main').hidden = false; filters(); draw();
+    D.items = r.items.slice(); D.may = r.may === true; D.today = r.today || S.today(); D.ok = true; $('add').hidden = $('xl-in').hidden = !D.may; $('xl-out').hidden = false; $('main').hidden = false; filters(); draw();
   }
   function load() {   // the last list this tab saw, then the newest one; never drawn over somebody who is typing, and an answer from before a saving is not used
     var w = A.writes();
@@ -215,6 +282,9 @@
   $('q').addEventListener('input', function () { clearTimeout(tq); tq = setTimeout(function () { shown = 60; draw(); }, 120); });
   ['f-gr', 'f-st'].forEach(function (i) { $(i).addEventListener('change', function () { shown = 60; draw(); }); });
   $('add').addEventListener('click', function () { if (busy) return; msg(''); var b = clear($('form')); b.hidden = false; b.appendChild(details(null)); b.querySelector('input').focus(); });
+  $('xl-out').addEventListener('click', function () { if (!busy) download(); });
+  $('xl-in').addEventListener('click', function () { if (!busy) $('file').click(); });
+  $('file').addEventListener('change', function () { var f = this.files[0]; this.value = ''; upload(f); });
   window.addEventListener('beforeunload', function (e) { if (busy) e.preventDefault(); });
   clear($('box')).appendChild(el('div', 'empty', 'Loading…')); $('main').hidden = false; filters(); kinds();
   A.require('').catch(function () {}); load();

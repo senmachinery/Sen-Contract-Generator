@@ -1,4 +1,4 @@
-/* Sen invoice-import.js v1.0 (2026-12-22) - reads the monthly invoice listing (.xlsx) in the browser for invoices.html.
+/* Sen invoice-import.js v1.1 (2027-01-01: book, ymd, num for the stock list, stock-excel.js) v1.0 (2026-12-22) - reads the monthly invoice listing (.xlsx) in the browser for invoices.html.
  *   InvoiceImport.read(arrayBuffer) -> Promise<{ rows: [{ invoiceNo, date, currency, amount, customer, ref, where, problem? }], sheets: [names] }>
  * No library: an .xlsx is a zip of XML files; the browser unzips (DecompressionStream) and parses XML (DOMParser) itself.
  * The file never leaves the browser; only the rows found are sent to the backend. Nothing here touches the page or HTML. */
@@ -125,18 +125,21 @@
     return { rows: rows, sheets: names };
   }
 
-  function read(buf) {
+  function book(buf) {   // the sheets of a file: { sheets: [{ name, rows: [{ n, c: { A: value } }] }], base1904 }
     return Promise.resolve().then(function () {
       if (typeof DecompressionStream !== 'function') throw fail('This browser is too old to read Excel files. Please use an up-to-date Chrome or Edge.');
       if (buf.byteLength > MAX_FILE) throw fail('This file is too large.');
       if (buf.byteLength > 8 && new DataView(buf).getUint32(0) === 0xD0CF11E0) throw fail('This is an old .xls file (or it has a password). Please open it in Excel, choose Save As, Excel Workbook (.xlsx), and try again.');
       return workbook(buf);
-    }).then(function (wb) {
+    }).then(null, function (e) { throw (e instanceof RangeError || e instanceof TypeError) ? fail() : e; });
+  }
+  function read(buf) {
+    return book(buf).then(function (wb) {
       var l = listing(wb);
       if (!l.rows.length) throw fail('No invoices found. The sheet needs the columns Date, Invoice, Amount (MYR), Amount (USD), Amount (SGD), Customer and Sales Contract.');
       return l;
-    }, function (e) { throw (e instanceof RangeError || e instanceof TypeError) ? fail() : e; });
+    });
   }
 
-  global.InvoiceImport = Object.freeze({ version: '1.0', read: read });
+  global.InvoiceImport = Object.freeze({ version: '1.1', read: read, book: book, ymd: ymd, num: num });
 })(window);

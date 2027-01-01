@@ -101,6 +101,65 @@ def ways_in(br):
     e = go(br, "agent", name="more.html"); e.p.wait_for_timeout(2500); assert "spare parts" not in e.text("main"), e.text("main"); print("     agent sees:", e.text("main")[:160].replace(chr(10), " | ")); e.end()
 
 
+
+def book(path, sheets):
+    import openpyxl
+    w = openpyxl.Workbook(); w.remove(w.active)
+    for name, rows in sheets:
+        t = w.create_sheet(name)
+        for r in rows:
+            t.append(r)
+    w.save(path); return str(path)
+
+
+H = ["Code", "Date ", "Supplier", "Inv No.", "Particulars", "Model", "Serial No", "Mfg Year", "Colour", "Price USD/ SGD", "Rate", "Price (MYR)", "Custom Tax"]
+
+
+@test
+def out_to_excel_and_back(br):
+    import openpyxl
+    seed(); post("admin", action="stk_add", kind="machine", name="=1+1", code="@x", group="Onda", qty=1, cost=None, extra=dict(arrived="2024-05-01", serial="00123", price="USD 1,000.00 @ 4.2"))
+    e = go(br, "clerk"); p = e.p; p.wait_for_selector(".it")
+    with p.expect_download() as d:
+        p.click("#xl-out")
+    f = str(SHOTS / ("out_%s.xlsx" % br.browser_type.name)); d.value.save_as(f); assert d.value.suggested_filename == "Sen Labels - Stock List - 2027-01-15.xlsx", d.value.suggested_filename
+    w = openpyxl.load_workbook(f); assert w.sheetnames == ["Machines", "Ink", "Spare parts"]; r = [[c.value for c in x] for x in w["Machines"].iter_rows()]; assert r[3][:6] == ["Code", "Group", "Particulars", "Model", "Qty", "Unit"] and "Price (MYR)" in r[3] and len(r) == 8, r
+    x = [i for i in r if i[0] == "@x"][0]; assert x[2] == "=1+1" and x[6] == "00123" and x[9].strftime("%Y-%m-%d") == "2024-05-01" and w["Machines"].cell(5, 3).data_type == "s", x
+    p.set_input_files("#file", f); p.wait_for_selector(".xl"); t = e.text(".xl"); assert "6 lines are the same" in t and "new" not in t and "different" not in t and "cannot" not in t and "not in this Excel" not in t, t; e.end()
+    e = go(br, "sales"); p = e.p; p.wait_for_selector(".it"); assert not p.locator("#xl-in").is_visible()
+    with p.expect_download() as d:
+        p.click("#xl-out")
+    d.value.save_as(f); t = str([[c.value for c in x] for s in openpyxl.load_workbook(f) for x in s.iter_rows()]); assert "SECRET" not in t and "44" not in t.replace("2044", "") and "Supplier" not in t and "MYR" not in t and "JB 900" in t, t; e.end()
+
+
+@test
+def in_from_excel(br):
+    for opt, name in BOTH:
+        seed(); f = book(SHOTS / ("in_%s_%s.xlsx" % (br.browser_type.name, name)), [
+            ("Shiki", [["SEN LABELS MACHINERY SDN BHD"], [], ["STOCK LIST - SHIKI"], H, ["JB900", "01.02.2024", "New Sup", "I-9", "Shiki PC 30 <b>x</b>", "PC 30", 1354, "2009", 4, "USD 10,000.00", 4.4, 45000, None], ["JB 950", None, None, None, "Shiki PC 45", "PC 45", None, 2011, 5, None, None, "12,000.50", None], [], ["STOCK LIST - ONDA"], H, ["JB 901", None, None, None, "Onda 250", "OPM", None, "2009", "4", None, None, None, None], ["JB 901", None, None, None, "Onda again", None, None, None, None, None, None, None, None]]),
+            ("UV Ink", [["No.", "Item", "Qty", "Unit"], [1, "UV ink Cyan", 9.5, "Kg"], [2, "UV ink Magenta", "3", "Kg"], [3, "UV ink Black", None, "Kg"], [None, "Total", 12.5, None]]),
+            ("Vorey", [["Parts - Vorey VP-320 Digital Printing Machine"], ["No.", "Model", "Description", "Pcs", "B/F", "Stock Balance"], ["1.", "20.01.0003", "Toner", "Pcs", 16, 14], ["2.", None, "Drum", "Pcs", 11, 11]]),
+            ("Sheet4", [["Description", "Qty"], ["Something", 2]]), ("Empty", [])])
+        e = go(br, "clerk", opt); p = e.p; p.wait_for_selector(".it"); p.set_input_files("#file", f); p.wait_for_selector(".xl"); t = e.text(".xl")
+        for x in ("4 new lines: add", "2 lines are different", "2 lines are the same", "1 line is in the CRM but not in this Excel", "2 lines cannot be used", "Please check what this is."):
+            assert x in t, (x, t)
+        p.evaluate("document.querySelectorAll('.xl details').forEach(d => { d.open = true; })")
+        t = e.text(".xl"); assert "JB 901 Onda again is in the Excel twice" in t and "UV ink Black has no quantity" in t and "How many: 12.5 → 9.5" in t and "Cost: 44000 → 45000" in t and "Buying price: (empty) → USD 10,000.00 @ 4.4" in t and "JB 902" in t and "Spare parts: 20.01.0003 · Toner · 14 Pcs" in t, t
+        e.shot("46_excel_" + name); e.fits() if name == "phone" else None; p.select_option(".xl .tb:has-text('Sheet4') select", ""); assert "3 new lines" in e.text(".xl") and "Save 7 lines" in e.text(".xl .acts"), e.text(".xl")
+        p.click(".xl .ck:has-text('not in this Excel')"); assert "Save 8 lines" in e.text(".xl .acts"); p.click(".xl .btn.go"); p.wait_for_selector("#msg:has-text('Saved: 3 new, 2 changed, 2 checked, 1 gone.')"); e.shot("47_saved_" + name)
+        r = {x["code"] or x["name"]: x for x in back("/key", dict(action="crm_stock_read"))["items"]}; a = r["JB 900"]; assert a["cost"] == 45000 and a["extra"]["arrived"] == "2024-02-01" and a["extra"]["serial"] == "1354" and r["JB 902"]["qty"] == 0 and r["JB 950"]["cost"] == 12000.5 and r["JB 950"]["group"] == "Shiki" and r["INK-C"]["qty"] == 9.5 and r["20.01.0003"]["group"].startswith("Vorey"), r
+        p.on("dialog", lambda d: d.accept()) if False else None; p.evaluate("window.confirm = () => true"); p.click("text=Undo the whole upload"); p.wait_for_selector("#msg:has-text('8 lines are as before the upload.')")
+        r = {x["code"] or x["name"]: x for x in back("/key", dict(action="crm_stock_read"))["items"]}; assert r["JB 900"]["cost"] == 44000 and r["JB 902"]["qty"] == 1 and r["INK-C"]["qty"] == 12.5 and r["JB 950"]["state"] == "removed", r; e.end()
+
+
+@test
+def wrong_files(br):
+    seed(); e = go(br, "clerk"); p = e.p; p.wait_for_selector(".it"); f = SHOTS / "bad.xlsx"; f.write_text("no excel"); p.set_input_files("#file", str(f)); p.wait_for_selector("#msg:has-text('could not be read as an Excel workbook')")
+    p.set_input_files("#file", book(SHOTS / "none.xlsx", [("A", [["Hello"], ["Name", "Phone"], ["x", 1]])])); p.wait_for_selector("#msg:has-text('No stock list was found')")
+    p.set_input_files("#file", book(SHOTS / "one.xlsx", [("Ink", [["Item", "Qty"], ["Ink A", 1]])])); p.wait_for_selector(".xl"); e.broken["stk_excel"] = ["lost"]; p.click(".xl .btn.go"); p.wait_for_selector(".xl .st.bad:has-text('Not sure')"); p.click(".xl .btn.go"); p.wait_for_selector("#msg:has-text('Saved.')")
+    r = back("/key", dict(action="crm_stock_read"))["items"]; assert len([x for x in r if x["name"] == "Ink A"]) == 1; e.end()
+
+
 import atexit
 atexit.register(node.kill)
 RUNNER = pathlib.Path(__file__).with_name("proforma_test.py").read_text(encoding="utf-8")

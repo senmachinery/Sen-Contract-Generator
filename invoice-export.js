@@ -1,4 +1,4 @@
-/* Sen invoice-export.js v1.0 (2026-12-28) - writes the monthly sales record listing (.xlsx) in the browser for invoices.html, laid out like the office's own file:
+/* Sen invoice-export.js v1.1 (2027-01-01: sheets, any plain table, for the stock list) v1.0 (2026-12-28) - writes the monthly sales record listing (.xlsx) in the browser for invoices.html, laid out like the office's own file:
  *   InvoiceExport.build([{ ym: '2027-01', invoices: [...] }]) -> Blob      one sheet per month; parts, (cash sale), refurbished, new machines, each with a total
  * invoice-import.js reads it back unchanged. No library: an .xlsx is a zip of XML files, stored without compression.
  * Dates are real Excel dates, shown as 02.01.2027. Every text goes in as a text cell (inline string, "quote prefix"), so a name that begins with = + - @ is never a formula; the only formulas are our own SUMs. */
@@ -52,7 +52,7 @@
   var STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="4"><numFmt numFmtId="167" formatCode="dd\\.mm\\.yyyy"/>' + money(164, 'RM') + money(165, 'USD') + money(166, 'SGD') + '</numFmts>' +
     '<fonts count="6">' + [['Calibri', 11], ['Times New Roman', 15], ['Cambria', 12], ['Calibri', 12, 1], ['Calibri', 10.5], ['Times New Roman', 10]].map(function (f) { return '<font>' + (f[2] ? '<b/>' : '') + '<sz val="' + f[1] + '"/><name val="' + f[0] + '"/></font>'; }).join('') + '</fonts>' +
     '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + ['DCE6F1', 'F2DCDB', 'EBF1DE'].map(function (c) { return '<fill><patternFill patternType="solid"><fgColor rgb="FF' + c + '"/></patternFill></fill>'; }).join('') + '</fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border>' + EDGE + '</border><border><left/><right/><top style="thin"/><bottom style="double"/><diagonal/></border></borders>' +
-    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="14">' + [xf(0, 0), xf(1, 0), xf(2, 0), xf(3, 1, 'center'), xf(4, 1, 'center', 0, 1), xf(4, 1, 'center', 4), xf(4, 1, 'left', 0, 1), xf(5, 2, 'center', 164, 0, 2), xf(5, 2, 'center', 165, 0, 3), xf(5, 2, 'center', 166, 0, 4), xf(3, 1, 'center', 0, 0, 2), xf(3, 1, 'center', 0, 0, 3), xf(3, 1, 'center', 0, 0, 4), xf(4, 1, 'center', 167)].join('') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="15">' + [xf(0, 0), xf(1, 0), xf(2, 0), xf(3, 1, 'center'), xf(4, 1, 'center', 0, 1), xf(4, 1, 'center', 4), xf(4, 1, 'left', 0, 1), xf(5, 2, 'center', 164, 0, 2), xf(5, 2, 'center', 165, 0, 3), xf(5, 2, 'center', 166, 0, 4), xf(3, 1, 'center', 0, 0, 2), xf(3, 1, 'center', 0, 0, 3), xf(3, 1, 'center', 0, 0, 4), xf(4, 1, 'center', 167), xf(4, 1, 'center')].join('') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
   /* ---------- zip, stored ---------- */
   var CRC = []; for (var i = 0; i < 256; i++) { var c = i; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC.push(c >>> 0); }
@@ -76,14 +76,30 @@
     return new Blob(out.concat(dir, [new Uint8Array(e.buffer)]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
 
-  function build(months) {
+  function pack(tabs) {   // tabs: [{ name, xml }]
     var head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', pk = 'http://schemas.openxmlformats.org/package/2006/';
     return zip([
-      ['[Content_Types].xml', head + '<Types xmlns="' + pk + 'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + months.map(function (m, n) { return '<Override PartName="/xl/worksheets/sheet' + (n + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>'],
+      ['[Content_Types].xml', head + '<Types xmlns="' + pk + 'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + tabs.map(function (m, n) { return '<Override PartName="/xl/worksheets/sheet' + (n + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>'],
       ['_rels/.rels', head + '<Relationships xmlns="' + pk + 'relationships"><Relationship Id="rId1" Type="' + rel + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-      ['xl/workbook.xml', head + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + rel + '"><sheets>' + months.map(function (m, n) { return '<sheet name="' + MON[Number(m.ym.slice(5, 7)) - 1] + "'" + m.ym.slice(2, 4) + '" sheetId="' + (n + 1) + '" r:id="rId' + (n + 1) + '"/>'; }).join('') + '</sheets></workbook>'],
-      ['xl/_rels/workbook.xml.rels', head + '<Relationships xmlns="' + pk + 'relationships">' + months.map(function (m, n) { return '<Relationship Id="rId' + (n + 1) + '" Type="' + rel + '/worksheet" Target="worksheets/sheet' + (n + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rId' + (months.length + 1) + '" Type="' + rel + '/styles" Target="styles.xml"/></Relationships>'],
-      ['xl/styles.xml', STYLES]].concat(months.map(function (m, n) { return ['xl/worksheets/sheet' + (n + 1) + '.xml', sheet(m.ym, m.invoices)]; })));
+      ['xl/workbook.xml', head + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + rel + '"><sheets>' + tabs.map(function (m, n) { return '<sheet name="' + xml(m.name) + '" sheetId="' + (n + 1) + '" r:id="rId' + (n + 1) + '"/>'; }).join('') + '</sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', head + '<Relationships xmlns="' + pk + 'relationships">' + tabs.map(function (m, n) { return '<Relationship Id="rId' + (n + 1) + '" Type="' + rel + '/worksheet" Target="worksheets/sheet' + (n + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rId' + (tabs.length + 1) + '" Type="' + rel + '/styles" Target="styles.xml"/></Relationships>'],
+      ['xl/styles.xml', STYLES]].concat(tabs.map(function (m, n) { return ['xl/worksheets/sheet' + (n + 1) + '.xml', m.xml]; })));
   }
-  global.InvoiceExport = Object.freeze({ version: '1.0', build: build, order: order });
+  function build(months) { return pack(months.map(function (m) { return { name: MON[Number(m.ym.slice(5, 7)) - 1] + "'" + m.ym.slice(2, 4), xml: sheet(m.ym, m.invoices) }; })); }
+
+  // Any plain table (the stock list): [{ name, widths: [n], rows: [[{ t: text } or { n: number }, each with s: style]] }] -> Blob
+  function at(k) { return k < 26 ? String.fromCharCode(65 + k) : 'A' + String.fromCharCode(39 + k); }
+  function sheets(list) {
+    return pack(list.map(function (l) {
+      var body = l.rows.map(function (r, i) {
+        return '<row r="' + (i + 1) + '">' + r.map(function (c, k) {
+          var a = ' r="' + at(k) + (i + 1) + '" s="' + (c.s || 0) + '"';
+          return c.t ? '<c' + a + ' t="inlineStr"><is><t xml:space="preserve">' + xml(c.t) + '</t></is></c>' : c.n !== undefined && c.n !== null ? '<c' + a + '><v>' + c.n + '</v></c>' : '<c' + a + '/>';
+        }).join('') + '</row>';
+      }).join('');
+      return { name: l.name, xml: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>' +
+        l.widths.map(function (w, k) { return '<col min="' + (k + 1) + '" max="' + (k + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>' + body + '</sheetData><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>' };
+    }));
+  }
+  global.InvoiceExport = Object.freeze({ version: '1.1', build: build, sheets: sheets, order: order });
 })(window);

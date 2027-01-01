@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<!-- Sen Stock v1.0 (2027-01-01): what is in stock: machines, ink, spare parts (stock.js, contracts.css, stock.css). Everybody in the office sees what is there; only the stock keeper and
+<!-- Sen Stock v1.0 (2027-01-01): what is in stock: machines, ink, spare parts (stock.js, stock-excel.js, contracts.css, stock.css). Everybody in the office sees what is there; only the stock keeper and
      Max change it and see cost. The backend (Stock.js, v11.32) decides. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
@@ -21,7 +21,8 @@
 <body>
 <script src="shell.js" data-tab="more"></script>
 <main id="main" hidden>
-  <div class="top"><h1>Stock</h1><button type="button" class="btn go" id="add" hidden>Add to stock</button></div>
+  <div class="top"><h1>Stock</h1><div class="acts tp"><button type="button" class="btn" id="xl-out" hidden>Export to Excel</button><button type="button" class="btn" id="xl-in" hidden>Upload an Excel list</button><button type="button" class="btn go" id="add" hidden>Add to stock</button></div></div>
+  <input type="file" id="file" accept=".xlsx" aria-label="Excel file" hidden>
   <div class="kinds" id="kinds" role="group" aria-label="Kind"></div>
   <div class="msg" id="msg" role="alert" hidden></div>
   <div id="form" class="card" hidden></div>
@@ -29,6 +30,9 @@
   <div class="card" id="box"></div>
 </main>
 <div id="blocked" class="card" hidden></div>
+<script src="invoice-import.js"></script>
+<script src="invoice-export.js"></script>
+<script src="stock-excel.js"></script>
 <script src="stock.js"></script>
 </body>
 </html>
