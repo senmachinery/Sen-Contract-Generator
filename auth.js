@@ -1,4 +1,4 @@
-/* Sen auth.js v1.1 (2026-12-24) - shared sign-in module for the account login (plan 12, section 5).
+/* Sen auth.js v1.2 (2027-01-01: a page this account opened before starts at once, the sign-in check runs beside it; saving anything drops the lists kept in this tab) v1.1 (2026-12-24) - shared sign-in module for the account login (plan 12, section 5).
  * Every page that talks to the backend loads this file and calls:
  *   Auth.require(page)          -> Promise<user>; sends the visitor to login.html when there is no valid session
  *   Auth.get(action, params)    -> Promise<json>; adds sid to the URL, handles the AUTH_* / CONFLICT codes
@@ -41,7 +41,7 @@
     BAD_RESPONSE: 'Unexpected reply from the server. Please try again.'
   };
 
-  var state = { user: null, pages: [] };
+  var state = { user: null, pages: [] }, writes = 0;   // writes: how many times this page sent something to be saved (a list asked for before that is not kept)
 
   /* ---------- storage (every access guarded: private mode / blocked storage) ---------- */
   function sGet(store, k) { try { return global[store].getItem(k); } catch (e) { return null; } }
@@ -56,9 +56,14 @@
     return Date.parse(v);
   }
 
+  // Lists kept in this tab (shell.js). all = signing out; otherwise after something was saved: a contract being typed (sen_q_ctr_draft) stays.
+  function dropLists(all) {
+    try { Object.keys(global.sessionStorage).forEach(function (k) { if (k.indexOf(Q_PREFIX) === 0 && (all || k !== 'sen_q_ctr_draft')) global.sessionStorage.removeItem(k); }); } catch (e) {}
+  }
+
   function clearSession() {
     delBoth(K_SID); delBoth(K_EXP); delBoth(K_USER); delBoth(K_PAGES); delBoth(K_TEAM_HOME);
-    try { Object.keys(global.sessionStorage).forEach(function (k) { if (k.indexOf(Q_PREFIX) === 0) global.sessionStorage.removeItem(k); }); } catch (e) {}
+    dropLists(true);
     state.user = null; state.pages = [];
   }
 
@@ -174,11 +179,14 @@
       init.headers = { 'Content-Type': 'text/plain;charset=utf-8' };
       init.body = JSON.stringify(body);
     }
+    var saving = method === 'POST' && useSession && String(action).indexOf('auth_') !== 0;
+    function saved() { if (saving) { writes++; dropLists(false); } }
+    saved();
     return fetch(url, init).then(function (res) {
       return res.text().then(function (t) {
         try { return JSON.parse(t); } catch (e) { throw AuthError('BAD_RESPONSE'); }
       });
-    }, function () { throw AuthError('NETWORK'); }).then(function (json) {
+    }, function () { throw AuthError('NETWORK'); }).then(function (x) { saved(); return x; }, function (e) { saved(); throw e; }).then(function (json) {
       if (!json || json.ok !== false) return json;
       var code = json.code || '';
       if (code === 'CONFLICT' && !opts.retried) {
@@ -224,8 +232,18 @@
     });
   }
 
+  function may(u, pages) { return JSON.stringify([u.uid, u.role, u.name].concat(Object.keys(u).filter(function (k) { return /^can[A-Z]/.test(k) && u[k]; }).sort(), pages.slice().sort())); }
+
   function requirePage(page) {
-    if (!readSession()) { toLogin(); return new Promise(function () {}); }
+    var s = readSession();
+    if (!s) { toLogin(); return new Promise(function () {}); }
+    // v1.2: this account opened this page before (the backend said so). The page starts at once; the backend checks every request anyway.
+    // The same question is still asked: signed out or turned off -> auth.js goes to the sign-in page; something else changed -> the page is opened again.
+    if (s.user && s.user.role && knownPages().length && (!page || knownPages().indexOf(page) >= 0)) {   // no page named: Home, Search, More
+      var was = may(s.user, knownPages()); state.user = s.user; state.pages = knownPages();
+      me().then(function (r) { if (r && r.ok && r.user && may(r.user, state.pages) !== was) global.location.reload(); }, function () {});
+      return Promise.resolve(s.user);
+    }
     return me().then(function (r) {
       if (!r || !r.ok || !r.user) throw AuthError((r && r.code) || 'BAD_RESPONSE', r ? message(r) : null, r);
       if (page && state.pages.indexOf(page) < 0) throw AuthError('FORBIDDEN');
@@ -257,7 +275,7 @@
   function homeFor() { return HOME; }
 
   global.Auth = Object.freeze({
-    version: '1.1',
+    version: '1.2',
     config: Object.freeze({ backendUrl: BACKEND_URL, googleClientId: GOOGLE_CLIENT_ID, redirectUri: REDIRECT_URI }),
     require: requirePage,
     get: function (action, params) { return request('GET', action, params); },
@@ -266,6 +284,7 @@
     user: function () { if (!state.user) { var s = readSession(); state.user = s ? s.user : null; } return state.user; },
     pages: function () { return state.pages.slice(); },
     knownPages: knownPages,
+    writes: function () { return writes; },
     logout: logout,
     message: message,
     hasSession: function () { return !!readSession(); },

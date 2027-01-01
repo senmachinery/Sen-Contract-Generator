@@ -11,7 +11,7 @@
      amount, above, invoiced but contract still open). The file is read in the browser (invoice-import.js); its rows go to Invoice.js through auth.js.
      For the admin and people with "Can record invoices" (users.html); the backend decides. Nothing is saved before the Save button, and the same file twice
      changes nothing, so a retry is always safe. Every value is put on screen with textContent. After editing an inline block run tests/invoices_test.py --fix-csp. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-M+IpEKB37718+s28scFG7KlWemnWblonmKYIGZr/j7c='; style-src 'self' 'sha256-tfj1hr3vjLN/Vd+pdbBKJA4t6L6XkWCFMae6ovhFJdw=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-hOz0bh+FuEBJgp16h6OHl/h6Fc4HY43ghTFcbN7mMuo='; style-src 'self' 'sha256-tfj1hr3vjLN/Vd+pdbBKJA4t6L6XkWCFMae6ovhFJdw=' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com/macros/s/AKfycbyt52lxcgXNCySSfx5aiNzXyrMEcqul3QVKvMAUiEdTh6kevj6UO1V66WwXOq6s8lsdOQ/ https://script.googleusercontent.com; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -380,15 +380,24 @@ tr.void td{color:#76787e}tr.void td.no,tr.void td.amt,tr.void td.co{text-decorat
 
   /* ---------- 2. all invoices ---------- */
   function loadList() {
-    var my = ++seq; clear($('l-box')).appendChild(el('p', 'empty', 'Loading…'));
-    api('GET', 'inv_list', {}).then(function (r) {
-      if (my !== seq) return;
-      list = r.invoices.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.invoiceNo < b.invoiceNo ? 1 : -1; });
+    var my = ++seq, here = false; clear($('l-box')).appendChild(el('p', 'empty', 'Loading…'));
+    // The last list this account saw first, then the newest one. Not while a link or an undo is open in the list; after something was saved here the list is read again.
+    (function ask() {
+      var w = Auth.writes();
+      Sen.read('inv_list', 0, function put(r) {
+        if (my !== seq) return;
+        if (Auth.writes() !== w) { ask(); return; }
+        if (here && (paying || $('l-box').querySelector('tr.link, .ask'))) { setTimeout(function () { put(r); }, 1000); return; }
+        here = true; show(r);
+      }, function (text) { if (my !== seq) return; if (here) msg('Could not load the newest list: ' + text); else clear($('l-box')).appendChild(el('p', 'empty', 'Could not load: ' + text)); });
+    })();
+    function show(r) {
+      list = r.invoices.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.invoiceNo < b.invoiceNo ? 1 : -1; });
       var m = $('l-month'), had = m.value, seen = {}, o = el('option', null, 'All months'); o.value = ''; clear(m).appendChild(o);
       list.forEach(function (i) { var k = i.date.slice(0, 7); if (/^\d{4}-\d{2}$/.test(k) && !seen[k]) { seen[k] = 1; var p = el('option', null, monthName(k)); p.value = k; m.appendChild(p); } });
       m.value = seen[had] ? had : '';
       renderList();
-    }, function (e) { if (my === seq && !isAuth(e)) clear($('l-box')).appendChild(el('p', 'empty', 'Could not load: ' + e.message)); });
+    }
   }
   function renderList() {
     if (!list) return;

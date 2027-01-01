@@ -1,4 +1,4 @@
-/* Sen shell.js v1.2 (2026-12-29, Contracts in the menu) v1.1 (2026-12-28, openPo) - the shared top part of every page: one menu (Home, Customers, Contracts, New, Invoices, More) and one search box.
+/* Sen shell.js v1.3 (2027-01-01: the last lists this account saw are shown while the newest ones are read: oldLists, keepList) v1.2 (2026-12-29, Contracts in the menu) v1.1 (2026-12-28, openPo) - the shared top part of every page: one menu (Home, Customers, Contracts, New, Invoices, More) and one search box.
  * On a phone the menu is fixed at the bottom, on a desktop it is at the top. Loaded as the first element of <body>, after auth.js:
  *   <script src="shell.js" data-tab="home"></script>        data-tab: home | customers | contracts | new | invoices | more | find | today | crm (the CRM page: by its #part)
  * Only for a signed-in account; a device that still uses the old access key keeps the page's own menu (html without the class "sh-on").
@@ -67,25 +67,59 @@
     }, function (e) { end('Could not open the PO: ' + ((e && e.message) || '')); });
   }
 
+  /* ---------- the last lists this account saw (v1.3) ----------
+   * In this tab: sessionStorage, gone when the tab or app is closed. Otherwise from the backend (crm_snap, Snap.js), which keeps them per account for 6 hours.
+   * Both compressed. A browser without CompressionStream simply waits for the newest list, as before. */
+  var SNAP = { crm_getAllContracts: 1, crm_getTasks: 1, crm_getFollowups: 1, customerDB: 1, crm_getInvoices: 1, inv_list: 1, ctr_list: 1 }, Z = 'sen_q_z_';
+  function writes() { return A.writes ? A.writes() : 0; }
+  function unzip(z) {
+    var s = global.atob(z), a = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    return new Response(new Blob([a]).stream().pipeThrough(new global.DecompressionStream('gzip'))).text();
+  }
+  function zip(text) {
+    return new Response(new Blob([text]).stream().pipeThrough(new global.CompressionStream('gzip'))).arrayBuffer().then(function (b) {
+      var a = new Uint8Array(b), s = '', i; for (i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192));
+      return global.btoa(s);
+    });
+  }
+  function unzipAll(m) {   // { name: z } -> { name: JSON text }; one that cannot be read is left out
+    var out = {};
+    return Promise.all(Object.keys(m).map(function (n) { return unzip(m[n]).then(function (t) { out[n] = t; }, function () {}); })).then(function () { return out; });
+  }
+  function oldLists(names) {   // -> Promise<{ name: JSON text }>, never fails; only what was found
+    if (!global.DecompressionStream || !A || !A.hasSession()) return Promise.resolve({});
+    var uid = (A.user() || {}).uid, here = {}, ask = [], w = writes();
+    names.forEach(function (n) { var o = null; try { o = JSON.parse(global.sessionStorage.getItem(Z + n) || 'null'); } catch (e) {} if (o && o.uid === uid && o.z) here[n] = o.z; else if (SNAP[n]) ask.push(n); });
+    return (ask.length ? A.get('crm_snap', { lists: ask.join(',') }).then(function (r) {
+      if (r && r.ok === true && r.lists && w === writes()) ask.forEach(function (n) { if (r.lists[n] && typeof r.lists[n].z === 'string') here[n] = r.lists[n].z; });
+    }, function () {}) : Promise.resolve()).then(function () { return unzipAll(here); }).catch(function () { return {}; });
+  }
+  function keepList(name, text, w) {   // w = writes() when the list was asked for: something was saved since = not kept
+    if (!global.CompressionStream || !A || !A.hasSession()) return;
+    var uid = (A.user() || {}).uid;
+    zip(text).then(function (z) { if (uid && w === writes() && A.hasSession()) try { global.sessionStorage.setItem(Z + name, JSON.stringify({ uid: uid, z: z })); } catch (e) {} }, function () {});
+  }
+
   // Read a list. Kept in this tab, so the next page shows it at once; it is then read again and shown again when it changed.
   // show(answer); fail(short text, refused). ask again only after freshMs.
   function read(action, freshMs, show, fail) {
-    var k = 'sen_q_' + action, u = A.user() || {}, old = null, done = false;
+    var k = 'sen_q_' + action, u = A.user() || {}, old = null, done = false, w = writes();
     try { old = JSON.parse(global.sessionStorage.getItem(k) || 'null'); } catch (e) {}
     if (old && old.uid !== u.uid) old = null;
     if (old) { show(old.v); if (Date.now() - old.at < freshMs) return; }
     var late = setTimeout(function () { bad('No answer from the server.'); }, 60000);
     function bad(text, refused) { if (done) return; done = true; clearTimeout(late); fail(text, !!refused); }
+    if (!old && SNAP[action]) oldLists([action]).then(function (m) { if (m[action] && !done && w === writes()) { old = { v: JSON.parse(m[action]) }; show(old.v); } });
     A.get(action, {}).then(function (r) {
       if (!r || r.ok === false || r.error) { bad(A.message(r), r && r.code === 'FORBIDDEN'); return; }
       clearTimeout(late); done = true;
-      try { global.sessionStorage.setItem(k, JSON.stringify({ uid: u.uid, at: Date.now(), v: r })); } catch (e) { try { global.sessionStorage.removeItem(k); } catch (x) {} }
+      if (w === writes()) try { global.sessionStorage.setItem(k, JSON.stringify({ uid: u.uid, at: Date.now(), v: r })); } catch (e) { try { global.sessionStorage.removeItem(k); } catch (x) {} }
       if (!old || JSON.stringify(old.v) !== JSON.stringify(r)) show(r);
     }, function (e) { if (!/^(AUTH_|BAD_TOKEN$)/.test((e && e.code) || '')) bad((e && e.message) || 'No answer from the server.'); });
   }
 
   global.Sen = Object.freeze({ el: el, add: add, clear: clear, link: link, button: button, row: row, money: money, iso: iso, today: today, day: day, MON: MON, shortNo: shortNo,
-    status: status, contracts: contracts, openContract: openContract, openPo: openPo, read: read, phone: function () { return global.innerWidth < 900; } });
+    status: status, contracts: contracts, openContract: openContract, openPo: openPo, read: read, oldLists: oldLists, keepList: keepList, phone: function () { return global.innerWidth < 900; } });
 
   /* ---------- the menu and the search box ---------- */
   if (!A || !A.hasSession() || global.__senRedirect) return;

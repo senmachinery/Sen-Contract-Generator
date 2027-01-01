@@ -9,6 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Sen Labels — CRM A v2.1</title>
 <!-- A v2.1: crm-c.html = crm.html v2.86 + style A skin (built by Tools/crm-redesign/a/build_crm_a.py; visual only). -->
+<!-- v2.87: SPEED (2027-01-01) — the lists this account saw last are drawn at once, the newest ones right after; nothing is drawn again when nothing changed, or while somebody types (refreshData, loadInvoices; shell.js v1.3, auth.js v1.2, backend v11.31 Snap.js) -->
 <!-- v2.86: a contract made in Excel opens its row on the Contracts page instead of an empty preview (2026-12-29). -->
 <!-- v2.85: CALM (2026-12-28) — nothing on any page counts what is late: no Overdue button, badge, box, card or red date, no Cold / Frozen tags, no red "N days waiting", and nobody is sorted first for being late. The one list to work through is "Follow up today" on Home. The customer list keeps only the year buttons and the search (QF_SHOWN brings Hot / Active / Cold / Closed back). A next follow-up date shows while it is still to come. Unpaid invoices are unchanged. -->
 <!-- v2.84: YEAR (2026-12-28) — the customer list opens with this year (Malaysia time) and everything older that is still open; the "All" button became three: this year, last year, All. A search and the other buttons (Overdue, Hot, Active, Cold, Closed) look at every year as before. Only the list changes: customer pages, amounts, targets and counts do not. -->
@@ -1693,35 +1694,38 @@ function _contractIsNewer_(c, k) {
   return true;   // cannot tell: the later row wins, as before v2.71 (the backend keeps sheet order within a day, so the later row is the newer one)
 }
 
-async function refreshData() {
-  if (!STATE.appsScriptUrl) { openSettings(); return; }
-  
-  $('customer-list').innerHTML = '<div class="loading"><span class="spinner"></span><div style="margin-top:8px">Loading data...</div></div>';
-  $('refresh-btn').disabled = true;
-  $('refresh-btn').innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:2px;vertical-align:middle"></span> Loading...';
-  
-  _CONN_DATA_OK_ = false;   // v2.71: this load has not brought the contract list yet
-  try {
-    // v2.51: fetch contracts + customerDB + tasks + followups IN PARALLEL (was sequential ~12s → now ~slowest single ~4s, 3x faster)
-    let _degraded = false;   // v2.55: 记录是否降级到 history(≤20)，加载完提示用户看到的是部分数据
-    const _missing = [];     // v2.68: parts that failed to load this time (shown in a red bar; they used to become silent empty lists)
-    const [_cRes, _custRes, _tRes, _fuRes] = await Promise.all([
-      apiGet('crm_getAllContracts').then(r => (r && r.ok) ? r : Promise.reject(0))
-        .catch(async () => { _degraded = true; console.warn('crm_getAllContracts unavailable → history (max 20)'); const h = await apiGet('history').catch(() => ({ records: [] })); h.contracts = h.records; return h; }),
-      apiGet('customerDB').then(r => { if (!r || r.error || !Array.isArray(r.customers)) _missing.push('Customer details'); return r; })
-        .catch(e => { console.warn('CustomerDB fetch failed:', e); _missing.push('Customer details'); return { customers: [] }; }),
-      (!TASKS_STATE.loaded ? apiGet('crm_getTasks').then(r => { if (!r || r.error || !Array.isArray(r.tasks)) _missing.push('Tasks & inquiries'); return r; })
-        .catch(e => { console.warn('Task preload failed:', e); _missing.push('Tasks & inquiries'); return {}; }) : Promise.resolve(null)),
-      apiGet('crm_getFollowups').then(r => { if (!r || r.error || !Array.isArray(r.followups)) _missing.push('Follow-ups'); return r; })
-        .catch(e => { console.warn('Could not load followups', e); _missing.push('Follow-ups'); return { followups: [] }; })
-    ]);
-    if (_degraded) _missing.unshift('Full contract list');
+// v2.87 (2027-01-01, Max: the CRM loads too slowly): the lists this account saw last are drawn at once (this tab, else the backend's copy for this account),
+// then the newest ones are read and drawn again when something is different. fetchLists_ = the four requests, applyLists_ = the same work as before on one set of answers.
+const LISTS_ = ['crm_getAllContracts', 'customerDB', 'crm_getTasks', 'crm_getFollowups'];
+let _LOAD_RUN_ = 0;
+function saves_() { return (window.Auth && Auth.writes) ? Auth.writes() : 0; }
+function oldOk_() { return !!(window.Sen && Sen.oldLists && SenPage.mode() === 'session'); }
+async function fetchLists_(needTasks) {
+  const w = saves_();
+  let _degraded = false;   // v2.55: 记录是否降级到 history(≤20)，加载完提示用户看到的是部分数据
+  const _missing = [];     // v2.68: parts that failed to load this time (shown in a red bar; they used to become silent empty lists)
+  const [_cRes, _custRes, _tRes, _fuRes] = await Promise.all([
+    apiGet('crm_getAllContracts').then(r => (r && r.ok) ? r : Promise.reject(0))
+      .catch(async () => { _degraded = true; console.warn('crm_getAllContracts unavailable → history (max 20)'); const h = await apiGet('history').catch(() => ({ records: [] })); h.contracts = h.records; return h; }),
+    apiGet('customerDB').then(r => { if (!r || r.error || !Array.isArray(r.customers)) _missing.push('Customer details'); return r; })
+      .catch(e => { console.warn('CustomerDB fetch failed:', e); _missing.push('Customer details'); return { customers: [] }; }),
+    (needTasks ? apiGet('crm_getTasks').then(r => { if (!r || r.error || !Array.isArray(r.tasks)) _missing.push('Tasks & inquiries'); return r; })
+      .catch(e => { console.warn('Task preload failed:', e); _missing.push('Tasks & inquiries'); return {}; }) : Promise.resolve(null)),
+    apiGet('crm_getFollowups').then(r => { if (!r || r.error || !Array.isArray(r.followups)) _missing.push('Follow-ups'); return r; })
+      .catch(e => { console.warn('Could not load followups', e); _missing.push('Follow-ups'); return { followups: [] }; })
+  ]);
+  if (_degraded) _missing.unshift('Full contract list');
+  const a = [_cRes, _custRes, _tRes, _fuRes];
+  return { a, degraded: _degraded, missing: _missing, w, text: a.map(x => x ? JSON.stringify(x) : '') };   // text: before the dates are rewritten below
+}
+function applyLists_(L, first, isOld) {
+    const [_cRes, _custRes, _tRes, _fuRes] = L.a, _degraded = L.degraded, _missing = L.missing;
     if (!TASKS_STATE.loaded && !_missing.includes('Tasks & inquiries') && !(_tRes && Array.isArray(_tRes.tasks))) _missing.push('Tasks & inquiries');
-    showLoadWarning(_missing);
+    if (!isOld) showLoadWarning(_missing);
 
     const allContracts = _cRes.contracts || _cRes.records || [];
     // v2.71: the full contract list loaded, so the backend is reachable — if the check already failed, show Connected now
-    if (!_degraded) { _CONN_DATA_OK_ = true; if (_CONN_PING_ === false) showConnectedByData_(); }
+    if (!_degraded && !isOld) { _CONN_DATA_OK_ = true; if (_CONN_PING_ === false) showConnectedByData_(); }
 
     // Build CustomerDB maps (country detection + default rep)
     CUSTOMER_ADDR_BLOB = {};
@@ -1902,18 +1906,18 @@ async function refreshData() {
     const _tasksReady = (_tRes && _tRes.tasks) ? Promise.resolve() : loadTasks();
     _tasksReady.catch(e => console.warn('Tasks load failed:', e));
     // v1.6: Load reps in background (for tab count badge)
-    loadReps().catch(e => console.warn('Reps load failed:', e));
+    if (first) loadReps().catch(e => console.warn('Reps load failed:', e));
     // v1.6: Pre-load ALL followups once
     if (_missing.includes('Follow-ups')) preloadAllFollowups().catch(e => console.warn('Followups preload failed:', e));   // v2.70: only as a retry — the list above is the same call
     // v1.7: Phase 6 — Load CRM settings (cold threshold, aging days etc)
-    loadCrmSettings().catch(e => console.warn('Settings load failed:', e));
+    if (first) loadCrmSettings().catch(e => console.warn('Settings load failed:', e));
     // v1.8: Phase 7 — rebuild inquiries from tasks (after tasks load) for badge count
     _tasksReady.then(() => { rebuildInquiriesFromTasks(); updateInquiryCounts(); }).catch(e => console.warn('Inquiry preload failed:', e));   // v2.70: same list, no second fetch
     
     // Handle URL parameter ?customer=xxx
     const urlParams = new URLSearchParams(window.location.search);
     const targetCustomer = urlParams.get('customer');
-    if (targetCustomer) {
+    if (targetCustomer && first) {
       const found = STATE.customers.find(c => c.company.toLowerCase().includes(targetCustomer.toLowerCase()));
       if (found) selectCustomer(found.company);
     }
@@ -1922,16 +1926,65 @@ async function refreshData() {
       showToast(`⚠️ Partial data only (showing ~20 recent contracts). Backend couldn't return the full list — check connection / retry.`, 'error', 6000);
     } else if (_missing.length) {
       showToast('⚠️ Loaded, but some parts are missing — see the red bar', 'error', 6000);   // v2.68
-    } else {
+    } else if (first && !isOld) {
       showToast(`Loaded ${STATE.customers.length} customers, ${STATE.contracts.length} contracts`, 'success');
     }
     try { if (_tabActive('tab-snapshot')) renderSnapshot(); } catch(_e){}   // v2.53: render landing tab after data loads (was stuck spinning)
     try { renderTarget(); } catch(_e){}   // v3.0: 12-machine target badge + prerender (hidden until tab clicked)
+}
+// The customer page that is open follows the newest lists, but never while somebody types or a window is open.
+function openCustomerAgain_(kept) {
+  const co = STATE.activeCustomer, box = $('customer-detail'), c = co && STATE.customers.find(x => x.company === co);
+  if (!c || $('modal-overlay').classList.contains('show') || box.contains(document.activeElement) || box.querySelector('.loading')) return;
+  if ([...box.querySelectorAll('input, textarea')].some(x => x.type !== 'checkbox' && x.type !== 'radio' && x.value !== x.defaultValue)) return;
+  renderCustomerDetail(c, STATE.followups[co] || kept || []);
+}
+async function refreshData() {
+  if (!STATE.appsScriptUrl) { openSettings(); return; }
+  const run = ++_LOAD_RUN_, needTasks = !TASKS_STATE.loaded, start = !STATE.customers.length;
+
+  if (start) $('customer-list').innerHTML = '<div class="loading"><span class="spinner"></span><div style="margin-top:8px">Loading data...</div></div>';
+  $('refresh-btn').disabled = true;
+  $('refresh-btn').innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:2px;vertical-align:middle"></span> ' + (start ? 'Loading...' : 'Updating...');
+
+  _CONN_DATA_OK_ = false;   // v2.71: this load has not brought the contract list yet
+  try {
+    let here = null, came = false;
+    const newest = fetchLists_(needTasks); newest.then(() => { came = true; }, () => { came = true; });
+    if (start && oldOk_()) {
+      const t = await Promise.race([Sen.oldLists(LISTS_), newest.then(() => null, () => null)]);
+      if (t && !came && run === _LOAD_RUN_ && LISTS_.every(n => t[n]) && saves_() === 0) {
+        const text = LISTS_.map(n => t[n]), a = text.map(x => JSON.parse(x));
+        if (Array.isArray(a[0].contracts) && Array.isArray(a[1].customers) && Array.isArray(a[2].tasks) && Array.isArray(a[3].followups)) {
+          here = text; applyLists_({ a, degraded: false, missing: [] }, true, true);
+          $('refresh-btn').innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:2px;vertical-align:middle"></span> Updating...';
+        }
+      }
+    }
+    let L = await newest;
+    for (let i = 0; i < 2 && saves_() !== L.w; i++) L = await fetchLists_(needTasks);   // something was saved meanwhile: this answer may be from before it
+    if (run !== _LOAD_RUN_) return;   // a later load draws
+    if (here) {   // a part that did not come this time keeps what is on the screen; the red bar names it
+      const gone = ['Full contract list', 'Customer details', 'Tasks & inquiries', 'Follow-ups'];
+      gone.forEach((g, i) => { if (L.missing.includes(g)) { L.a[i] = JSON.parse(here[i]); L.text[i] = here[i]; } });
+      L.degraded = false;
+    }
+    if (here && L.text.every((x, i) => x === here[i])) {
+      showLoadWarning(L.missing);
+      if (!L.missing.includes('Full contract list')) { _CONN_DATA_OK_ = true; if (_CONN_PING_ === false) showConnectedByData_(); }
+    } else {
+      const kept = STATE.followups[STATE.activeCustomer];
+      applyLists_(L, !here, false);
+      if (STATE.activeCustomer) openCustomerAgain_(kept);
+      if (here && L.missing.includes('Full contract list')) _CONN_DATA_OK_ = false;
+    }
+    if (oldOk_() && !L.missing.length) LISTS_.forEach((n, i) => { if (L.text[i]) Sen.keepList(n, L.text[i], L.w); });
   } catch (e) {
     $('customer-list').innerHTML = `<div class="empty">❌ Failed to load: ${escapeHtml(e.message)}</div>`;
     const _sc = $('snapshot-content'); if (_sc) _sc.innerHTML = `<div class="empty" style="padding:30px">❌ Couldn't load data: ${escapeHtml(e.message)}<br><br><button class="btn btn-sm" onclick="refreshData()">Retry</button></div>`;
     showToast('Failed to load data: ' + e.message, 'error');
   } finally {
+    if (run !== _LOAD_RUN_) return;
     $('refresh-btn').disabled = false;
     $('refresh-btn').innerHTML = '🔄 Refresh';
   }
@@ -5450,9 +5503,23 @@ const INVOICES_STATE = { loaded: false, invoices: [] };
 
 async function loadInvoices() {
   try {
-    const r = await apiGet('crm_getInvoices');
-    INVOICES_STATE.invoices = (r && r.invoices) ? r.invoices : [];
-    INVOICES_STATE.loaded = true;
+    // v2.87: the last list this account saw first; the newest one is drawn when it is here and different
+    const w = saves_(), newest = apiGet('crm_getInvoices'), n = 'crm_getInvoices';
+    const put = r => { INVOICES_STATE.invoices = (r && r.invoices) ? r.invoices : []; INVOICES_STATE.loaded = true; };
+    const keep = r => { if (oldOk_() && r && Array.isArray(r.invoices)) Sen.keepList(n, JSON.stringify(r), w); };
+    if (oldOk_() && !SenPage.restricted()) {
+      const t = await Promise.race([Sen.oldLists([n]), newest.then(() => null, () => null)]), o = t && t[n] ? JSON.parse(t[n]) : null;
+      if (o && Array.isArray(o.invoices)) {
+        put(o);
+        newest.then(r => {
+          if (!r || !Array.isArray(r.invoices)) return;
+          keep(r); if (JSON.stringify(r) === t[n]) return;
+          put(r); if (_tabActive('tab-dashboard')) renderDashboard(); openCustomerAgain_(STATE.followups[STATE.activeCustomer]);
+        }).catch(e => console.warn('Invoices load failed:', e));
+        return;
+      }
+    }
+    const r = await newest; put(r); keep(r);
   } catch (e) { console.warn('Invoices load failed:', e); }
 }
 
