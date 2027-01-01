@@ -52,8 +52,9 @@
   }
   function read(buf) {
     var I = global.InvoiceImport;
+    var more = [];
     return I.book(buf).then(function (wb) {
-      var out = [];
+      var out = [], lost = {};   // lost: lines with more than one cell in a sheet whose columns are not known
       wb.sheets.forEach(function (sh) {
         var h = null, title = '', t = null;
         sh.rows.forEach(function (r) {
@@ -61,8 +62,8 @@
           var nh = header(r.c);
           if (nh) { h = nh; t = { sheet: sh.name, title: title, h: h, rows: [], bad: [] }; out.push(t); return; }
           var first = clean(r.c[keys[0]]);
-          if (keys.length === 1 && /[-–:]/.test(first) && /^(stock list|new machine|spare part|part|ink)/i.test(first)) { title = first; h = null; return; }
-          if (!h) { if (keys.length === 1) title = title || ''; return; }
+          if (keys.length === 1 && /[-–:]/.test(first) && /^(stock list|new machine|spare part|part|ink)/i.test(first)) { title = first; if (h) { t = { sheet: sh.name, title: title, h: h, rows: [], bad: [] }; out.push(t); } return; }   // a small title between the lines: the columns stay the same until another title row comes
+          if (!h) { if (keys.length > 1) lost[sh.name] = (lost[sh.name] || 0) + 1; return; }
           var where = sh.name + ', row ' + r.n, g = function (k) { return h[k] ? r.c[h[k]] : undefined; }, x = { where: where, title: title, name: clean(g('name')), code: clean(g('code')), model: clean(g('model')), group: clean(g('group')) || group(title), unit: clean(g('unit')), note: clean(g('note')), extra: {} };
           if (!x.name) { if (x.code) t.bad.push(where + ': ' + x.code + ' has no name'); return; }   // a total, a second title row, an empty line with borders
           if (/^(total|grand total|sub ?total)\b/i.test(x.name)) return;
@@ -75,6 +76,7 @@
         });
       });
       out = out.filter(function (t) { return t.rows.length || t.bad.length; });
+      Object.keys(lost).forEach(function (n) { var f = out.filter(function (t) { return t.sheet === n; }); if (!f.length) more.push(n + ': ' + lost[n] + ' lines were not read, no title row with "Particulars" or "Description" was found'); });
       // one table per sheet and kind: a sheet with several parts (Lintec, Hikari) stays together
       var tables = [];
       out.forEach(function (t) {
@@ -83,19 +85,19 @@
         if (same) { same.rows = same.rows.concat(t.rows); same.bad = same.bad.concat(t.bad); same.sure = same.sure && k[1]; } else tables.push({ title: t.sheet, kind: k[0], sure: k[1], rows: t.rows, bad: t.bad });
       });
       if (!tables.length) throw new Error('No stock list was found in this file. A sheet needs a title row with "Particulars" or "Description", and a code, model or quantity beside it.');
-      return tables;
+      tables.unread = more; return tables;
     });
   }
 
   /* ---------- compare ---------- */
   function compare(tables, items) {
-    var R = { add: [], set: [], same: [], gone: [], twice: [], bad: [], kinds: [] }, used = {}, seen = {}, have = items.filter(function (x) { return x.state !== 'removed'; });
+    var R = { add: [], set: [], same: [], gone: [], still: [], twice: [], bad: (tables.unread || []).slice(), kinds: [] }, used = {}, seen = {}, have = items.filter(function (x) { return x.state !== 'removed'; });
     tables.forEach(function (t) {
       if (!t.kind) return; var k = t.kind; if (R.kinds.indexOf(k) < 0) R.kinds.push(k);
       R.bad = R.bad.concat(t.bad);
       t.rows.forEach(function (r) {
         var q = k === 'machine' ? (r.qty === null ? 1 : r.qty) : r.qty;
-        if (q === null || isNaN(q) || q < 0 || (k === 'machine' && q > 1)) { R.bad.push(r.where + ': ' + r.name + (q === null ? ' has no quantity' : ': the quantity "' + r.qtyText + '" cannot be used')); return; }
+        if (q === null || isNaN(q) || q < 0 || (k === 'machine' && q !== 0 && q !== 1)) { R.bad.push(r.where + ': ' + r.name + (q === null ? ' has no quantity' : ': the quantity "' + r.qtyText + '" cannot be used')); return; }
         q = Math.round(q * 1000) / 1000;
         var key = k + '|' + (r.code ? codeKey(r.code) : '=' + low(r.name) + '|' + low(r.model)); if (seen[key]) { R.twice.push(r.where + ': ' + (r.code ? r.code + ' ' : '') + r.name); return; } seen[key] = 1;
         var l = have.filter(function (x) { return x.kind === k && !used[x.id] && (r.code ? codeKey(x.code) === codeKey(r.code) : low(x.name) === low(r.name) && low(x.model) === low(r.model)); });
@@ -109,6 +111,9 @@
         if (codeKey(r.code) !== codeKey(x.code)) put('Code', 'code', r.code, x.code);
         put('Name', 'name', r.name, x.name); put('Model', 'model', r.model, x.model); if (!x.group) put('Group', 'group', r.group, x.group); if (k !== 'machine') put('Unit', 'unit', r.unit, x.unit); put('Note', 'note', r.note, x.note); if (r.cost === null || x.cost === null || Math.abs(r.cost - x.cost) > 0.011) put('Cost', 'cost', r.cost, x.cost);   // one sen is rounding
         EXTRA.forEach(function (e) { put({ serial: 'Serial no.', year: 'Year', colours: 'Colours', arrived: 'Arrived', supplier: 'Supplier', invoice: 'Supplier invoice', price: 'Buying price', tax: 'Tax' }[e], e, r.extra[e], (x.extra || {})[e] || '', b.extra); });
+        if (k === 'machine' && !(x.qty > 0) && q) {   // gone in the CRM, still in the Excel: a person decides
+          R.still.push({ item: x, body: { op: 'set', where: r.where, id: x.id, rev: x.rev, qty: 1, extra: {} } }); if (!ch.length) return; R.set.push({ row: r, item: x, text: ch, body: b, still: 1 }); return;
+        }
         if (q !== x.qty) { b.qty = q; ch.unshift(k === 'machine' ? (q ? 'Back in stock' : 'Gone') : 'How many: ' + x.qty + ' → ' + q); }
         if (ch.length) R.set.push({ row: r, item: x, text: ch, body: b }); else R.same.push({ item: x, body: { op: 'check', where: r.where, id: x.id, rev: x.rev } });
       });

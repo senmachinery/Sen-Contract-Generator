@@ -148,8 +148,20 @@ def in_from_excel(br):
         e.shot("46_excel_" + name); e.fits() if name == "phone" else None; p.select_option(".xl .tb:has-text('Sheet4') select", ""); assert "3 new lines" in e.text(".xl") and "Save 7 lines" in e.text(".xl .acts"), e.text(".xl")
         p.click(".xl .ck:has-text('not in this Excel')"); assert "Save 8 lines" in e.text(".xl .acts"); p.click(".xl .btn.go"); p.wait_for_selector("#msg:has-text('Saved: 3 new, 2 changed, 2 checked, 1 gone.')"); e.shot("47_saved_" + name)
         r = {x["code"] or x["name"]: x for x in back("/key", dict(action="crm_stock_read"))["items"]}; a = r["JB 900"]; assert a["cost"] == 45000 and a["extra"]["arrived"] == "2024-02-01" and a["extra"]["serial"] == "1354" and r["JB 902"]["qty"] == 0 and r["JB 950"]["cost"] == 12000.5 and r["JB 950"]["group"] == "Shiki" and r["INK-C"]["qty"] == 9.5 and r["20.01.0003"]["group"].startswith("Vorey"), r
-        p.on("dialog", lambda d: d.accept()) if False else None; p.evaluate("window.confirm = () => true"); p.click("text=Undo the whole upload"); p.wait_for_selector("#msg:has-text('8 lines are as before the upload.')")
+        p.on("dialog", lambda d: d.accept()) if False else None; p.evaluate("window.confirm = () => true"); p.click(".it .hd"); p.click(".it .hd"); p.reload(); p.wait_for_selector("#last:has-text('Last Excel: in_')"); p.evaluate("window.confirm = () => true"); p.click("text=Undo the whole upload"); p.wait_for_selector("#msg:has-text('8 lines are as before the upload.')"); assert not p.locator("#last").is_visible()
         r = {x["code"] or x["name"]: x for x in back("/key", dict(action="crm_stock_read"))["items"]}; assert r["JB 900"]["cost"] == 44000 and r["JB 902"]["qty"] == 1 and r["INK-C"]["qty"] == 12.5 and r["JB 950"]["state"] == "removed", r; e.end()
+
+
+
+@test
+def titles_between_and_gone_machines(br):
+    seed(); e = go(br, "clerk"); p = e.p; p.wait_for_selector(".it"); i = p.evaluate("Auth.get('stk_list', {}).then(r => r.items.filter(x => x.code === 'JB 901')[0])"); post("admin", action="stk_move", id=i["id"], rev=i["rev"], dir="out", qty=1, text="sold")
+    f = book(SHOTS / "titles.xlsx", [("Ink list", [["Item", "Code", "Qty"], ["UV ink Cyan", "INK-C", 12.5], ["INK - WATER"], ["Water ink Red", "W1", 4], ["Parts: small"], ["Tube", "T1", 2]]), ("Machines", [["Code", "Particulars", "Model"], ["JB 900", "Shiki PC 30 <b>x</b>", "PC 30"], ["JB 901", "Onda 250", "OPM 2"], ["JB 902", "Onda 250", "OPM"]]), ("Prices", [["a", "b"], ["c", "d"]])])
+    p.set_input_files("#file", f); p.wait_for_selector(".xl"); p.evaluate("document.querySelectorAll('.xl details').forEach(d => { d.open = true; })"); t = e.text(".xl")
+    for x in ("2 new lines", "Ink: W1 · Water ink Red · 4 Kg", "Spare parts: T1 · Tube · 2 Pcs", "1 line is different", "Model: OPM → OPM 2", "3 lines are the same", "1 machine is gone in the CRM but still in this Excel", "Prices: 2 lines were not read"):
+        assert x in t, (x, t)
+    assert "Back in stock" not in t, t; p.click(".xl .ck:has-text('still in this Excel')"); assert "Save 6 lines" in e.text(".xl .acts"), e.text(".xl .acts"); p.click(".xl .btn.go"); p.wait_for_selector("#msg:has-text('Saved: 2 new, 1 changed, 3 checked.')")
+    r = {x["code"]: x for x in back("/key", dict(action="crm_stock_read"))["items"]}; assert r["JB 901"]["qty"] == 1 and r["JB 901"]["model"] == "OPM 2" and r["W1"]["kind"] == "ink" and r["T1"]["kind"] == "part", r; e.end()
 
 
 @test
