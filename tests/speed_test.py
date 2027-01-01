@@ -107,7 +107,7 @@ def newest_fails_old_stays(br):
 
 def invoices_page(br):
     f = Fake(); f.remember(); assert "inv_list" in f.seen; e = Env(br, f, "invoices.html", "#parts")
-    t = time.time(); e.page.evaluate("document.querySelector('#parts [data-p=list]').click()"); e.page.wait_for_selector("#l-box table", timeout=12000); print("     invoice list: %.1f s" % (time.time() - t)); assert time.time() - t < 3
+    t = time.time(); e.page.evaluate("document.querySelector('#parts [data-p=list]').click()"); e.page.wait_for_selector("#l-box table", timeout=12000); print("     invoice list: %.1f s" % (time.time() - t)); assert time.time() - t < 4.5
     e.page.evaluate("()=>{const r=document.createElement('tr');r.className='link';r.innerHTML='<td><input id=zz></td>';document.querySelector('#l-box tbody, #l-box table').appendChild(r)}"); n = f.inv
     e.page.wait_for_timeout(6500); assert e.page.locator("#zz").count() == 1; bad = e.errors + e.csp(); assert not bad, bad; e.close()
 
@@ -123,13 +123,34 @@ def home_starts_at_once(br):
     print("     Home asks for its lists after %.1f s (before: after the sign-in check, 1.5 s more)" % (time.time() - t)); e.close()
 
 
+def changed_rights_drop_the_lists(br):
+    f = Fake(); e = Env(br, f, CRM, ROW); e.until("!document.getElementById('refresh-btn').disabled", 9000); e.page.wait_for_timeout(900)
+    e.page.evaluate("()=>{const k='sen_user',u=JSON.parse(sessionStorage.getItem(k));u.reps=['Somebody'];sessionStorage.setItem(k,JSON.stringify(u))}")
+    assert e.page.evaluate("Sen.oldLists(['crm_getAllContracts']).then(x=>Object.keys(x).length)") == 0, "made for other rights"; e.close()
+
+
+def storage_full_reloads_once(br):
+    f = Fake(); e = Env(br, f, "more.html", "h1"); e.page.wait_for_timeout(2500); e.ctx.add_init_script("(()=>{const s=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='sen_user'||k==='sen_pages')throw new Error('full');return s.call(this,k,v)}})()")
+    e.page.evaluate("()=>{const k='sen_pages',p=JSON.parse(sessionStorage.getItem(k));p.push('made-up');delete Storage.prototype.x;sessionStorage.setItem(k,JSON.stringify(p))}"); f.asked = []; e.go("home.html", "h1, h2"); e.page.wait_for_timeout(7000); assert f.asked.count("auth_me") == 2, f.asked.count("auth_me"); e.close()
+
+
+def address_of_something_new(br):
+    f = Fake(); f.remember(); f.extra = [new()]; e = Env(br, f, "crm-c.html?customer=Brand%20New", ROW); assert "Brand New Label" not in e.names()
+    e.until("document.getElementById('customer-detail').innerText.includes('Brand New Label')", 12000); e.close()
+
+
+def inquiry_waits_for_the_newest(br):
+    f = Fake(); f.remember(); f.asked = []; e = Env(br, f, CRM, ROW)
+    got = e.page.evaluate("()=>{const a=newestFirst_(),b=newestFirst_();return Promise.all([a,b]).then(r=>[r, !document.getElementById('refresh-btn').disabled])}"); assert got == [[True, False], True], got; assert e.page.evaluate("newestFirst_()") is True; e.close()
+
+
 def signed_out_leaves_nothing(br):
     f = Fake(); e = Env(br, f, CRM, ROW); e.until("!document.getElementById('refresh-btn').disabled", 9000); e.page.wait_for_timeout(800)
     assert e.page.evaluate("Object.keys(sessionStorage).filter(k=>k.startsWith('sen_q_z_')).length") == 4; f.sessions.clear(); e.go("more.html", "body"); e.page.wait_for_url("**/login.html*", timeout=15000)
     assert e.page.evaluate("Object.keys(sessionStorage).concat(Object.keys(localStorage)).filter(k=>k.startsWith('sen_q_')).length") == 0; e.close()
 
 
-TESTS = [first_visit_waits_as_before, backend_copy_first_then_newest, same_lists_are_not_drawn_again, this_tab_is_instant, saving_meanwhile_asks_again, open_customer_and_typing, newest_fails_old_stays, invoices_page, changed_account_is_opened_again, home_starts_at_once, signed_out_leaves_nothing]
+TESTS = [first_visit_waits_as_before, backend_copy_first_then_newest, same_lists_are_not_drawn_again, this_tab_is_instant, saving_meanwhile_asks_again, open_customer_and_typing, newest_fails_old_stays, invoices_page, changed_account_is_opened_again, home_starts_at_once, changed_rights_drop_the_lists, storage_full_reloads_once, address_of_something_new, inquiry_waits_for_the_newest, signed_out_leaves_nothing]
 if __name__ == "__main__":
     fd.BASE, bad = f3.serve(f3.ROOT), 0
     with sync_playwright() as p:

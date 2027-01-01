@@ -28,7 +28,7 @@
   // Where everybody lands after sign-in (2026-12-24): home.html shows what the account needs today.
   var HOME = 'home.html';
 
-  var K_SID = 'sen_sid', K_EXP = 'sen_sid_exp', K_USER = 'sen_user', K_PAGES = 'sen_pages', Q_PREFIX = 'sen_q_';   // sen_pages: what the account may open, for the menu; sen_q_*: lists kept by shell.js
+  var K_SID = 'sen_sid', K_EXP = 'sen_sid_exp', K_USER = 'sen_user', K_PAGES = 'sen_pages', K_AGAIN = 'sen_again', Q_PREFIX = 'sen_q_';   // sen_pages: what the account may open, for the menu; sen_q_*: lists kept by shell.js
   var K_OLD_TOKEN = 'sen_api_token', K_TEAM_HOME = 'sen_team_home', K_TEAM_KEY = 'sen_team_key', K_TEAM_URL = 'sen_team_url', K_LOGIN_PENDING = 'sen_login_pending';
 
   var MESSAGES = {
@@ -62,7 +62,7 @@
   }
 
   function clearSession() {
-    delBoth(K_SID); delBoth(K_EXP); delBoth(K_USER); delBoth(K_PAGES); delBoth(K_TEAM_HOME);
+    delBoth(K_SID); delBoth(K_EXP); delBoth(K_USER); delBoth(K_PAGES); delBoth(K_TEAM_HOME); delBoth(K_AGAIN);
     dropLists(true);
     state.user = null; state.pages = [];
   }
@@ -232,7 +232,7 @@
     });
   }
 
-  function may(u, pages) { return JSON.stringify([u.uid, u.role, u.name].concat(Object.keys(u).filter(function (k) { return /^can[A-Z]/.test(k) && u[k]; }).sort(), pages.slice().sort())); }
+  function may(u, pages) { return JSON.stringify([u.uid, u.role, u.name, u.agentId || '', u.reps || []].concat(Object.keys(u).filter(function (k) { return /^can[A-Z]/.test(k) && u[k]; }).sort(), pages.slice().sort())); }
 
   function requirePage(page) {
     var s = readSession();
@@ -241,7 +241,11 @@
     // The same question is still asked: signed out or turned off -> auth.js goes to the sign-in page; something else changed -> the page is opened again.
     if (s.user && s.user.role && knownPages().length && (!page || knownPages().indexOf(page) >= 0)) {   // no page named: Home, Search, More
       var was = may(s.user, knownPages()); state.user = s.user; state.pages = knownPages();
-      me().then(function (r) { if (r && r.ok && r.user && may(r.user, state.pages) !== was) global.location.reload(); }, function () {});
+      me().then(function (r) {
+        var now = r && r.ok && r.user ? may(r.user, state.pages) : was; if (now === was) return;
+        dropLists(false);   // lists made for what the account was allowed before
+        if (sGet('sessionStorage', K_AGAIN) !== now && sSet('sessionStorage', K_AGAIN, now)) global.location.reload();   // once for one change, also when the profile cannot be stored
+      }, function () {});
       return Promise.resolve(s.user);
     }
     return me().then(function (r) {
@@ -285,6 +289,7 @@
     pages: function () { return state.pages.slice(); },
     knownPages: knownPages,
     writes: function () { return writes; },
+    seenAs: function () { var s = readSession(); return s && s.user ? may(s.user, knownPages()) : ''; },   // who the lists kept in this tab were made for
     logout: logout,
     message: message,
     hasSession: function () { return !!readSession(); },

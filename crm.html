@@ -1474,6 +1474,7 @@ async function fetchLists_(needTasks) {
   ]);
   if (_degraded) _missing.unshift('Full contract list');
   const a = [_cRes, _custRes, _tRes, _fuRes];
+  a.forEach(x => { if (x && x.code === 'FORBIDDEN') { x.contracts = x.customers = x.tasks = x.followups = []; } });
   return { a, degraded: _degraded, missing: _missing, w, text: a.map(x => x ? JSON.stringify(x) : '') };   // text: before the dates are rewritten below
 }
 function applyLists_(L, first, isOld) {
@@ -1675,8 +1676,9 @@ function applyLists_(L, first, isOld) {
     // Handle URL parameter ?customer=xxx
     const urlParams = new URLSearchParams(window.location.search);
     const targetCustomer = urlParams.get('customer');
-    if (targetCustomer && first) {
+    if (targetCustomer && (first || STATE.urlMissed)) {
       const found = STATE.customers.find(c => c.company.toLowerCase().includes(targetCustomer.toLowerCase()));
+      STATE.urlMissed = !found;   // not in the older list: looked for again in the newest one
       if (found) selectCustomer(found.company);
     }
     
@@ -1697,7 +1699,18 @@ function openCustomerAgain_(kept) {
   if ([...box.querySelectorAll('input, textarea')].some(x => x.type !== 'checkbox' && x.type !== 'radio' && x.value !== x.defaultValue)) return;
   renderCustomerDetail(c, STATE.followups[co] || kept || []);
 }
-async function refreshData() {
+let _LOADING_ = null;   // the load that is running; what is saved from the lists waits for it (newestLists_)
+function newestLists_() { return _LOADING_ ? _LOADING_.catch(() => {}) : Promise.resolve(); }
+let _INQ_WAIT_ = false;   // an inquiry number and "is this customer new?" come from the newest lists, never from the older ones: true = go on
+async function newestFirst_() {
+  if (!_LOADING_) return true;
+  if (_INQ_WAIT_) return false;   // pressed twice while waiting
+  _INQ_WAIT_ = true; showToast('Reading the newest list first, a few seconds...', 'info');
+  try { await newestLists_(); } finally { _INQ_WAIT_ = false; }
+  return true;
+}
+function refreshData() { const p = refreshLists_(); _LOADING_ = p; p.finally(() => { if (_LOADING_ === p) _LOADING_ = null; }); return p; }
+async function refreshLists_() {
   if (!STATE.appsScriptUrl) { openSettings(); return; }
   const run = ++_LOAD_RUN_, needTasks = !TASKS_STATE.loaded, start = !STATE.customers.length;
 
@@ -1722,6 +1735,7 @@ async function refreshData() {
     let L = await newest;
     for (let i = 0; i < 2 && saves_() !== L.w; i++) L = await fetchLists_(needTasks);   // something was saved meanwhile: this answer may be from before it
     if (run !== _LOAD_RUN_) return;   // a later load draws
+    if (here && L.a.some(x => x && x.code === 'FORBIDDEN')) { here = null; showLoadWarning(L.missing); }   // no longer allowed: nothing older stays
     if (here) {   // a part that did not come this time keeps what is on the screen; the red bar names it
       const gone = ['Full contract list', 'Customer details', 'Tasks & inquiries', 'Follow-ups'];
       gone.forEach((g, i) => { if (L.missing.includes(g)) { L.a[i] = JSON.parse(here[i]); L.text[i] = here[i]; } });
@@ -3860,6 +3874,7 @@ async function batchImportInquiries(arr) {
     return;
   }
   if (!confirm(`Import ${valid.length} inquir${valid.length>1?'ies':'y'}?${skipped>0 ? '\n('+skipped+' skipped — missing customer or machine)' : ''}\n\nThis will create them directly in your CRM.`)) return;
+  if (!await newestFirst_()) return;
   if (resultEl) { resultEl.textContent = `⏳ Importing ${valid.length}...`; resultEl.classList.add('show'); }
   let ok = 0, failed = 0, newCustomers = 0, custFailed = 0;   // v2.70: custFailed
   let custWhy = '';   // v2.71: the backend's reason for the first new customer that was not saved
@@ -4228,6 +4243,7 @@ async function saveNewInquiry() {
   const machine = ($('inq-machine').value || '').trim();
   if (!customer) { showToast('Customer name is required', 'error'); return; }
   if (!machine) { showToast('Machine/product is required', 'error'); return; }
+  if (!await newestFirst_()) return;
   
   const tempNo = nextInquiryNo();
   const inquiryData = {

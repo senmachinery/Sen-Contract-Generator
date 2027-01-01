@@ -72,6 +72,7 @@
    * Both compressed. A browser without CompressionStream simply waits for the newest list, as before. */
   var SNAP = { crm_getAllContracts: 1, crm_getTasks: 1, crm_getFollowups: 1, customerDB: 1, crm_getInvoices: 1, inv_list: 1, ctr_list: 1 }, Z = 'sen_q_z_';
   function writes() { return A.writes ? A.writes() : 0; }
+  function seenAs() { return A.seenAs ? A.seenAs() : (A.user() || {}).uid; }   // the account and what it may see: a change = the kept lists are not used
   function unzip(z) {
     var s = global.atob(z), a = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
     return new Response(new Blob([a]).stream().pipeThrough(new global.DecompressionStream('gzip'))).text();
@@ -88,24 +89,24 @@
   }
   function oldLists(names) {   // -> Promise<{ name: JSON text }>, never fails; only what was found
     if (!global.DecompressionStream || !A || !A.hasSession()) return Promise.resolve({});
-    var uid = (A.user() || {}).uid, here = {}, ask = [], w = writes();
-    names.forEach(function (n) { var o = null; try { o = JSON.parse(global.sessionStorage.getItem(Z + n) || 'null'); } catch (e) {} if (o && o.uid === uid && o.z) here[n] = o.z; else if (SNAP[n]) ask.push(n); });
+    var who = seenAs(), here = {}, ask = [], w = writes();
+    names.forEach(function (n) { var o = null; try { o = JSON.parse(global.sessionStorage.getItem(Z + n) || 'null'); } catch (e) {} if (o && who && o.who === who && o.z) here[n] = o.z; else if (SNAP[n]) ask.push(n); });
     return (ask.length ? A.get('crm_snap', { lists: ask.join(',') }).then(function (r) {
       if (r && r.ok === true && r.lists && w === writes()) ask.forEach(function (n) { if (r.lists[n] && typeof r.lists[n].z === 'string') here[n] = r.lists[n].z; });
     }, function () {}) : Promise.resolve()).then(function () { return unzipAll(here); }).catch(function () { return {}; });
   }
   function keepList(name, text, w) {   // w = writes() when the list was asked for: something was saved since = not kept
     if (!global.CompressionStream || !A || !A.hasSession()) return;
-    var uid = (A.user() || {}).uid;
-    zip(text).then(function (z) { if (uid && w === writes() && A.hasSession()) try { global.sessionStorage.setItem(Z + name, JSON.stringify({ uid: uid, z: z })); } catch (e) {} }, function () {});
+    var who = seenAs();
+    zip(text).then(function (z) { if (who && w === writes() && who === seenAs()) try { global.sessionStorage.setItem(Z + name, JSON.stringify({ who: who, z: z })); } catch (e) {} }, function () {});
   }
 
   // Read a list. Kept in this tab, so the next page shows it at once; it is then read again and shown again when it changed.
   // show(answer); fail(short text, refused). ask again only after freshMs.
   function read(action, freshMs, show, fail) {
-    var k = 'sen_q_' + action, u = A.user() || {}, old = null, done = false, w = writes();
+    var k = 'sen_q_' + action, who = seenAs(), old = null, done = false, w = writes();
     try { old = JSON.parse(global.sessionStorage.getItem(k) || 'null'); } catch (e) {}
-    if (old && old.uid !== u.uid) old = null;
+    if (old && (!who || old.who !== who)) old = null;
     if (old) { show(old.v); if (Date.now() - old.at < freshMs) return; }
     var late = setTimeout(function () { bad('No answer from the server.'); }, 60000);
     function bad(text, refused) { if (done) return; done = true; clearTimeout(late); fail(text, !!refused); }
@@ -113,7 +114,7 @@
     A.get(action, {}).then(function (r) {
       if (!r || r.ok === false || r.error) { bad(A.message(r), r && r.code === 'FORBIDDEN'); return; }
       clearTimeout(late); done = true;
-      if (w === writes()) try { global.sessionStorage.setItem(k, JSON.stringify({ uid: u.uid, at: Date.now(), v: r })); } catch (e) { try { global.sessionStorage.removeItem(k); } catch (x) {} }
+      if (w === writes()) try { global.sessionStorage.setItem(k, JSON.stringify({ who: seenAs(), at: Date.now(), v: r })); } catch (e) { try { global.sessionStorage.removeItem(k); } catch (x) {} }
       if (!old || JSON.stringify(old.v) !== JSON.stringify(r)) show(r);
     }, function (e) { if (!/^(AUTH_|BAD_TOKEN$)/.test((e && e.code) || '')) bad((e && e.message) || 'No answer from the server.'); });
   }

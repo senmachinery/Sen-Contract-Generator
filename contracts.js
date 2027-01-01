@@ -414,12 +414,13 @@
   function list() { var d = $('cust') || document.body.appendChild(el('datalist')); d.id = 'cust'; clear(d); D.cust.forEach(function (c) { var o = el('option'); o.value = c[0]; d.appendChild(o); }); }
 
   /* ---------- start ---------- */
-  function hash() {   // #add = the form, #no=<number> = that contract opened (from other pages)
+  var missed = false;   // the address names a contract the older list does not have yet: looked for again in the newest list
+  function hash() { missed = false;   // #add = the form, #no=<number> = that contract opened (from other pages)
     var h = window.location.hash, m = /^#no=(.+)$/.exec(h), no; if (h === '#add') openForm(); if (!m) return;
-    try { no = decodeURIComponent(m[1]); } catch (e) { return; } if (!D.by[no]) { msg('Contract ' + S.shortNo(no) + ' was not found.'); return; }
+    try { no = decodeURIComponent(m[1]); } catch (e) { return; } if (!D.by[no]) { missed = true; msg('Contract ' + S.shortNo(no) + ' was not found.'); return; }
     $('q').value = S.shortNo(no).trim(); $('f-st').value = ''; if (open !== no) toggle(no);
   }
-  function read(freshMs) { S.read('ctr_list', freshMs, function (r) { if (!Array.isArray(r.rows)) { msg('The list could not be read. Please reload the page.'); return; } var first = !D.ok; readAt = Date.now(); if (!keepMsg) msg(''); keepMsg = false; take(r); list(); $('main').hidden = false; if (first) hash(); }, function (text) { $('main').hidden = false; if (!D.ok) clear($('box')).appendChild(add(el('div', 'empty'), el('span', null, 'Could not load the contracts: ' + text + ' '), lnk('Try again', function () { clear($('box')).appendChild(el('div', 'empty', 'Loading…')); read(0); }, 'd'))); else msg('Could not load the newest list: ' + text); }); }
+  function read(freshMs) { S.read('ctr_list', freshMs, function (r) { if (!Array.isArray(r.rows)) { msg('The list could not be read. Please reload the page.'); return; } var first = !D.ok; readAt = Date.now(); if (!keepMsg) msg(''); keepMsg = false; take(r); list(); $('main').hidden = false; if (first || missed) hash(); }, function (text) { $('main').hidden = false; if (!D.ok) clear($('box')).appendChild(add(el('div', 'empty'), el('span', null, 'Could not load the contracts: ' + text + ' '), lnk('Try again', function () { clear($('box')).appendChild(el('div', 'empty', 'Loading…')); read(0); }, 'd'))); else msg('Could not load the newest list: ' + text); }); }
   function blocked(text) { var b = clear($('blocked')); $('main').hidden = true; b.hidden = false; add(b, el('h2', null, 'Contracts'), el('p', 'empty', text), S.link('btn', 'Home', 'home.html')); }
 
   if (!A.hasSession()) { A.require('deals'); return; }
