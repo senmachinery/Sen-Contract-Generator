@@ -1,0 +1,206 @@
+/* Sen stock.js v1.0 (2027-01-01) - stock.html: machines, ink and spare parts. Max: Ms Chong keeps it up to date, he does not have to ask her.
+ *   Everybody in the office sees what is there. Who may change it (the stock keeper and Max) also sees cost, supplier and buying price, and the buttons In, Out, Count, Edit, Undo.
+ *   Every saving says which version of the line the person saw (rev) and carries its own id: two people never overwrite each other, pressing twice saves once.
+ * The backend (Stock.js) decides everything. Everything goes on screen with textContent. */
+(function () {
+  'use strict';
+  var A = window.Auth, S = window.Sen, el = S.el, add = S.add, clear = S.clear, $ = function (id) { return document.getElementById(id); };
+  var KIND = { machine: ['Machines', 'Unit'], ink: ['Ink', 'Kg'], part: ['Spare parts', 'Pcs'] };
+  var WHAT = { add: 'Added', 'import': 'First list', 'in': 'In', out: 'Out', count: 'Counted', edit: 'Changed', check: 'Checked', remove: 'Removed', undo: 'Undone' };
+  var D = { items: [], may: false, today: S.today(), ok: false }, kind = 'machine', open = '', shown = 60, busy = 0;
+
+  function btn(cls, text, fn) { return S.button('btn ' + cls, text, fn); }
+  function lnk(text, fn) { return S.button('lnk', text, fn); }
+  function txt(s) { return document.createTextNode(s); }
+  function opt(v, t) { var o = el('option', null, t); o.value = v; return o; }
+  function num(n) { return Number(n).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+  function rm(n) { return n === null || n === undefined ? '' : 'RM ' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function dmy(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : s || ''; }
+  function when(s) { var t = new Date(s); return isNaN(t) ? '' : t.toLocaleDateString('en-GB', { timeZone: 'Asia/Kuala_Lumpur' }); }
+  function newId() { var a = new Uint8Array(10); window.crypto.getRandomValues(a); return 'k' + Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function msg(text, good) { var m = $('msg'); m.className = 'msg' + (good ? ' good' : ''); m.textContent = text || ''; m.hidden = !text; }
+  function input(type, v, label) { var i = el('input'); i.type = type; i.value = v === undefined || v === null ? '' : v; i.autocomplete = 'off'; i.setAttribute('aria-label', label); return i; }
+  function field(label, node, cls) { return add(el('div', 'f' + (cls ? ' ' + cls : '')), el('label', null, label), node); }
+  function toNum(s) { s = String(s).replace(/,/g, '').trim(); return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; }
+  function byId(id) { return D.items.filter(function (x) { return x.id === id; })[0]; }
+  function put(item) { var i = D.items.indexOf(byId(item.id)); if (i < 0) D.items.push(item); else D.items[i] = item; }
+
+  // One saving. The same id is used again when the answer was lost, so nothing is saved twice.
+  function save(action, body, say, done, fields) {
+    if (busy) return;
+    busy++; say.className = 'st'; say.textContent = 'Saving…';
+    A.post(action, body).then(function (r) {
+      busy--;
+      if (r && r.ok === true) { put(r.item); body.requestId = newId(); done(r.item); return; }
+      var code = (r && r.code) || ''; if (code !== 'SERVER' && code !== 'BUSY') body.requestId = newId();
+      if (r && r.item) { put(r.item); draw(); msg(r.error); return; }
+      say.className = 'st bad'; say.textContent = A.message(r);
+      var f = fields && r && r.field && fields[r.field]; if (f) { f.classList.add('bad-f'); f.focus(); }
+    }, function (e) {
+      busy--; if (/^(AUTH_|BAD_TOKEN$)/.test((e && e.code) || '')) return;
+      say.className = 'st bad'; say.textContent = 'Not sure if it was saved (no clear answer). Please press the button again: nothing is saved twice.';
+    });
+  }
+
+  /* ---------- the list ---------- */
+  function hits() {
+    var q = $('q').value.trim().toLowerCase().split(/\s+/).filter(String), g = $('f-gr').value, st = $('f-st').value;
+    return D.items.filter(function (x) {
+      if (x.kind !== kind || (g && x.group !== g)) return false;
+      if (st === 'removed' ? x.state !== 'removed' : x.state === 'removed') return false;
+      if ((st === 'have' && !(x.qty > 0)) || (st === 'none' && x.qty > 0) || (st === 'check' && x.checked)) return false;
+      var t = [x.name, x.model, x.code, x.group, x.extra.serial, x.extra.year, x.note].join(' ').toLowerCase();
+      return q.every(function (w) { return t.indexOf(w) >= 0; });
+    }).sort(function (a, b) { return a.group.localeCompare(b.group) || a.name.localeCompare(b.name) || a.code.localeCompare(b.code, 'en', { numeric: true }); });
+  }
+  function kinds() {
+    var b = clear($('kinds'));
+    Object.keys(KIND).forEach(function (k) {
+      var n = D.items.filter(function (x) { return x.kind === k && x.state !== 'removed' && x.qty > 0; }).length;
+      var x = S.button('', KIND[k][0] + (D.ok ? ' (' + n + ')' : ''), function () { if (k === kind || busy) return; kind = k; open = ''; shown = 60; closeForm(); msg(''); filters(); draw(); });
+      x.setAttribute('aria-pressed', String(k === kind)); b.appendChild(x);
+    });
+  }
+  function filters() {
+    var g = $('f-gr'), was = g.value, seen = {}, s = $('f-st'), st = s.value || 'have';
+    clear(g).appendChild(opt('', 'All groups'));
+    D.items.forEach(function (x) { if (x.kind === kind && x.group && x.state !== 'removed') seen[x.group] = 1; });
+    Object.keys(seen).sort().forEach(function (k) { g.appendChild(opt(k, k)); });
+    g.value = seen[was] ? was : ''; g.hidden = !Object.keys(seen).length;
+    clear(s);
+    [['have', 'In stock'], ['none', kind === 'machine' ? 'Gone' : 'None left'], ['all', 'All']].concat(D.may ? [['check', 'Not checked yet'], ['removed', 'Removed']] : []).forEach(function (x) { s.appendChild(opt(x[0], x[1])); });
+    s.value = st; if (!s.value) s.value = 'have';
+  }
+  function draw() {
+    kinds();
+    var l = hits(), box = clear($('box')), todo = D.items.filter(function (x) { return x.kind === kind && !x.checked && x.state !== 'removed'; }).length;
+    box.appendChild(el('div', 'cnt', l.length + (l.length === 1 ? ' line' : ' lines') + (D.may && todo ? ' · ' + todo + ' not checked yet' : '')));
+    if (!l.length) box.appendChild(el('div', 'empty', D.items.some(function (x) { return x.kind === kind; }) ? 'Nothing found.' : 'Nothing here yet.' + (D.may ? ' Press "Add to stock".' : '')));
+    l.slice(0, shown).forEach(function (x) { box.appendChild(line(x)); });
+    if (l.length > shown) box.appendChild(add(el('div', 'foot'), lnk('Show more (' + (l.length - shown) + ')', function () { shown += 60; draw(); })));
+  }
+  function line(x) {
+    var w = el('div', 'it'), h = S.button('hd', '', function () { if (busy) return; open = open === x.id ? '' : x.id; msg(''); draw(); });
+    var sub = [x.code, x.model && x.name.indexOf(x.model) < 0 ? x.model : '', x.extra.year, x.extra.colours ? x.extra.colours + (/^\d+$/.test(x.extra.colours) ? ' colours' : '') : '', x.kind !== 'machine' ? x.group : ''].filter(Boolean).join(' · ');
+    h.setAttribute('aria-expanded', String(open === x.id)); w.dataset.id = x.id;
+    add(h, add(el('span', 'nm'), el('b', null, x.name), el('span', 'sub', sub)), D.may ? el('span', 'cs', rm(x.cost)) : null);
+    if (x.state === 'removed') h.appendChild(add(el('span', 'pl'), el('span', 'pill', 'Removed')));
+    else if (D.may && !x.checked) h.appendChild(add(el('span', 'pl'), el('span', 'pill warn', 'Not checked')));
+    var q = el('span', 'qt' + (x.qty > 0 ? '' : ' no'));
+    if (x.kind === 'machine') q.appendChild(el('span', 'pill' + (x.qty > 0 ? ' ok' : ''), x.qty > 0 ? 'In stock' : 'Gone'));
+    else add(q, txt(num(x.qty) + ' '), el('small', null, x.unit));
+    h.appendChild(q); w.appendChild(h); if (open === x.id) w.appendChild(inside(x));
+    return w;
+  }
+
+  /* ---------- one line opened ---------- */
+  function inside(x) {
+    var p = el('div', 'in'), act = el('div', 'acts'), slot = el('div'), lg = el('div', 'lg'), say = el('div', 'st'), m = x.kind === 'machine';
+    function show(node) { clear(slot).appendChild(node); var i = slot.querySelector('input'); if (i) i.focus(); }
+    if (D.may && x.state !== 'removed') {
+      if (m) act.appendChild(x.qty > 0 ? btn('k', 'Sold or gone', function () { show(move(x, 'out')); }) : btn('k', 'Back in stock', function () { show(move(x, 'in')); }));
+      else add(act, btn('k', '+ In', function () { show(move(x, 'in')); }), btn('k', '− Out', function () { show(move(x, 'out')); }), btn('', 'Count', function () { show(move(x, 'count')); }));
+      if (!x.checked) { var ck = { id: x.id, rev: x.rev, requestId: newId() }; act.appendChild(btn('', 'Checked, this is right', function () { save('stk_check', ck, say, function () { draw(); }); })); }
+      add(act, btn('', 'Edit', function () { show(details(x)); }), lnk('Remove this line', function () { show(remove(x)); }));
+    }
+    var d = el('div', 'dt');
+    [['Group', x.group], ['Model', x.model], ['Code', x.code], ['Serial no.', x.extra.serial], ['Year', x.extra.year], ['Colours', x.extra.colours], ['Arrived', dmy(x.extra.arrived)], ['Supplier', x.extra.supplier], ['Supplier invoice', x.extra.invoice], ['Buying price', x.extra.price], [m ? 'Cost' : 'Cost per ' + x.unit, rm(x.cost)], ['Note', x.note]].forEach(function (r) { if (r[1]) d.appendChild(add(el('div'), el('span', null, r[0]), txt(r[1]))); });
+    add(p, act, say, slot, d, lg); history(x, lg, say); return p;
+  }
+  function history(x, box, say) {
+    clear(box).appendChild(el('div', 'w', 'Reading the history…'));
+    function bad() { clear(box).appendChild(el('div', 'w', 'Could not read the history.')); }
+    A.get('stk_log', { id: x.id }).then(function (r) {
+      if (!r || r.ok !== true) { bad(); return; }
+      clear(box);
+      r.log.forEach(function (l) {
+        var t = WHAT[l.what] || l.what, body = { id: x.id, rev: x.rev, logId: l.id, requestId: newId() };
+        if (l.change !== null && ['edit', 'check', 'remove'].indexOf(l.what) < 0) t += ' ' + (l.change > 0 ? '+' : '') + num(l.change) + (l.after !== null ? ' → ' + num(l.after) : '');
+        box.appendChild(add(el('div'), el('span', 'w', dmy(l.day) || when(l.at)), el(l.undone ? 'span' : 'b', l.undone ? 'u' : '', t), l.text ? el('span', null, l.text) : null, el('span', 'w', l.by),
+          l.canUndo ? lnk('Undo', function () { save('stk_undo', body, say, function (i) { msg(i.state === 'removed' ? 'Undone: the line is under "Removed".' : 'Undone.', true); draw(); }); }) : null));
+      });
+    }, bad);
+  }
+  function move(x, dir) {
+    var m = x.kind === 'machine', body = { id: x.id, rev: x.rev, dir: dir, requestId: newId() }, say = el('div', 'st'), form = el('form', 'mv');
+    var q = input('text', m ? '1' : '', 'How many'), day = input('date', D.today, 'Date'), t = input('text', '', dir === 'out' ? 'For whom' : 'Note'), F = { qty: q, day: day, text: t };
+    q.inputMode = 'decimal'; day.max = D.today; t.maxLength = 300;
+    var title = m ? (dir === 'out' ? 'Who did it go to?' : 'Back in stock') : dir === 'in' ? 'How many came in?' : dir === 'out' ? 'How many went out?' : 'How many are there really?';
+    var ok = btn('go', 'Save', function () {
+      var n = toNum(q.value); Object.keys(F).forEach(function (k) { F[k].classList.remove('bad-f'); });
+      if (isNaN(n)) { q.classList.add('bad-f'); say.className = 'st bad'; say.textContent = 'Please write a number.'; q.focus(); return; }
+      body.qty = n; body.day = day.value; body.text = t.value;
+      save('stk_move', body, say, function (i) { msg(i.name + ': ' + (m ? (i.qty ? 'in stock' : 'gone') : num(i.qty) + ' ' + i.unit + ' now') + '.', true); draw(); }, F);
+    });
+    ok.type = 'submit'; form.addEventListener('submit', function (e) { e.preventDefault(); });
+    return add(form, el('h3', null, title), add(el('div', 'gr q'), m ? null : field('How many (' + x.unit + ')', q), field('Date', day), field(dir === 'out' ? (m ? 'Customer, or what happened' : 'For which customer or job') : 'Note (not needed)', t, 'w4')), add(el('div', 'acts'), ok, lnk('Cancel', function () { if (!busy) form.remove(); })), say);
+  }
+  function remove(x) {
+    var body = { id: x.id, rev: x.rev, requestId: newId() }, say = el('div', 'st'), t = input('text', '', 'Why'), form = el('form', 'mv');
+    var ok = btn('k', 'Remove', function () { body.text = t.value; save('stk_remove', body, say, function () { msg('Removed. You find it under "Removed", where it can be undone.', true); open = ''; draw(); }, { text: t }); });
+    ok.type = 'submit'; form.addEventListener('submit', function (e) { e.preventDefault(); }); t.maxLength = 300;
+    return add(form, el('h3', null, 'Remove this line from the list?'), el('p', 'sub', 'Only for a line that should not be here, such as one typed twice. Something sold or used is "' + (x.kind === 'machine' ? 'Sold or gone' : 'Out') + '".'), field('Why', t), add(el('div', 'acts'), ok, lnk('Keep it', function () { if (!busy) form.remove(); })), say);
+  }
+
+  /* ---------- add and edit ---------- */
+  function details(x) {   // x = the line, or null: a new one
+    var k = x ? x.kind : kind, m = k === 'machine', e = (x && x.extra) || {}, F = {}, say = el('div', 'st'), g = el('div', 'gr'), body = { requestId: newId() }, list = el('datalist'), seen = {}, form = el('form', x ? 'mv wide' : '');
+    function f(key, label, v, cls, type) { F[key] = input(type || 'text', v, label); g.appendChild(field(label, F[key], cls)); }
+    f('name', 'What is it', x && x.name, 'w2'); f('code', m ? 'Code (JB no.)' : 'Code', x && x.code); f('group', m ? 'Brand' : 'Group', x && x.group); f('model', 'Model', x && x.model);
+    if (!x && !m) { f('qty', 'How many', ''); F.qty.inputMode = 'decimal'; }
+    if (!m) f('unit', 'Unit', x ? x.unit : KIND[k][1]);
+    if (m) { f('serial', 'Serial no.', e.serial); f('year', 'Year', e.year); f('colours', 'Colours', e.colours); }
+    f('arrived', 'Arrived', e.arrived, '', 'date'); f('supplier', 'Supplier', e.supplier); f('invoice', 'Supplier invoice no.', e.invoice); f('price', 'Buying price (with currency)', e.price);
+    f('cost', m ? 'Cost in RM' : 'Cost in RM, each', x && x.cost); F.cost.inputMode = 'decimal'; f('note', 'Note', x && x.note, 'w2');
+    list.id = 'groups-' + (x ? 'edit' : 'add'); F.group.setAttribute('list', list.id);
+    D.items.forEach(function (i) { if (i.kind === k && i.group && !seen[i.group]) { seen[i.group] = 1; list.appendChild(opt(i.group, i.group)); } });
+    function bad(i, text) { F[i].classList.add('bad-f'); F[i].focus(); say.className = 'st bad'; say.textContent = text; }
+    var ok = btn('go', x ? 'Save' : 'Add to stock', function () {
+      Object.keys(F).forEach(function (i) { F[i].classList.remove('bad-f'); });
+      var q = x || m ? 1 : toNum(F.qty.value), c = F.cost.value.trim() === '' ? null : toNum(F.cost.value);
+      if (isNaN(q)) { bad('qty', 'Please write how many there are.'); return; }
+      if (c !== null && isNaN(c)) { bad('cost', 'Please write the cost as a number.'); return; }
+      ['name', 'code', 'group', 'model', 'note'].forEach(function (i) { body[i] = F[i].value; });
+      body.unit = F.unit ? F.unit.value : x ? x.unit : ''; body.cost = c; body.extra = {};
+      ['serial', 'year', 'colours', 'arrived', 'supplier', 'invoice', 'price'].forEach(function (i) { body.extra[i] = F[i] ? F[i].value : e[i] || ''; });
+      if (x) { body.id = x.id; body.rev = x.rev; } else { body.kind = k; body.qty = q; }
+      save(x ? 'stk_edit' : 'stk_add', body, say, function (i) {
+        closeForm(); open = i.id; if (!x) { $('q').value = ''; $('f-gr').value = ''; $('f-st').value = i.qty > 0 ? 'have' : 'all'; shown = 9999; }
+        filters(); msg(x ? 'Saved.' : 'Added: ' + i.name + '.', true); draw();
+        var n = document.querySelector('.it[data-id="' + i.id + '"]'); if (n) n.scrollIntoView({ block: 'center' });
+      }, F);
+    });
+    ok.type = 'submit'; form.addEventListener('submit', function (ev) { ev.preventDefault(); });
+    return add(form, el('h3', null, x ? 'Edit' : 'Add to stock: ' + KIND[k][0]), g, list, add(el('div', 'acts'), ok, lnk('Cancel', function () { if (busy) return; if (x) form.remove(); else closeForm(); })), say);
+  }
+  function closeForm() { clear($('form')); $('form').hidden = true; }
+
+  /* ---------- start ---------- */
+  function typing() { return !!busy || !$('form').hidden || !!document.querySelector('.mv'); }
+  function take(r) {
+    if (!Array.isArray(r.items)) { msg('The list could not be read. Please reload the page.'); return; }
+    D.items = r.items.slice(); D.may = r.may === true; D.today = r.today || S.today(); D.ok = true; $('add').hidden = !D.may; $('main').hidden = false; filters(); draw();
+  }
+  function load() {   // the last list this tab saw, then the newest one; never drawn over somebody who is typing, and an answer from before a saving is not used
+    var w = A.writes();
+    S.read('stk_list', 0, function put(r) {
+      if (A.writes() !== w) { setTimeout(function again() { if (typing()) setTimeout(again, 1000); else load(); }, 1500); return; }
+      if (D.ok && typing()) { setTimeout(function () { put(r); }, 1000); return; }
+      take(r);
+    }, function (text, refused) {
+      if (refused) { blocked('Not available for your account.'); return; }
+      if (D.ok) { msg('Could not load the newest list: ' + text); return; }
+      clear($('box')).appendChild(add(el('div', 'empty'), el('span', null, 'Could not load the stock list: ' + text + ' '), lnk('Try again', function () { clear($('box')).appendChild(el('div', 'empty', 'Loading…')); load(); })));
+    });
+  }
+  function blocked(text) { var b = clear($('blocked')); $('main').hidden = true; b.hidden = false; add(b, el('h2', null, 'Stock'), el('p', 'empty', text), S.link('btn', 'Home', 'home.html')); }
+
+  if (!A.hasSession()) { A.require(''); return; }
+  var tq = 0, h = /^#(machine|ink|part)$/.exec(window.location.hash); if (h) kind = h[1];
+  $('q').addEventListener('input', function () { clearTimeout(tq); tq = setTimeout(function () { shown = 60; draw(); }, 120); });
+  ['f-gr', 'f-st'].forEach(function (i) { $(i).addEventListener('change', function () { shown = 60; draw(); }); });
+  $('add').addEventListener('click', function () { if (busy) return; msg(''); var b = clear($('form')); b.hidden = false; b.appendChild(details(null)); b.querySelector('input').focus(); });
+  window.addEventListener('beforeunload', function (e) { if (busy) e.preventDefault(); });
+  clear($('box')).appendChild(el('div', 'empty', 'Loading…')); $('main').hidden = false; filters(); kinds();
+  A.require('').catch(function () {}); load();
+})();
